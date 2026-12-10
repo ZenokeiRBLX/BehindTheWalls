@@ -21,6 +21,7 @@ local function gameSystems(): { System }
 	return {
 		DataSystem,
 		require(Game:WaitForChild("MatchSystem")),
+		require(Game:WaitForChild("LivesSystem")),
 		require(Game:WaitForChild("GameSpawnSystem")),
 		require(Game:WaitForChild("FlashlightSystem")),
 		require(Game:WaitForChild("MapSystem")),

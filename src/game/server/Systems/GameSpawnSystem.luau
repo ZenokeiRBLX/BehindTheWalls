@@ -8,6 +8,7 @@ local Config = require(Shared:WaitForChild("Modules"):WaitForChild("Config"))
 local Blink = require(ReplicatedStorage:WaitForChild("Blink"):WaitForChild("Server"))
 local WRagdoll = require(ReplicatedStorage:WaitForChild("WRagdoll"))
 local MatchSystem = require(script.Parent:WaitForChild("MatchSystem"))
+local LivesSystem = require(script.Parent:WaitForChild("LivesSystem"))
 
 local GameSpawnSystem = {}
 
@@ -488,9 +489,9 @@ local function watchCharacter(player: Player, character: Model)
 			return
 		end
 		respawning[player] = true
-		task.delay(Players.RespawnTime, function()
+		task.delay(Config.Lives.RespawnSeconds, function()
 			respawning[player] = nil
-			if player.Parent ~= Players or player.Character ~= character then
+			if player.Parent ~= Players or player.Character ~= character or not LivesSystem.canRespawn(player) then
 				return
 			end
 			loadCharacter(player)
@@ -524,7 +525,7 @@ local function spawnAfterCutscene(player: Player)
 	while player.Parent == Players and not cutsceneDone[player] and os.clock() < deadline do
 		task.wait(0.1)
 	end
-	if player.Parent ~= Players or spawned[player] or player.Character then
+	if player.Parent ~= Players or spawned[player] or player.Character or not LivesSystem.canRespawn(player) then
 		return
 	end
 	spawned[player] = true

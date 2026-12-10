@@ -787,24 +787,28 @@ function FlashlightController.isOn(): boolean
 	return character ~= nil and character:GetAttribute(stateAttribute()) == STATE_ON
 end
 
-function FlashlightController.toggle()
+function FlashlightController.toggle(): boolean
 	local now = os.clock()
 	if now - lastPress < Config.Flashlight.ToggleCooldown then
-		return
+		return false
 	end
 	local character = canToggle()
 	if not character then
-		return
+		return false
 	end
 	lastPress = now
 	Blink.FlashlightToggle.Fire(not isHeld(character))
+	return true
 end
 
-local function onAction(_actionName: string, inputState: Enum.UserInputState): Enum.ContextActionResult
+local function onAction(_actionName: string, inputState: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
 	if inputState ~= Enum.UserInputState.Begin then
 		return Enum.ContextActionResult.Pass
 	end
-	FlashlightController.toggle()
+	local toggled = FlashlightController.toggle()
+	if input.UserInputType == Enum.UserInputType.MouseButton1 and not toggled then
+		return Enum.ContextActionResult.Pass
+	end
 	return Enum.ContextActionResult.Sink
 end
 

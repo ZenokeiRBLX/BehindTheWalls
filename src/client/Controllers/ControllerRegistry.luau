@@ -30,6 +30,7 @@ local function gameControllers(): { Controller }
 		require(Game:WaitForChild("CutsceneController")),
 		require(Game:WaitForChild("FlashlightController")),
 		require(Game:WaitForChild("HudController")),
+		require(Game:WaitForChild("LivesController")),
 		require(Game:WaitForChild("ObjectiveController")),
 		require(Game:WaitForChild("MapController")),
 		require(Game:WaitForChild("LevelCardController")),

@@ -1,3 +1,4 @@
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
+local Noise = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Noise"))
 local FirstPersonCameraController = require(script.Parent:WaitForChild("FirstPersonCameraController"))
 local FlashlightController = require(script.Parent:WaitForChild("FlashlightController"))
 local SprintController = require(script.Parent:WaitForChild("SprintController"))
@@ -45,6 +47,19 @@ type StaminaBar = {
 	shown: number,
 	alpha: number,
 	fullSince: number,
+}
+
+type NoiseMeter = {
+	group: CanvasGroup,
+	bars: { Frame },
+	segments: { Frame },
+	label: TextLabel,
+	heard: TextLabel,
+	stroke: UIStroke,
+	shown: number,
+	alpha: number,
+	quietSince: number,
+	state: Noise.State,
 }
 
 type Step = {
@@ -88,6 +103,7 @@ type MainView = {
 	guides: { [TextLabel]: Guide },
 	waypoint: Waypoint?,
 	stamina: StaminaBar?,
+	noise: NoiseMeter?,
 }
 
 type SlotSettings = {
@@ -638,12 +654,179 @@ local function updateStamina(view: MainView, dt: number)
 	setGroupTransparency(bar.group, 1 - bar.alpha)
 end
 
+local NOISE_WAVE = { 0.35, 0.75, 1, 0.55 }
+
+local function buildNoise(view: MainView): NoiseMeter
+	local settings = Config.Hud.Noise
+	local font = Font.new(settings.Font, Enum.FontWeight.Medium)
+	local group = Instance.new("CanvasGroup")
+	group.Name = settings.Name
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.Position = UDim2.fromScale(settings.Position[1], settings.Position[2])
+	group.Size = UDim2.fromOffset(settings.Width, settings.Height)
+	group.BackgroundColor3 = Color3.new(0, 0, 0)
+	group.BackgroundTransparency = settings.BackgroundTransparency
+	group.BorderSizePixel = 0
+	group.GroupTransparency = 1
+	group.Visible = false
+	group.ZIndex = 40
+	newCorner(group, UDim.new(1, 0))
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Config.Hud.AccentColor
+	stroke.Transparency = 0.7
+	stroke.Thickness = 1
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = group
+	local height = settings.Height
+	local bars: { Frame } = {}
+	for index in NOISE_WAVE do
+		local bar = Instance.new("Frame")
+		bar.Name = "Wave" .. index
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.new(0, 10 + (index - 1) * 4, 0.5, 0)
+		bar.Size = UDim2.fromOffset(2, 4)
+		bar.BackgroundColor3 = Config.Hud.AccentColor
+		bar.BorderSizePixel = 0
+		bar.ZIndex = 41
+		newCorner(bar, UDim.new(1, 0))
+		bar.Parent = group
+		table.insert(bars, bar)
+	end
+	local left = 30
+	local labelWidth = 44
+	local span = settings.Width - left - labelWidth - 4
+	local pitch = span / settings.Segments
+	local segments: { Frame } = {}
+	for index = 1, settings.Segments do
+		local segment = Instance.new("Frame")
+		segment.Name = "Segment" .. index
+		segment.AnchorPoint = Vector2.new(0, 0.5)
+		segment.Position = UDim2.new(0, left + (index - 1) * pitch, 0.5, 0)
+		segment.Size = UDim2.fromOffset(math.max(pitch - 2, 2), math.floor(height * 0.45))
+		segment.BackgroundColor3 = settings.QuietColor
+		segment.BackgroundTransparency = settings.OffTransparency
+		segment.BorderSizePixel = 0
+		segment.ZIndex = 41
+		newCorner(segment, UDim.new(0, 1))
+		segment.Parent = group
+		table.insert(segments, segment)
+	end
+	local label = Instance.new("TextLabel")
+	label.Name = "Decibels"
+	label.AnchorPoint = Vector2.new(1, 0.5)
+	label.Position = UDim2.new(1, -8, 0.5, 0)
+	label.Size = UDim2.fromOffset(labelWidth, height)
+	label.BackgroundTransparency = 1
+	label.FontFace = font
+	label.TextSize = math.floor(height * 0.72)
+	label.TextXAlignment = Enum.TextXAlignment.Right
+	label.TextColor3 = Config.Hud.AccentColor
+	label.Text = settings.Format:format(settings.Segments)
+	label.ZIndex = 42
+	label.Parent = group
+	group.Parent = view.gui
+	local heard = Instance.new("TextLabel")
+	heard.Name = settings.Name .. "Heard"
+	heard.AnchorPoint = Vector2.new(0.5, 1)
+	heard.Position = UDim2.new(settings.Position[1], 0, settings.Position[2], -math.floor(height / 2) - 2)
+	heard.Size = UDim2.fromOffset(settings.Width, math.floor(height * 0.8))
+	heard.BackgroundTransparency = 1
+	heard.FontFace = Font.new(settings.Font, Enum.FontWeight.Bold)
+	heard.TextSize = math.floor(height * 0.7)
+	heard.TextColor3 = settings.DangerColor
+	heard.TextTransparency = 1
+	heard.Text = settings.HeardText
+	heard.Visible = false
+	heard.ZIndex = 42
+	heard.Parent = view.gui
+	return {
+		group = group,
+		bars = bars,
+		segments = segments,
+		label = label,
+		heard = heard,
+		stroke = stroke,
+		shown = 0,
+		alpha = 0,
+		quietSince = -math.huge,
+		state = Noise.new(),
+	}
+end
+
+local function heardByMonster(position: Vector3, level: number): boolean
+	local monsters = Config.Monsters
+	for _, model in CollectionService:GetTagged(monsters.Tag) do
+		if not model:IsA("Model") or model:GetAttribute(monsters.StateAttribute) == "Hidden" then
+			continue
+		end
+		local key = model:GetAttribute(monsters.TypeAttribute)
+		local settings = if type(key) == "string" then (monsters.Types :: any)[key] else nil
+		local primary = model.PrimaryPart
+		if settings and primary and level >= settings.Senses.HearMinimum then
+			if (primary.Position - position).Magnitude <= Noise.hearDistance(level, settings.Senses.HearRange) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function updateNoise(view: MainView, dt: number)
+	local meter = view.noise
+	if not meter then
+		return
+	end
+	local settings = Config.Hud.Noise
+	local now = os.clock()
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local level = 0
+	if character and root and root:IsA("BasePart") then
+		level = Noise.step(meter.state, character, root, dt, now)
+	end
+	meter.shown += (level - meter.shown) * (1 - math.exp(-settings.Smoothing * dt))
+	local loud = level > settings.ShowAbove
+	if loud then
+		meter.quietSince = math.huge
+	elseif meter.quietSince == math.huge then
+		meter.quietSince = now
+	end
+	local wanted = shown and view.gui.Enabled and (loud or now - meter.quietSince < settings.HideDelay)
+	local fade = dt / math.max(settings.FadeSeconds, 0.01)
+	meter.alpha = if wanted then math.min(meter.alpha + fade, 1) else math.max(meter.alpha - fade, 0)
+	setGroupTransparency(meter.group, 1 - meter.alpha)
+	local heard = meter.alpha > 0 and root ~= nil and root:IsA("BasePart") and heardByMonster(root.Position, level)
+	local pulse = 0.5 + 0.5 * math.sin(now / settings.HeardPulseSeconds * math.pi * 2)
+	local count = #meter.segments
+	for index, segment in meter.segments do
+		local threshold = index / count
+		local color = if threshold <= settings.LoudAt then settings.QuietColor elseif threshold <= settings.DangerAt then settings.LoudColor else settings.DangerColor
+		segment.BackgroundColor3 = color
+		segment.BackgroundTransparency = if meter.shown >= threshold - 0.5 / count then 0.05 else settings.OffTransparency
+	end
+	local height = settings.Height
+	for index, bar in meter.bars do
+		local wiggle = 0.55 + 0.45 * math.sin(now * (9 + index * 3.1) + index * 1.7)
+		local size = math.max(height * 0.75 * NOISE_WAVE[index] * (0.25 + 0.75 * meter.shown * wiggle), 2)
+		bar.Size = UDim2.fromOffset(2, math.floor(size))
+		bar.BackgroundColor3 = if heard then settings.DangerColor else Config.Hud.AccentColor
+	end
+	meter.label.Text = settings.Format:format(math.floor(Noise.decibels(meter.shown) + 0.5))
+	meter.label.TextColor3 = if heard then settings.DangerColor:Lerp(Config.Hud.AccentColor, pulse * 0.35) else Config.Hud.AccentColor
+	meter.stroke.Color = if heard then settings.DangerColor else Config.Hud.AccentColor
+	meter.stroke.Transparency = if heard then 0.15 + pulse * 0.3 else 0.7
+	local heardAlpha = if heard then meter.alpha * (0.55 + 0.45 * pulse) else 0
+	meter.heard.Visible = heardAlpha > 0.01
+	meter.heard.TextTransparency = 1 - heardAlpha
+end
+
 local function updateGuide(dt: number)
 	local view = mainView
 	if not view then
 		return
 	end
 	updateStamina(view, dt)
+	updateNoise(view, dt)
 	local camera = Workspace.CurrentCamera
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -987,6 +1170,11 @@ local function unbindMain()
 		view.stamina.group:Destroy()
 		view.stamina = nil
 	end
+	if view.noise then
+		view.noise.group:Destroy()
+		view.noise.heard:Destroy()
+		view.noise = nil
+	end
 end
 
 local function bindMain(gui: ScreenGui)
@@ -1098,6 +1286,7 @@ local function bindMain(gui: ScreenGui)
 
 	view.waypoint = buildWaypoint(view)
 	view.stamina = buildStamina(view)
+	view.noise = buildNoise(view)
 	mainView = view
 	renderObjectives(view)
 	table.insert(view.connections, gui.AncestryChanged:Connect(function()
@@ -1635,6 +1824,13 @@ local function watchCharacter(character: Model?)
 	end
 	table.clear(characterConnections)
 	if character then
+		task.spawn(function()
+			local humanoid = character:WaitForChild("Humanoid", 5)
+			if humanoid and humanoid:IsA("Humanoid") then
+				humanoid.NameDisplayDistance = 0
+				humanoid.HealthDisplayDistance = 0
+			end
+		end)
 		local watched: { [string]: boolean } = {}
 		for _, settings: SlotSettings in Config.Hud.Hotbar.Slots do
 			if not watched[settings.Attribute] then

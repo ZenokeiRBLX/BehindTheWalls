@@ -6,17 +6,21 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
+local Modules = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules")
+local Config = require(Modules:WaitForChild("Config"))
+local MonsterPath = require(Modules:WaitForChild("MonsterPath"))
 local FirstPersonCameraController = require(script.Parent:WaitForChild("FirstPersonCameraController"))
 
 local MonsterController = {}
 
 local SETTINGS = Config.Monsters
 local GLITCH = SETTINGS.Glitch
+local MUSIC = SETTINGS.Music
 local ANIMATION_BIND = "MonsterAnimation"
 local JUMPSCARE_BIND = "MonsterJumpscare"
-local GHOST_FOLDER = "MonsterWarpGhosts"
+local EFFECT_FOLDER = "MonsterWarpGhosts"
 local GRADE_NAME = "MonsterGlitchGrade"
+local BODY_GLOW_NAME = "MonsterWarpGlow"
 local HIDDEN = "Hidden"
 local EMERGING = "Emerging"
 local ENTERING = "Entering"
@@ -25,77 +29,163 @@ local CHASING = "Chasing"
 local SEARCHING = "Searching"
 local ROAMING = "Roaming"
 local RETREATING = "Retreating"
+local ATTACKING = "Attacking"
+local CAUGHT = "Caught"
+local CLIMBING = "Climbing"
+local DROPPING = "Dropping"
 local SOUND_LIFETIME = 10
+local TELEPORT_DISTANCE = 6
+local HISTORY_SECONDS = 0.4
+local ANIMATE_RANGE = 260
+local TAP_RANGE = 90
+local TAP_SPACING = 0.05
+local VANISH_SECONDS = 0.55
+local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local TEAR_HEIGHT = { 0.006, 0.05 }
 local TEAR_SHIFT = 0.05
 local TEAR_COLORS = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(110, 230, 255), Color3.fromRGB(255, 255, 255) }
 local EPSILON = 0.001
+local UP_MESH = Vector3.zAxis
+local FORWARD_MESH = Vector3.yAxis
+local SPINE_CHAIN = { "Spine2", "Spine1", "Pelvis" }
 
-local ARMS = {
-	{ prefix = "UpR", side = 1, phase = 0, lift = 0 },
-	{ prefix = "UpL", side = -1, phase = 1.7, lift = 0 },
-	{ prefix = "BottomR", side = 1, phase = 3.1, lift = 0.15 },
-	{ prefix = "BottomL", side = -1, phase = 4.4, lift = 0.15 },
+local ARM_LAYOUT = {
+	{ prefix = "UpR", side = 1, upper = true, group = 1 },
+	{ prefix = "UpL", side = -1, upper = true, group = 2 },
+	{ prefix = "BottomR", side = 1, upper = false, group = 2 },
+	{ prefix = "BottomL", side = -1, upper = false, group = 1 },
 }
 
 type Pose = {
-	lean: number,
-	reach: number,
+	look: number,
+	rear: number,
 	flare: number,
+	reach: number,
 	curl: number,
 	jaw: number,
-	look: number,
 	scan: number,
+	tilt: number,
 }
 
 local POSES: { [string]: Pose } = {
-	Hidden = { lean = 0.1, reach = 0.2, flare = 0, curl = 0.3, jaw = 0.05, look = 0, scan = 0.3 },
-	Emerging = { lean = 0.3, reach = 0.75, flare = 0.7, curl = 0.15, jaw = 0.75, look = 0, scan = 0 },
-	Roaming = { lean = 0.12, reach = 0.2, flare = 0.05, curl = 0.3, jaw = 0.08, look = 0, scan = 0.6 },
-	Searching = { lean = 0.06, reach = 0.35, flare = 0.2, curl = 0.4, jaw = 0.2, look = 0, scan = 1 },
-	Noticing = { lean = -0.2, reach = 0.1, flare = 1, curl = 0.05, jaw = 1, look = 1, scan = 0 },
-	Chasing = { lean = 0.34, reach = 0.85, flare = 0.25, curl = 0.65, jaw = 0.55, look = 1, scan = 0 },
-	Attacking = { lean = 0.55, reach = 1, flare = 0, curl = 0.95, jaw = 1, look = 1, scan = 0 },
-	Caught = { lean = 0.4, reach = 1, flare = 0.1, curl = 1, jaw = 1, look = 1, scan = 0 },
-	Retreating = { lean = 0.18, reach = 0.3, flare = 0.1, curl = 0.3, jaw = 0.1, look = 0, scan = 0.2 },
-	Entering = { lean = 0.4, reach = 1, flare = 0.4, curl = 0.1, jaw = 0.6, look = 0, scan = 0 },
+	Hidden = { look = 0, rear = 0, flare = 0, reach = 0, curl = 0.3, jaw = 0.05, scan = 0.3, tilt = 1 },
+	Emerging = { look = 1, rear = 0.35, flare = 0.25, reach = 0, curl = 0.2, jaw = 0.85, scan = 0, tilt = 0.6 },
+	Roaming = { look = 0.65, rear = 0, flare = 0, reach = 0, curl = 0.3, jaw = 0.15, scan = 0.8, tilt = 1 },
+	Searching = { look = 0.5, rear = 0.1, flare = 0.05, reach = 0, curl = 0.4, jaw = 0.3, scan = 1, tilt = 1 },
+	Noticing = { look = 1, rear = 1, flare = 0.85, reach = 0, curl = 0.05, jaw = 1, scan = 0, tilt = 0.4 },
+	Chasing = { look = 1, rear = 0.15, flare = 0, reach = 0, curl = 0.6, jaw = 0.65, scan = 0, tilt = 0.3 },
+	Attacking = { look = 1, rear = 0.6, flare = 0, reach = 1, curl = 0.9, jaw = 1, scan = 0, tilt = 0.2 },
+	Caught = { look = 1, rear = 0.8, flare = 0, reach = 1, curl = 1, jaw = 1, scan = 0, tilt = 0.5 },
+	Retreating = { look = 0.3, rear = 0, flare = 0, reach = 0, curl = 0.3, jaw = 0.2, scan = 0.3, tilt = 1 },
+	Entering = { look = 0.5, rear = 0.2, flare = 0.2, reach = 0, curl = 0.1, jaw = 0.7, scan = 0, tilt = 0.6 },
+	Climbing = { look = 0.7, rear = 0.1, flare = 0, reach = 0, curl = 0.35, jaw = 0.25, scan = 0.6, tilt = 1 },
+	Dropping = { look = 1, rear = 0.3, flare = 0.4, reach = 0, curl = 0.2, jaw = 0.8, scan = 0, tilt = 0.4 },
 }
 
-type BoneEntry = {
+type BoneInfo = {
 	bone: Bone,
+	name: string,
+	parent: string?,
+	rest: CFrame,
 	bind: CFrame,
-	inverse: CFrame,
+}
+
+type Arm = {
+	side: number,
+	upper: boolean,
+	group: number,
+	arm1: BoneInfo,
+	arm2: BoneInfo,
+	arm3: BoneInfo,
+	hand: BoneInfo,
+	fingers: { [string]: boolean },
+	upperLength: number,
+	foreLength: number,
+	plant: Vector3?,
+	stepping: boolean,
+	stepFrom: Vector3,
+	stepTo: Vector3,
+	stepStart: number,
+	stepDuration: number,
+}
+
+type Snapshot = {
+	time: number,
+	cframe: CFrame,
+	transforms: { [string]: CFrame },
 }
 
 type Ghost = {
 	model: Model,
 	mesh: MeshPart,
 	bones: { [string]: Bone },
-	glow: PointLight?,
 	lag: number,
 	base: number,
+}
+
+type WarpEvent = {
+	time: number,
+	fire: () -> (),
+}
+
+type Warp = {
+	emerging: boolean,
+	glass: Vector3,
+	normal: Vector3,
+	tv: Model?,
+	tvPivot: CFrame?,
+	part: BasePart,
+	sparks: ParticleEmitter,
+	bits: ParticleEmitter,
+	smoke: ParticleEmitter,
+	glow: PointLight,
+	bodyGlow: PointLight?,
+	started: number,
+	events: { WarpEvent }?,
+	breach: number,
+	shakeUntil: number,
 }
 
 type View = {
 	model: Model,
 	mesh: MeshPart,
+	root: BasePart,
 	settings: any,
-	scale: number,
-	bones: { [string]: BoneEntry },
+	bones: { [string]: BoneInfo },
+	order: { BoneInfo },
+	frames: { [string]: CFrame },
+	anchorName: string,
+	anchor: Vector3,
+	spine: { BoneInfo },
+	spineLengths: { number },
+	rope: { Vector3 },
+	arms: { Arm },
+	armByBone: { [string]: Arm },
+	faceLocal: Vector3,
 	lights: { Light },
 	seed: number,
 	state: string,
 	stateTime: number,
 	pose: Pose,
+	velocity: Vector3,
+	speed: number,
 	moving: number,
+	phase: number,
+	lastAnchor: Vector3?,
 	headYaw: number,
 	headPitch: number,
 	twitch: CFrame,
 	twitchUntil: number,
 	nextTwitch: number,
+	lastTap: number,
+	path: MonsterPath.Path?,
+	pathPending: boolean,
+	warp: Warp?,
+	history: { Snapshot },
 	ghosts: { Ghost },
-	surgeTv: Model?,
 	breath: Sound?,
+	crawl: Sound?,
 	nextVoiceAt: number,
 	hidden: boolean,
 	connections: { RBXScriptConnection },
@@ -115,10 +205,20 @@ type Glitch = {
 	redUntil: number,
 }
 
+type Music = {
+	chase: Sound?,
+	tension: Sound?,
+	chaseLevel: number,
+	tensionLevel: number,
+	chaseHoldUntil: number,
+	lastStinger: number,
+}
+
 local isStarted = false
 local connections: { RBXScriptConnection } = {}
 local views: { [Model]: View } = {}
 local glitch: Glitch? = nil
+local music: Music = { chase = nil, tension = nil, chaseLevel = 0, tensionLevel = 0, chaseHoldUntil = 0, lastStinger = -math.huge }
 local jumpscareView: View? = nil
 local jumpscareStart = 0
 local rng = Random.new()
@@ -141,6 +241,47 @@ local function serverNow(): number
 	return Workspace:GetServerTimeNow()
 end
 
+local function approach(current: number, goal: number, step: number): number
+	if current < goal then
+		return math.min(current + step, goal)
+	end
+	return math.max(current - step, goal)
+end
+
+local function minRotation(from: Vector3, to: Vector3): CFrame
+	local axis = from:Cross(to)
+	local sine = axis.Magnitude
+	local cosine = from:Dot(to)
+	if sine < 1e-5 then
+		if cosine > 0 then
+			return CFrame.identity
+		end
+		local perpendicular = if math.abs(from.X) < 0.9 then Vector3.xAxis:Cross(from).Unit else Vector3.yAxis:Cross(from).Unit
+		return CFrame.fromAxisAngle(perpendicular, math.pi)
+	end
+	return CFrame.fromAxisAngle(axis / sine, math.atan2(sine, cosine))
+end
+
+local function rotateAbout(point: Vector3, rotation: CFrame): CFrame
+	return CFrame.new(point) * rotation * CFrame.new(-point)
+end
+
+local function conjugate(info: BoneInfo, rotation: CFrame): CFrame
+	local bind = info.bind.Rotation
+	return bind:Inverse() * rotation * bind
+end
+
+local function solveTwoBone(shoulder: Vector3, target: Vector3, upper: number, fore: number, pole: Vector3): (Vector3, Vector3)
+	local toTarget = target - shoulder
+	local distance = math.clamp(toTarget.Magnitude, math.abs(upper - fore) + 0.001, upper + fore - 0.001)
+	local direction = if toTarget.Magnitude > EPSILON then toTarget.Unit else -UP_MESH
+	local along = (upper * upper - fore * fore + distance * distance) / (2 * distance)
+	local height = math.sqrt(math.max(upper * upper - along * along, 0))
+	local bend = pole - direction * pole:Dot(direction)
+	bend = if bend.Magnitude > EPSILON then bend.Unit else UP_MESH
+	return shoulder + direction * along + bend * height, shoulder + direction * distance
+end
+
 local function findSound(name: string): Sound?
 	local sound = SoundService:FindFirstChild(name)
 	if sound and sound:IsA("Sound") then
@@ -153,11 +294,7 @@ local function findSound(name: string): Sound?
 	return nil
 end
 
-local function playAt(name: string, parent: Instance, volumeScale: number?, speedRange: { number }?)
-	local template = findSound(name)
-	if not template then
-		return
-	end
+local function playSound(template: Sound, parent: Instance, volumeScale: number?, speedRange: { number }?)
 	local sound = template:Clone()
 	sound.Looped = false
 	sound.Volume = template.Volume * (volumeScale or 1)
@@ -172,99 +309,288 @@ local function playAt(name: string, parent: Instance, volumeScale: number?, spee
 	Debris:AddItem(sound, SOUND_LIFETIME)
 end
 
-local function playAtPoint(name: string, position: Vector3)
+local function playAt(name: string, parent: Instance, volumeScale: number?, speedRange: { number }?)
+	local template = findSound(name)
+	if template then
+		playSound(template, parent, volumeScale, speedRange)
+	end
+end
+
+local function pointAttachment(position: Vector3): Attachment
 	local attachment = Instance.new("Attachment")
 	attachment.WorldPosition = position
 	attachment.Parent = Workspace.Terrain
-	playAt(name, attachment)
 	Debris:AddItem(attachment, SOUND_LIFETIME)
+	return attachment
 end
 
-local function setPose(view: View, name: string, rotation: CFrame, offset: Vector3?)
-	local entry = view.bones[name]
-	if not entry then
+local function playAtPoint(name: string, position: Vector3, volumeScale: number?, speedRange: { number }?)
+	playAt(name, pointAttachment(position), volumeScale, speedRange)
+end
+
+local function playFromFolder(name: string, position: Vector3, volumeScale: number, speedRange: { number })
+	local folder = SoundService:FindFirstChild(name)
+	if not folder then
+		if not warnedSounds[name] then
+			warnedSounds[name] = true
+			warn("MonsterController: SoundService." .. name .. " not found")
+		end
 		return
 	end
-	local transform = entry.inverse * rotation * entry.bind
-	if offset then
-		transform = CFrame.new(entry.bind:VectorToObjectSpace(offset)) * transform
+	local sounds = {}
+	for _, child in folder:GetChildren() do
+		if child:IsA("Sound") then
+			table.insert(sounds, child)
+		end
 	end
-	entry.bone.Transform = transform
+	if #sounds > 0 then
+		playSound(sounds[rng:NextInteger(1, #sounds)], pointAttachment(position), volumeScale, speedRange)
+	end
 end
 
-local function targetHead(view: View): Vector3?
-	local id = view.model:GetAttribute(SETTINGS.TargetAttribute)
-	local player = if type(id) == "number" and id > 0 then Players:GetPlayerByUserId(id) else nil
+local function effectFolder(): Instance
+	local folder = Workspace:FindFirstChild(EFFECT_FOLDER)
+	if folder then
+		return folder
+	end
+	local created = Instance.new("Folder")
+	created.Name = EFFECT_FOLDER
+	created.Parent = Workspace
+	return created
+end
+
+local function localCharacterRoot(): BasePart?
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function headOf(player: Player?): Vector3?
 	local character = if player then player.Character else nil
 	local head = if character then character:FindFirstChild("Head") else nil
 	return if head and head:IsA("BasePart") then head.Position else nil
 end
 
-local function stateDuration(view: View): number
-	local timing = view.settings.Timing
-	return if view.state == EMERGING then timing.Emerge else timing.Enter
+local function targetPlayer(view: View): Player?
+	local id = view.model:GetAttribute(SETTINGS.TargetAttribute)
+	return if type(id) == "number" and id > 0 then Players:GetPlayerByUserId(id) else nil
+end
+
+local function watchPoint(view: View): Vector3?
+	local target = headOf(targetPlayer(view))
+	if target then
+		return target
+	end
+	local range = view.settings.Animation.LookRange
+	local origin = view.mesh.Position
+	local forward = view.mesh.CFrame:VectorToWorldSpace(FORWARD_MESH)
+	local best: Vector3? = nil
+	local bestDistance = range
+	for _, player in Players:GetPlayers() do
+		local head = headOf(player)
+		if head then
+			local offset = head - origin
+			local distance = offset.Magnitude
+			if distance < bestDistance and distance > EPSILON and offset.Unit:Dot(forward) > -0.2 then
+				best = head
+				bestDistance = distance
+			end
+		end
+	end
+	return best
 end
 
 local function warping(view: View): boolean
 	return view.state == EMERGING or view.state == ENTERING
 end
 
-local function animate(view: View, dt: number, now: number)
-	local settings = view.settings
-	local animation = settings.Animation
+local function resetBody(view: View)
+	local meshCFrame = view.mesh.CFrame
+	for index, info in view.spine do
+		view.rope[index] = meshCFrame * info.bind.Position
+	end
+	for _, arm in view.arms do
+		arm.plant = nil
+		arm.stepping = false
+	end
+	view.velocity = Vector3.zero
+	view.lastAnchor = nil
+end
+
+local function updateMotion(view: View, dt: number)
+	local animation = view.settings.Animation
+	local anchorWorld = view.mesh.CFrame * view.anchor
+	local last = view.lastAnchor
+	if last then
+		local delta = anchorWorld - last
+		if delta.Magnitude > TELEPORT_DISTANCE then
+			resetBody(view)
+		else
+			local sample = delta / math.max(dt, 1 / 240)
+			view.velocity = view.velocity:Lerp(sample, 1 - math.exp(-8 * dt))
+		end
+	end
+	view.lastAnchor = anchorWorld
+	view.speed = view.velocity.Magnitude
+	local alpha = 1 - math.exp(-animation.Smoothing * dt)
+	view.moving += (math.clamp(view.speed / view.settings.Speeds.Chase, 0, 1) - view.moving) * alpha
+	view.phase += dt * animation.Undulation.Speed * (1 + view.speed * 0.25)
+end
+
+local function updateRope(view: View, meshCFrame: CFrame)
+	local maxBend = math.rad(view.settings.Animation.MaxBendDegrees)
+	local previous = meshCFrame * view.anchor
+	local previousDirection = meshCFrame:VectorToWorldSpace(-FORWARD_MESH)
+	for index in view.spine do
+		local current = view.rope[index] or previous + previousDirection * view.spineLengths[index]
+		local offset = current - previous
+		local direction = if offset.Magnitude > EPSILON then offset.Unit else previousDirection
+		local angle = math.acos(math.clamp(direction:Dot(previousDirection), -1, 1))
+		if angle > maxBend then
+			local axis = previousDirection:Cross(direction)
+			if axis.Magnitude < EPSILON then
+				axis = meshCFrame:VectorToWorldSpace(UP_MESH)
+			end
+			direction = CFrame.fromAxisAngle(axis.Unit, maxBend):VectorToWorldSpace(previousDirection)
+		end
+		local position = previous + direction * view.spineLengths[index]
+		view.rope[index] = position
+		previous = position
+		previousDirection = direction
+	end
+end
+
+local function updatePose(view: View, dt: number)
+	local animation = view.settings.Animation
 	local target = POSES[view.state] or POSES.Roaming
 	local alpha = 1 - math.exp(-animation.Smoothing * dt)
 	local jawAlpha = 1 - math.exp(-animation.JawSmoothing * dt)
 	local pose = view.pose
-	pose.lean += (target.lean - pose.lean) * alpha
-	pose.reach += (target.reach - pose.reach) * alpha
-	pose.flare += (target.flare - pose.flare) * alpha
-	pose.curl += (target.curl - pose.curl) * alpha
 	pose.look += (target.look - pose.look) * alpha
+	pose.rear += (target.rear - pose.rear) * alpha
+	pose.flare += (target.flare - pose.flare) * alpha
+	pose.reach += (target.reach - pose.reach) * alpha
+	pose.curl += (target.curl - pose.curl) * alpha
 	pose.scan += (target.scan - pose.scan) * alpha
+	pose.tilt += (target.tilt - pose.tilt) * alpha
 	pose.jaw += (target.jaw - pose.jaw) * jawAlpha
+end
 
-	local mesh = view.mesh
-	local velocity = mesh.AssemblyLinearVelocity
-	local localVelocity = mesh.CFrame:VectorToObjectSpace(velocity)
-	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-	view.moving += (math.clamp(speed / settings.Speeds.Chase, 0, 1) - view.moving) * alpha
-	local moving = view.moving
+local function groupBusy(view: View, arm: Arm, now: number): boolean
+	for _, other in view.arms do
+		if other ~= arm and other.group ~= arm.group and other.stepping then
+			if (now - other.stepStart) / other.stepDuration < 0.6 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function tap(view: View, position: Vector3, now: number)
+	if view.hidden or now - view.lastTap < TAP_SPACING or view.speed < 0.8 then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	if not camera or (camera.CFrame.Position - position).Magnitude > TAP_RANGE then
+		return
+	end
+	view.lastTap = now
+	local audio = view.settings.Audio
+	local loudness = math.clamp(0.45 + view.speed / view.settings.Speeds.Chase * 0.7, 0.45, 1.15)
+	playFromFolder(audio.CrawlFolder, position, audio.CrawlStepVolumeScale * loudness, audio.CrawlStepSpeedRange)
+end
+
+local function stepFoot(view: View, arm: Arm, home: Vector3, meshCFrame: CFrame, now: number): Vector3
+	local arms = view.settings.Animation.Arms
+	local homeWorld = meshCFrame * home
+	local speed = view.speed
+	local duration = lerp(arms.StepSeconds[2], arms.StepSeconds[1], math.clamp(speed / view.settings.Speeds.Chase, 0, 1))
+	local stride = arms.StrideBase + arms.StridePerSpeed * speed
+	local plant = arm.plant
+	if not plant then
+		plant = homeWorld
+		arm.plant = homeWorld
+	end
+	if arm.stepping and now - arm.stepStart >= arm.stepDuration then
+		arm.stepping = false
+		arm.plant = arm.stepTo
+		plant = arm.stepTo
+		tap(view, arm.stepTo, now)
+	end
+	if not arm.stepping then
+		local drift = (plant - homeWorld).Magnitude
+		if drift > stride * 0.5 and (drift > stride * 1.6 or not groupBusy(view, arm, now)) then
+			arm.stepping = true
+			arm.stepFrom = plant
+			arm.stepTo = homeWorld + view.velocity * duration * arms.Lead * 2
+			arm.stepStart = now
+			arm.stepDuration = duration
+		end
+	end
+	if not arm.stepping then
+		return meshCFrame:PointToObjectSpace(plant)
+	end
+	local alpha = math.clamp((now - arm.stepStart) / arm.stepDuration, 0, 1)
+	local lift = meshCFrame:VectorToWorldSpace(UP_MESH) * math.sin(alpha * math.pi) * arms.StepLift
+	return meshCFrame:PointToObjectSpace(arm.stepFrom:Lerp(arm.stepTo, smoothstep(alpha)) + lift)
+end
+
+local function solveArm(view: View, arm: Arm, base: CFrame, meshCFrame: CFrame, aim: Vector3?, now: number)
+	local settings = view.settings
+	local arms = settings.Animation.Arms
+	local pose = view.pose
+	local frames = view.frames
+	local shoulder = base.Position
+	local side = arm.side
+	local forward = if arm.upper then arms.UpForward else arms.BottomForward
+	local home = Vector3.new(shoulder.X + side * arms.Reach, shoulder.Y + forward, -settings.RootHeight + arms.ClawLift)
+	local target = stepFoot(view, arm, home, meshCFrame, now)
+	local flareWeight = if arm.upper then pose.flare else pose.flare * 0.35
+	if flareWeight > 0.01 then
+		local flare = Vector3.new(shoulder.X + side * arms.FlareOut, shoulder.Y + 0.6, shoulder.Z + arms.FlareUp)
+		local tremble = Vector3.new(math.noise(now * 9, side * 3.1), math.noise(now * 9, side * 5.7), math.noise(now * 9, side * 7.3)) * 0.25
+		target = target:Lerp(flare + tremble, flareWeight)
+	end
+	if arm.upper and pose.reach > 0.01 and aim then
+		local toward = meshCFrame:PointToObjectSpace(aim) - shoulder
+		if toward.Magnitude > EPSILON then
+			local grab = shoulder + toward.Unit * math.min(toward.Magnitude, arms.LungeReach) + Vector3.new(side * 0.6, 0, 0)
+			target = target:Lerp(grab, pose.reach)
+		end
+	end
+	local elbow, wrist = solveTwoBone(shoulder, target, arm.upperLength, arm.foreLength, Vector3.new(side * arms.Pole, 0, 1))
+	local currentUpper = (base * arm.arm2.rest).Position - shoulder
+	local upperFrame = rotateAbout(shoulder, minRotation(currentUpper.Unit, (elbow - shoulder).Unit)) * base
+	local elbowFrame = upperFrame * arm.arm2.rest
+	local currentFore = (elbowFrame * arm.arm3.rest * arm.hand.rest).Position - elbowFrame.Position
+	frames[arm.arm1.name] = upperFrame
+	frames[arm.arm2.name] = rotateAbout(elbowFrame.Position, minRotation(currentFore.Unit, (wrist - elbow).Unit)) * elbowFrame
+end
+
+local function headRotations(view: View, meshCFrame: CFrame, chest: CFrame, aim: Vector3?, dt: number, now: number): (CFrame, CFrame)
+	local animation = view.settings.Animation
+	local pose = view.pose
 	local t = now + view.seed
-	local shudder = if view.state == NOTICING then math.exp(-(serverNow() - view.stateTime) * 2.2) else 0
-
-	local bob = math.sin(t * (1.5 + moving * 5)) * (0.22 + moving * 0.18) * view.scale
-	local lean = pose.lean + moving * 0.12
-	local bank = math.clamp(localVelocity.X / settings.Speeds.Chase, -1, 1) * 0.16 + math.sin(t * 0.8) * 0.035
-	local twist = math.sin(t * 0.6) * 0.07 + math.sin(t * (2 + moving * 6)) * 0.06 * moving
-	local jolt = shudder * 0.14
-	setPose(view, "Pelvis", CFrame.Angles(0, twist * 0.4, bank * 0.3), Vector3.new(0, bob, 0))
-	for index, name in { "Spine1", "Spine2", "Spine3" } do
-		local weight = if index == 1 then 0.3 else 0.35
-		local shake = CFrame.Angles(
-			math.noise(t * 18, index * 1.7) * jolt,
-			math.noise(t * 18, index * 2.9) * jolt,
-			math.noise(t * 18, index * 4.3) * jolt
-		)
-		setPose(view, name, CFrame.Angles(-lean * weight, twist * weight, bank * weight) * shake)
+	local yawLimit = math.rad(animation.LookYawLimit)
+	local pitchMin = math.rad(animation.LookPitchLimit[1])
+	local pitchMax = math.rad(animation.LookPitchLimit[2])
+	local baseYaw = 0
+	local basePitch = math.rad(10)
+	local yaw, pitch = baseYaw, basePitch
+	if aim and pose.look > 0.01 then
+		local head = chest * view.bones.Head.bind.Position
+		local offset = meshCFrame:PointToObjectSpace(aim) - head
+		local targetYaw = math.clamp(math.atan2(-offset.X, offset.Y), -yawLimit, yawLimit)
+		local targetPitch = math.clamp(math.atan2(offset.Z, Vector2.new(offset.X, offset.Y).Magnitude), pitchMin, pitchMax)
+		yaw = lerp(baseYaw, targetYaw, pose.look)
+		pitch = lerp(basePitch, targetPitch, pose.look)
 	end
-
-	local lookYaw, lookPitch = 0, 0
-	local head = view.bones.Head
-	local aim = if pose.look > 0.01 then targetHead(view) else nil
-	if aim and head then
-		local direction = mesh.CFrame:VectorToObjectSpace(aim - head.bone.WorldPosition)
-		local yawLimit = math.rad(animation.LookYawLimit)
-		local pitchLimit = math.rad(animation.LookPitchLimit)
-		lookYaw = math.clamp(math.atan2(-direction.X, -direction.Z), -yawLimit, yawLimit) * pose.look
-		lookPitch = math.clamp(math.atan2(direction.Y, Vector2.new(direction.X, direction.Z).Magnitude) + lean * 0.8, -pitchLimit, pitchLimit) * pose.look
-	end
-	local scanYaw = (math.sin(t * 0.42) * 0.55 + math.noise(t * 0.3, 5.5) * 0.4) * pose.scan
-	local scanPitch = (math.noise(t * 0.25, 6.6) * 0.15 - 0.08) * pose.scan
+	yaw += (math.sin(t * 0.42) * 0.55 + math.noise(t * 0.3, 5.5) * 0.4) * pose.scan
+	pitch += (math.noise(t * 0.25, 6.6) * 0.2) * pose.scan
 	local headAlpha = 1 - math.exp(-animation.HeadSmoothing * dt)
-	view.headYaw += (lookYaw + scanYaw - view.headYaw) * headAlpha
-	view.headPitch += (lookPitch + scanPitch - view.headPitch) * headAlpha
-
+	view.headYaw += (yaw - view.headYaw) * headAlpha
+	view.headPitch += (math.clamp(pitch, pitchMin, pitchMax) - view.headPitch) * headAlpha
 	if now >= view.nextTwitch then
 		local angles = animation.TwitchAngles
 		view.twitch = CFrame.Angles(
@@ -275,36 +601,132 @@ local function animate(view: View, dt: number, now: number)
 		view.twitchUntil = now + between(animation.TwitchSeconds)
 		view.nextTwitch = now + between(if view.state == CHASING then animation.ChaseTwitchInterval else animation.TwitchInterval)
 		if not view.hidden and not warping(view) and rng:NextNumber() < animation.TwitchCrackChance then
-			local audio = settings.Audio
-			playAt(audio.Twitch, mesh, audio.TwitchVolumeScale, audio.TwitchSpeedRange)
+			local audio = view.settings.Audio
+			playAt(audio.Twitch, view.mesh, audio.TwitchVolumeScale, audio.TwitchSpeedRange)
 		end
 	end
 	local twitch = if now < view.twitchUntil then view.twitch else CFrame.identity
-	local tilt = math.sin(t * 0.33) * 0.12 * (pose.scan + 0.3)
-	setPose(view, "Neck", CFrame.Angles(0, view.headYaw * 0.4, 0) * CFrame.Angles(view.headPitch * 0.4, 0, 0))
-	setPose(view, "Head", CFrame.Angles(0, view.headYaw * 0.6, 0) * CFrame.Angles(view.headPitch * 0.6, 0, tilt) * twitch)
-	local jaw = math.clamp(pose.jaw + math.noise(t * 9, 7.7) * 0.08 * pose.jaw + shudder * 0.2, 0, 1.2)
-	setPose(view, "Jaw", CFrame.Angles(-jaw * 0.55, 0, 0))
-	setPose(view, "RightEye", CFrame.Angles(math.noise(t * 7, 8.1) * 0.12, math.noise(t * 7, 8.9) * 0.12, 0))
-	setPose(view, "LeftEye", CFrame.Angles(math.noise(t * 7, 9.4) * 0.12, math.noise(t * 7, 9.9) * 0.12, 0))
+	local cosine = math.cos(view.headPitch)
+	local direction = Vector3.new(-math.sin(view.headYaw) * cosine, math.cos(view.headYaw) * cosine, math.sin(view.headPitch))
+	local tilt = math.rad(animation.HeadTilt) * (0.7 + math.sin(t * 0.31) * 0.3) * pose.tilt
+	local total = CFrame.lookAt(Vector3.zero, direction, UP_MESH) * CFrame.Angles(0, 0, tilt) * twitch
+	local relative = total * chest.Rotation:Inverse()
+	local neck = CFrame.identity:Lerp(relative, 0.55)
+	return neck, relative * neck:Inverse()
+end
 
-	for index, arm in ARMS do
-		local side = arm.side
-		local phase = t * (1.1 + moving * 4.2) + arm.phase
-		local swing = math.sin(phase) * (0.12 + 0.4 * moving)
-		local reach = pose.reach * 0.95 + arm.lift * pose.reach
-		local lower = (0.45 - pose.flare * 0.95) + math.sin(phase * 0.7 + index) * 0.08
-		local wave = math.sin(phase * 1.4 + index * 0.9)
-		local grab = pose.curl
-		local spasm = math.noise(t * 14, index * 3.3) * shudder * 0.3
-		setPose(view, arm.prefix .. "Arm1", CFrame.Angles(0, side * (reach + swing), -side * lower + spasm))
-		setPose(view, arm.prefix .. "Arm2", CFrame.Angles(math.sin(phase + 0.7) * 0.12, side * wave * 0.12, side * (0.15 * wave - grab * 0.25)))
-		setPose(view, arm.prefix .. "Arm3", CFrame.Angles(math.sin(phase + 1.4) * 0.14, side * (grab * 0.35 + wave * 0.1), side * 0.12 * math.sin(phase + 1.4)))
-		setPose(view, arm.prefix .. "Hand", CFrame.Angles(grab * 0.35, side * math.sin(phase + 2.1) * 0.18, 0))
-		for finger = 1, 6 do
-			local curl = grab * (if finger % 2 == 1 then 0.5 else 0.8) + math.noise(t * 3, index * 10 + finger) * 0.15
-			setPose(view, arm.prefix .. "Finger" .. finger, CFrame.Angles(0, side * curl, 0))
+local function collapse(view: View, meshCFrame: CFrame)
+	local warp = view.warp
+	if not warp then
+		return
+	end
+	local glass = warp.glass
+	local normal = warp.normal
+	local depth = view.settings.Warp.CollapseDepth
+	local frames = view.frames
+	for _, info in view.order do
+		local current = frames[info.name]
+		local world = meshCFrame * current.Position
+		local offset = world - glass
+		local behind = offset:Dot(normal)
+		if behind < 0 then
+			local lateral = offset - normal * behind
+			local keep = math.clamp(1 + behind / depth, 0, 1)
+			local collapsed = glass + lateral * keep + normal * math.max(behind, -0.35)
+			frames[info.name] = CFrame.new(meshCFrame:PointToObjectSpace(collapsed)) * current.Rotation
 		end
+	end
+end
+
+local function animate(view: View, dt: number, now: number)
+	local settings = view.settings
+	local animation = settings.Animation
+	local pose = view.pose
+	local meshCFrame = view.mesh.CFrame
+	local frames = view.frames
+	local bones = view.bones
+	table.clear(frames)
+	updateRope(view, meshCFrame)
+	local undulation = animation.Undulation
+	local amplitude = undulation.Amplitude * view.moving
+	local positions = { view.anchor }
+	for index in view.spine do
+		local position = meshCFrame:PointToObjectSpace(view.rope[index])
+		local wave = math.sin(view.phase - index * undulation.Wavelength) * amplitude * (index / #view.spine)
+		positions[index + 1] = position + Vector3.xAxis * wave
+	end
+	for index = #view.spine, 1, -1 do
+		local info = view.spine[index]
+		local restToward = if index == 1 then view.anchor else view.spine[index - 1].bind.Position
+		local restDirection = (restToward - info.bind.Position).Unit
+		local offset = positions[index] - positions[index + 1]
+		local direction = if offset.Magnitude > EPSILON then offset.Unit else restDirection
+		frames[info.name] = CFrame.new(positions[index + 1]) * minRotation(restDirection, direction) * info.bind.Rotation
+	end
+	local anchorInfo = bones[view.anchorName]
+	local breathe = math.sin((now + view.seed) * 1.7) * 0.03
+	local lift = math.rad(animation.ChestLift + animation.RearLift * pose.rear) + breathe
+	local chest = rotateAbout(view.anchor, CFrame.Angles(lift, 0, 0))
+	frames[anchorInfo.name] = chest * anchorInfo.bind
+	local aim = if pose.look > 0.01 or pose.reach > 0.01 then watchPoint(view) else nil
+	local neckRotation, headRotation = headRotations(view, meshCFrame, chest, aim, dt, now)
+	local t = now + view.seed
+	local shudder = if view.state == NOTICING then math.exp(-(serverNow() - view.stateTime) * 2.2) else 0
+	local jaw = math.clamp(pose.jaw + math.noise(t * 9, 7.7) * 0.08 * pose.jaw + shudder * 0.2, 0, 1.2)
+	local neckInfo = bones.Neck
+	for _, info in view.order do
+		local name = info.name
+		if frames[name] then
+			continue
+		end
+		local parentFrame = if info.parent then frames[info.parent] else CFrame.identity
+		local follow = parentFrame * info.rest
+		local arm = view.armByBone[name]
+		if arm then
+			local base = follow
+			if info.parent == "Neck" and neckInfo then
+				base = frames[anchorInfo.name] * neckInfo.rest * info.rest
+			end
+			solveArm(view, arm, base, meshCFrame, aim, now)
+		elseif name == "Neck" then
+			frames[name] = rotateAbout(follow.Position, neckRotation) * follow
+		elseif name == "Head" then
+			frames[name] = rotateAbout(follow.Position, headRotation) * follow
+		elseif name == "Jaw" then
+			frames[name] = follow * conjugate(info, CFrame.Angles(-jaw * 0.55, 0, 0))
+		elseif name == "RightEye" or name == "LeftEye" then
+			local seed = if name == "RightEye" then 8.1 else 9.4
+			frames[name] = follow * conjugate(info, CFrame.Angles(math.noise(t * 7, seed) * 0.12, math.noise(t * 7, seed + 0.8) * 0.12, 0))
+		else
+			local owner = view.armByBone[info.parent or ""]
+			local hand = string.match(name, "Hand$") ~= nil
+			local finger = string.match(name, "Finger%d+$") ~= nil
+			if hand then
+				frames[name] = follow * conjugate(info, CFrame.Angles(pose.curl * 0.35, 0, 0))
+			elseif finger then
+				local side = if string.sub(name, -6, -6) == "R" or string.find(name, "R") == (#name - 7) then 1 else -1
+				local index = tonumber(string.match(name, "%d+$")) or 1
+				local stepping = 0
+				for _, candidate in view.arms do
+					if candidate.fingers[name] then
+						side = candidate.side
+						stepping = if candidate.stepping then 0.5 else 0
+					end
+				end
+				local curl = math.clamp(pose.curl + stepping, 0, 1.2) * (if index % 2 == 1 then 0.5 else 0.8) + math.noise(t * 3, index * 1.3) * 0.15
+				frames[name] = follow * conjugate(info, CFrame.Angles(0, side * curl, 0))
+			else
+				local _ = owner
+				frames[name] = follow
+			end
+		end
+	end
+	if view.warp then
+		collapse(view, meshCFrame)
+	end
+	for _, info in view.order do
+		local parentFrame = if info.parent then frames[info.parent] else CFrame.identity
+		info.bone.Transform = (parentFrame * info.rest):Inverse() * frames[info.name]
 	end
 end
 
@@ -313,79 +735,116 @@ local function destroyGhosts(view: View)
 		ghost.model:Destroy()
 	end
 	table.clear(view.ghosts)
-	local tv = view.surgeTv
-	if tv then
-		tv:SetAttribute(Config.SignalMaze.Screens.SurgeAttribute, nil)
-		view.surgeTv = nil
+	table.clear(view.history)
+end
+
+local function makeGhost(view: View, index: number): Ghost
+	local warpSettings = view.settings.Warp
+	local model = Instance.new("Model")
+	model.Name = "Ghost"
+	local mesh = view.mesh:Clone()
+	for _, descendant in mesh:GetDescendants() do
+		if descendant:IsA("Light") or descendant:IsA("Sound") then
+			descendant:Destroy()
+		end
+	end
+	mesh.Anchored = true
+	mesh.CanCollide = false
+	mesh.CanQuery = false
+	mesh.CanTouch = false
+	mesh.CastShadow = false
+	mesh.LocalTransparencyModifier = 0
+	mesh.TextureID = ""
+	mesh.Material = Enum.Material.Neon
+	mesh.Color = if index == 1 then warpSettings.Color else warpSettings.Outline
+	mesh.Parent = model
+	local bones: { [string]: Bone } = {}
+	for _, descendant in mesh:GetDescendants() do
+		if descendant:IsA("Bone") then
+			bones[descendant.Name] = descendant
+		end
+	end
+	model.Parent = effectFolder()
+	return {
+		model = model,
+		mesh = mesh,
+		bones = bones,
+		lag = index * warpSettings.AfterimageLag,
+		base = 0.45 + index * 0.15,
+	}
+end
+
+local function snapshot(view: View): Snapshot
+	local transforms: { [string]: CFrame } = {}
+	for name, info in view.bones do
+		transforms[name] = info.bone.Transform
+	end
+	return { time = os.clock(), cframe = view.mesh.CFrame, transforms = transforms }
+end
+
+local function showSnapshot(ghost: Ghost, shot: Snapshot)
+	ghost.mesh.CFrame = shot.cframe
+	for name, transform in shot.transforms do
+		local bone = ghost.bones[name]
+		if bone then
+			bone.Transform = transform
+		end
 	end
 end
 
-local function ghostFolder(): Instance?
-	local folder = Workspace:FindFirstChild(GHOST_FOLDER)
-	if folder then
-		return folder
+local function updateGhosts(view: View, now: number)
+	local warp = view.warp
+	if not warp then
+		return
 	end
-	local created = Instance.new("Folder")
-	created.Name = GHOST_FOLDER
-	created.Parent = Workspace
-	return created
+	local history = view.history
+	table.insert(history, snapshot(view))
+	while #history > 2 and now - history[1].time > HISTORY_SECONDS do
+		table.remove(history, 1)
+	end
+	if #view.ghosts == 0 then
+		for index = 1, view.settings.Warp.Afterimages do
+			table.insert(view.ghosts, makeGhost(view, index))
+		end
+	end
+	for _, ghost in view.ghosts do
+		local shot = history[1]
+		for index = #history, 1, -1 do
+			if now - history[index].time >= ghost.lag then
+				shot = history[index]
+				break
+			end
+		end
+		showSnapshot(ghost, shot)
+		local flicker = if rng:NextNumber() < 0.2 then 0.35 else 0
+		ghost.mesh.Transparency = math.clamp(ghost.base + flicker + math.noise(now * 6, ghost.lag * 40) * 0.15, 0, 1)
+	end
 end
 
-local function ensureGhosts(view: View)
-	if #view.ghosts > 0 then
-		return
-	end
-	local folder = ghostFolder()
-	if not folder then
-		return
-	end
-	local warp = view.settings.Warp
-	for index = 0, warp.Afterimages do
-		local model = Instance.new("Model")
-		model.Name = "Ghost"
-		local mesh = view.mesh:Clone()
-		for _, descendant in mesh:GetDescendants() do
-			if descendant:IsA("Light") or descendant:IsA("Sound") then
-				descendant:Destroy()
+local function vanish(view: View)
+	local shot = snapshot(view)
+	for index = 1, 2 do
+		local ghost = makeGhost(view, index)
+		showSnapshot(ghost, shot)
+		local start = os.clock()
+		local connection: RBXScriptConnection? = nil
+		connection = RunService.RenderStepped:Connect(function()
+			local alpha = (os.clock() - start) / VANISH_SECONDS
+			if alpha >= 1 or not ghost.model.Parent then
+				if connection then
+					connection:Disconnect()
+				end
+				ghost.model:Destroy()
+				return
 			end
-		end
-		mesh.Anchored = true
-		mesh.CanCollide = false
-		mesh.CanQuery = false
-		mesh.CanTouch = false
-		mesh.CastShadow = false
-		mesh.LocalTransparencyModifier = 0
-		mesh.Parent = model
-		local bones: { [string]: Bone } = {}
-		for _, descendant in mesh:GetDescendants() do
-			if descendant:IsA("Bone") then
-				bones[descendant.Name] = descendant
-			end
-		end
-		local glow: PointLight? = nil
-		if index == 0 then
-			local light = Instance.new("PointLight")
-			light.Color = warp.Color
-			light.Range = warp.GlowRange
-			light.Brightness = 0
-			light.Shadows = false
-			light.Parent = mesh
-			glow = light
-		else
-			mesh.TextureID = ""
-			mesh.Material = Enum.Material.Neon
-			mesh.Color = if index == 1 then warp.Color else warp.Outline
-		end
-		model.Parent = folder
-		table.insert(view.ghosts, {
-			model = model,
-			mesh = mesh,
-			bones = bones,
-			glow = glow,
-			lag = index * warp.AfterimageLag,
-			base = if index == 0 then 0 else 0.35 + index * 0.15,
-		})
+			local jitter = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-1, 1)) * 0.3 * alpha
+			ghost.mesh.CFrame = shot.cframe + jitter
+			ghost.mesh.Transparency = math.clamp(0.3 + alpha * 0.7 + (if rng:NextNumber() < 0.3 then 0.4 else 0), 0, 1)
+		end)
 	end
+	local audio = view.settings.Audio
+	playAtPoint(audio.Warp, view.mesh.Position, 0.6)
+	playAtPoint(audio.Spark, view.mesh.Position, 0.7)
 end
 
 local function findTv(position: Vector3, radius: number): Model?
@@ -406,83 +865,348 @@ local function findTv(position: Vector3, radius: number): Model?
 	return best
 end
 
-local function updateWarp(view: View)
-	if not warping(view) then
-		if #view.ghosts > 0 or view.surgeTv then
-			destroyGhosts(view)
-		end
+local function emitter(parent: Instance, properties: { [string]: any }): ParticleEmitter
+	local particles = Instance.new("ParticleEmitter")
+	particles.Rate = 0
+	particles.EmissionDirection = Enum.NormalId.Top
+	particles.LightInfluence = 0
+	for key, value in properties do
+		(particles :: any)[key] = value
+	end
+	particles.Parent = parent
+	return particles
+end
+
+local function shakeNear(position: Vector3, scale: number, warpSettings: any)
+	local root = localCharacterRoot()
+	if not root then
 		return
 	end
+	local falloff = 1 - (root.Position - position).Magnitude / warpSettings.ShakeRange
+	if falloff > 0 then
+		FirstPersonCameraController.shake(warpSettings.ShakeDegrees * scale * falloff, warpSettings.ShakeSeconds * (0.5 + 0.5 * scale))
+	end
+end
+
+local function burst(warp: Warp, scale: number, warpSettings: any)
+	warp.sparks:Emit(math.floor(warpSettings.SparkCount * scale))
+	warp.bits:Emit(math.floor(warpSettings.StaticCount * scale))
+	warp.smoke:Emit(math.floor(warpSettings.SmokeCount * scale))
+end
+
+local function endWarp(view: View)
+	local warp = view.warp
+	if not warp then
+		return
+	end
+	view.warp = nil
+	local tv = warp.tv
+	if tv then
+		if warp.tvPivot then
+			tv:PivotTo(warp.tvPivot)
+		end
+		tv:SetAttribute(Config.SignalMaze.Screens.SurgeAttribute, nil)
+	end
+	warp.bits.Rate = 0
+	warp.glow.Enabled = false
+	Debris:AddItem(warp.part, 3)
+	if warp.bodyGlow then
+		warp.bodyGlow:Destroy()
+	end
+	destroyGhosts(view)
+end
+
+local function pathTimes(view: View, warp: Warp): (number, number?)
+	local path = view.path
+	if not path then
+		return 1.5, nil
+	end
+	local glass = warp.glass
+	local normal = warp.normal
+	local breach: number? = nil
+	local land: number? = nil
+	for index, key in path.keys do
+		local behind = (key.cframe.Position - glass):Dot(normal)
+		if warp.emerging then
+			if not breach and behind > -0.5 then
+				breach = key.time
+			elseif breach and not land and index > 3 and key.cframe.UpVector.Y > 0.95 and key.cframe.Position.Y < glass.Y - 0.8 then
+				land = key.time
+			end
+		elseif not breach and behind < 0 then
+			breach = key.time
+		end
+	end
+	return (breach or 1.5) + path.start - warp.started, if land then land + path.start - warp.started else nil
+end
+
+local function buildEvents(view: View, warp: Warp)
+	local audio = view.settings.Audio
+	local warpSettings = view.settings.Warp
+	local breach, land = pathTimes(view, warp)
+	warp.breach = breach
+	local glass = warp.glass
+	local events: { WarpEvent } = {}
+	local function add(time: number, fire: () -> ())
+		table.insert(events, { time = time, fire = fire })
+	end
+	if warp.emerging then
+		add(0, function()
+			playAtPoint(audio.Spark, glass, 0.8)
+			playAtPoint(audio.Warp, glass, 0.7)
+			burst(warp, 0.3, warpSettings)
+			warp.bits.Rate = 12
+			shakeNear(glass, 0.35, warpSettings)
+		end)
+		add(breach - 0.3, function()
+			playAtPoint(audio.Screech, glass, 1, audio.ScreechSpeedRange)
+			playAtPoint(audio.WarpWhoosh, glass, 1)
+			playAtPoint(audio.Spark, glass, 1, { 0.8, 1 })
+			burst(warp, 1, warpSettings)
+			warp.bits.Rate = 30
+			shakeNear(glass, 1, warpSettings)
+		end)
+		add(breach + 0.35, function()
+			playAtPoint(audio.Squelch, glass, 1, { 0.8, 1 })
+		end)
+		add(breach + 1.2, function()
+			warp.bits.Rate = 0
+		end)
+		if land then
+			add(land, function()
+				playAtPoint(audio.Land, view.mesh.Position, 1, { 0.85, 1 })
+				shakeNear(view.mesh.Position, 0.45, warpSettings)
+			end)
+		end
+	else
+		add(0, function()
+			playAt(audio.Hiss, view.mesh, 1, { 0.8, 1 })
+		end)
+		add(breach - 0.2, function()
+			playAtPoint(audio.Spark, glass, 1)
+			playAtPoint(audio.Warp, glass, 0.9)
+			playAtPoint(audio.WarpWhoosh, glass, 1)
+			playAtPoint(audio.Screech, glass, 0.7, { 0.55, 0.65 })
+			burst(warp, 0.9, warpSettings)
+			warp.bits.Rate = 25
+			shakeNear(glass, 0.7, warpSettings)
+		end)
+		add(breach + 0.5, function()
+			playAtPoint(audio.Squelch, glass, 0.8, { 0.7, 0.85 })
+		end)
+		add(breach + 1, function()
+			warp.bits.Rate = 0
+		end)
+	end
+	table.sort(events, function(a, b)
+		return a.time < b.time
+	end)
+	warp.events = events
+	warp.shakeUntil = breach + 0.9
+end
+
+local function startWarp(view: View)
+	endWarp(view)
 	local glass = view.model:GetAttribute(SETTINGS.TvGlassAttribute)
 	local normal = view.model:GetAttribute(SETTINGS.TvNormalAttribute)
 	if typeof(glass) ~= "Vector3" or typeof(normal) ~= "Vector3" then
 		return
 	end
-	ensureGhosts(view)
-	local warp = view.settings.Warp
-	local progress = math.clamp((serverNow() - view.stateTime) / math.max(stateDuration(view), EPSILON), 0, 1)
-	local emerging = view.state == EMERGING
-	local real = view.mesh.CFrame
-	local baseSize = view.mesh.Size
-	local start = glass - normal * 0.4
-	for _, ghost in view.ghosts do
-		local out = if emerging then math.clamp(progress - ghost.lag, 0, 1) else 1 - math.clamp(progress + ghost.lag, 0, 1)
-		local eased = 1 - (1 - out) ^ 3
-		local bump = math.sin(out * math.pi)
-		local size = lerp(warp.StartScale, 1, eased)
-		local jitter = (1 - out) * warp.Jitter * view.scale * 2
-		local offset = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.5, 0.5), rng:NextNumber(-1, 1)) * jitter
-		ghost.mesh.Size = baseSize * Vector3.new(size * (1 - 0.18 * bump), size * (1 + warp.Stretch * bump), lerp(warp.Depth, 1, eased * eased))
-		ghost.mesh.CFrame = CFrame.new(start:Lerp(real.Position, eased) + offset)
-			* real.Rotation
-			* CFrame.Angles(rng:NextNumber(-0.1, 0.1) * (1 - out), 0, rng:NextNumber(-0.15, 0.15) * (1 - out))
-		local flicker = if rng:NextNumber() < 0.18 * (1 - out) then 0.6 else 0
-		local trail = if ghost.lag > 0 then out * out * 0.6 else 0
-		ghost.mesh.Transparency = math.clamp(ghost.base + (1 - out) * 0.35 + flicker + trail, 0, 1)
-		local glow = ghost.glow
-		if glow then
-			glow.Brightness = warp.GlowBrightness * (1 - out * out) * (0.55 + 0.45 * rng:NextNumber())
-		end
-		for name, entry in view.bones do
-			local bone = ghost.bones[name]
-			if bone then
-				bone.Transform = entry.bone.Transform
-			end
-		end
-	end
-	local tv = view.surgeTv or findTv(glass, warp.SurgeDistance)
-	view.surgeTv = tv
-	if tv then
-		tv:SetAttribute(Config.SignalMaze.Screens.SurgeAttribute, math.sin(progress * math.pi) * 0.8 + 0.2)
+	local warpSettings = view.settings.Warp
+	local tv = findTv(glass, warpSettings.SurgeDistance)
+	local glassPart = if tv then tv:FindFirstChild(SETTINGS.TvGlassName) else nil
+	local size = if glassPart and glassPart:IsA("BasePart") then glassPart.Size else Vector3.new(3, 2.4, 0.1)
+	local right = normal:Cross(Vector3.yAxis)
+	right = if right.Magnitude > EPSILON then right.Unit else Vector3.xAxis
+	local part = Instance.new("Part")
+	part.Name = "MonsterWarp"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(math.max(size.X, 1) * 0.8, 0.1, math.max(size.Y, 1) * 0.8)
+	part.CFrame = CFrame.fromMatrix(glass + normal * 0.2, right, normal)
+	local sparks = emitter(part, {
+		Texture = SPARK_TEXTURE,
+		Color = ColorSequence.new(Color3.fromRGB(255, 236, 214), warpSettings.SparkColor),
+		LightEmission = 1,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(0.25, 0.6),
+		Speed = NumberRange.new(10, 24),
+		SpreadAngle = Vector2.new(55, 55),
+		Drag = 3,
+		Acceleration = Vector3.new(0, -35, 0),
+	})
+	local bits = emitter(part, {
+		Texture = GLITCH.StaticImage,
+		FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4,
+		FlipbookMode = Enum.ParticleFlipbookMode.Random,
+		FlipbookFramerate = NumberRange.new(20, 30),
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 80, 80)),
+		LightEmission = 0.7,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0.1) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(0.3, 0.8),
+		Speed = NumberRange.new(3, 11),
+		SpreadAngle = Vector2.new(70, 70),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-200, 200),
+		Drag = 2,
+	})
+	local smoke = emitter(part, {
+		Texture = SMOKE_TEXTURE,
+		Color = ColorSequence.new(warpSettings.SmokeColor),
+		LightEmission = 0,
+		LightInfluence = 0.6,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 4.5) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(1.2, 2.2),
+		Speed = NumberRange.new(1.5, 4.5),
+		SpreadAngle = Vector2.new(40, 40),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-40, 40),
+		Drag = 1,
+		Acceleration = Vector3.new(0, 1.5, 0),
+	})
+	local glow = Instance.new("PointLight")
+	glow.Color = warpSettings.Color
+	glow.Range = warpSettings.GlowRange
+	glow.Brightness = 0
+	glow.Shadows = false
+	glow.Parent = part
+	part.Parent = effectFolder()
+	local bodyGlow = Instance.new("PointLight")
+	bodyGlow.Name = BODY_GLOW_NAME
+	bodyGlow.Color = warpSettings.Color
+	bodyGlow.Range = warpSettings.GlowRange * 0.5
+	bodyGlow.Brightness = 0
+	bodyGlow.Shadows = false
+	bodyGlow.Parent = view.mesh
+	local warp: Warp = {
+		emerging = view.state == EMERGING,
+		glass = glass,
+		normal = normal,
+		tv = tv,
+		tvPivot = if tv then tv:GetPivot() else nil,
+		part = part,
+		sparks = sparks,
+		bits = bits,
+		smoke = smoke,
+		glow = glow,
+		bodyGlow = bodyGlow,
+		started = view.stateTime,
+		events = nil,
+		breach = 1.5,
+		shakeUntil = 2.4,
+	}
+	view.warp = warp
+	if view.path then
+		buildEvents(view, warp)
 	end
 end
 
-local function setBreath(view: View, on: boolean)
-	local current = view.breath
+local function updateWarp(view: View, now: number)
+	local warp = view.warp
+	if not warp then
+		if warping(view) and not view.hidden then
+			startWarp(view)
+		end
+		return
+	end
+	if not warping(view) then
+		endWarp(view)
+		return
+	end
+	local elapsed = serverNow() - warp.started
+	if not warp.events and (view.path or elapsed > 0.5) then
+		buildEvents(view, warp)
+	end
+	local events = warp.events
+	if events then
+		while events[1] and elapsed >= events[1].time do
+			local event = table.remove(events, 1) :: WarpEvent
+			event.fire()
+		end
+	end
+	local warpSettings = view.settings.Warp
+	local toBreach = elapsed - warp.breach
+	local surge = math.clamp(1 - math.abs(toBreach) / 1.6, 0.15, 1)
+	local flicker = 0.55 + 0.45 * rng:NextNumber()
+	warp.glow.Brightness = warpSettings.GlowBrightness * surge * flicker
+	if warp.bodyGlow then
+		warp.bodyGlow.Brightness = warpSettings.GlowBrightness * 0.6 * surge * flicker
+	end
+	local tv = warp.tv
+	if tv then
+		tv:SetAttribute(Config.SignalMaze.Screens.SurgeAttribute, surge)
+		local pivot = warp.tvPivot
+		if pivot then
+			if elapsed < warp.shakeUntil then
+				local amount = surge * warpSettings.TvShakeStuds
+				local angle = math.rad(warpSettings.TvShakeDegrees) * surge
+				tv:PivotTo(pivot * CFrame.new(rng:NextNumber(-amount, amount), rng:NextNumber(-amount, amount), 0) * CFrame.Angles(
+					rng:NextNumber(-angle, angle) * 0.3,
+					rng:NextNumber(-angle, angle) * 0.3,
+					rng:NextNumber(-angle, angle)
+				))
+			else
+				tv:PivotTo(pivot)
+				warp.tvPivot = nil
+			end
+		end
+	end
+	view.mesh.LocalTransparencyModifier = if rng:NextNumber() < warpSettings.FlickerChance * surge then 0.6 else 0
+	updateGhosts(view, now)
+end
+
+local function setLoop(view: View, field: string, name: string, on: boolean): Sound?
+	local current = (view :: any)[field] :: Sound?
 	if on and not current then
-		local template = findSound(view.settings.Audio.Breath)
+		local template = findSound(name)
 		if template then
 			local sound = template:Clone()
 			sound.Looped = true
+			sound.Volume = if field == "crawl" then 0 else template.Volume
+			sound.TimePosition = rng:NextNumber(0, math.max(sound.TimeLength - 1, 0))
 			sound.Parent = view.mesh
 			sound:Play()
-			view.breath = sound
+			;(view :: any)[field] = sound
+			return sound
 		end
 	elseif not on and current then
-		view.breath = nil
+		;(view :: any)[field] = nil
 		current:Destroy()
 	end
+	return (view :: any)[field]
+end
+
+local function updateCrawl(view: View, dt: number)
+	local audio = view.settings.Audio
+	local sound = setLoop(view, "crawl", audio.CrawlLoop, not view.hidden)
+	if not sound then
+		return
+	end
+	local template = SoundService:FindFirstChild(audio.CrawlLoop)
+	local baseVolume = if template and template:IsA("Sound") then template.Volume else 1
+	local amount = math.clamp(view.speed / view.settings.Speeds.Chase, 0, 1)
+	local goal = if view.speed > 0.6 then baseVolume * amount ^ 0.6 else 0
+	sound.Volume += (goal - sound.Volume) * (1 - math.exp(-6 * dt))
+	sound.PlaybackSpeed = lerp(audio.CrawlLoopSpeedRange[1], audio.CrawlLoopSpeedRange[2], amount)
 end
 
 local function updateVisibility(view: View)
 	local hidden = view.state == HIDDEN
-	local invisible = hidden or warping(view)
 	view.hidden = hidden
-	view.mesh.LocalTransparencyModifier = if invisible then 1 else 0
+	view.mesh.LocalTransparencyModifier = if hidden then 1 else 0
 	for _, light in view.lights do
-		light.Enabled = not invisible
+		light.Enabled = not hidden
 	end
-	setBreath(view, not invisible)
+	setLoop(view, "breath", view.settings.Audio.Breath, not hidden)
+	if hidden then
+		setLoop(view, "crawl", view.settings.Audio.CrawlLoop, false)
+	end
 end
 
 local function updateVoices(view: View, now: number)
@@ -496,13 +1220,39 @@ local function updateVoices(view: View, now: number)
 	elseif view.state == SEARCHING then
 		playAt(audio.Murmur, view.mesh, 1, { 0.85, 1.05 })
 		view.nextVoiceAt = now + between(audio.SearchMurmur)
+	elseif view.state == CLIMBING then
+		playAt(if rng:NextNumber() < 0.6 then audio.Hiss else audio.Possessed, view.mesh, 0.9, { 0.8, 1 })
+		view.nextVoiceAt = now + between(audio.ClimbHiss)
 	elseif view.state == ROAMING or view.state == RETREATING then
 		playAt(if rng:NextNumber() < 0.5 then audio.Murmur else audio.Possessed, view.mesh, 0.8, { 0.85, 1.05 })
 		view.nextVoiceAt = now + between(audio.RoamMurmur)
 	end
 end
 
+local function stinger(view: View)
+	local root = localCharacterRoot()
+	local now = os.clock()
+	if not root or now - music.lastStinger < MUSIC.StingerCooldown then
+		return
+	end
+	local targetsMe = view.model:GetAttribute(SETTINGS.TargetAttribute) == Players.LocalPlayer.UserId
+	if targetsMe or (view.mesh.Position - root.Position).Magnitude <= MUSIC.StingerRange then
+		music.lastStinger = now
+		playAt(MUSIC.StingerName, SoundService)
+	end
+end
+
+local function refreshPath(view: View)
+	local path, complete = MonsterPath.read(view.model)
+	view.pathPending = not complete
+	if complete then
+		view.path = path
+	end
+end
+
 local function onStateChanged(view: View)
+	local previous = view.state
+	local wasHidden = view.hidden
 	local state = view.model:GetAttribute(SETTINGS.StateAttribute)
 	local stateTime = view.model:GetAttribute(SETTINGS.StateTimeAttribute)
 	view.state = if type(state) == "string" then state else HIDDEN
@@ -511,15 +1261,50 @@ local function onStateChanged(view: View)
 	if view.state == NOTICING then
 		playAt(audio.Notice, view.mesh, 1, { 0.95, 1.05 })
 		view.nextVoiceAt = os.clock() + 2.5
-	elseif warping(view) then
-		local glass = view.model:GetAttribute(SETTINGS.TvGlassAttribute)
-		if typeof(glass) == "Vector3" then
-			playAtPoint(audio.Warp, glass)
-			playAtPoint(audio.WarpWhoosh, glass)
-		end
-		destroyGhosts(view)
+		stinger(view)
+	elseif view.state == CHASING and previous ~= NOTICING and previous ~= DROPPING then
+		stinger(view)
+	elseif view.state == DROPPING then
+		playAt(audio.Screech, view.mesh, 0.8, audio.ScreechSpeedRange)
+	end
+	if view.state == HIDDEN and not wasHidden and previous ~= ENTERING then
+		vanish(view)
+	end
+	if warping(view) then
+		refreshPath(view)
+		startWarp(view)
+	elseif view.warp then
+		endWarp(view)
 	end
 	updateVisibility(view)
+end
+
+local function boneInfo(mesh: MeshPart): ({ [string]: BoneInfo }, { BoneInfo })
+	for _, descendant in mesh:GetDescendants() do
+		if descendant:IsA("Bone") then
+			descendant.Transform = CFrame.identity
+		end
+	end
+	local bones: { [string]: BoneInfo } = {}
+	local order: { BoneInfo } = {}
+	local function visit(parent: Instance)
+		for _, child in parent:GetChildren() do
+			if child:IsA("Bone") then
+				local info: BoneInfo = {
+					bone = child,
+					name = child.Name,
+					parent = if parent:IsA("Bone") then parent.Name else nil,
+					rest = child.CFrame,
+					bind = mesh.CFrame:ToObjectSpace(child.WorldCFrame),
+				}
+				bones[child.Name] = info
+				table.insert(order, info)
+				visit(child)
+			end
+		end
+	end
+	visit(mesh)
+	return bones, order
 end
 
 local function addMonster(model: Instance)
@@ -529,19 +1314,62 @@ local function addMonster(model: Instance)
 	local key = model:GetAttribute(SETTINGS.TypeAttribute)
 	local settings = if type(key) == "string" then (SETTINGS.Types :: any)[key] else nil
 	local mesh = model:FindFirstChildWhichIsA("MeshPart") or model:WaitForChild("The Boiled One", 10)
-	if not settings or not mesh or not mesh:IsA("MeshPart") then
+	local root = model.PrimaryPart or model:WaitForChild("HumanoidRootPart", 10)
+	if not settings or not mesh or not mesh:IsA("MeshPart") or not root or not root:IsA("BasePart") or views[model] then
 		return
 	end
-	local bones: { [string]: BoneEntry } = {}
-	for _, descendant in mesh:GetDescendants() do
-		if descendant:IsA("Bone") then
-			descendant.Transform = CFrame.identity
+	local bones, order = boneInfo(mesh)
+	local anchorInfo = bones[settings.AnchorBone]
+	local head = bones.Head
+	if not anchorInfo or not head then
+		warn("MonsterController: " .. model.Name .. " is missing its spine or head bones")
+		return
+	end
+	local spine: { BoneInfo } = {}
+	local spineLengths: { number } = {}
+	local previous = anchorInfo.bind.Position
+	for _, name in SPINE_CHAIN do
+		local info = bones[name]
+		if info then
+			table.insert(spine, info)
+			table.insert(spineLengths, (info.bind.Position - previous).Magnitude)
+			previous = info.bind.Position
 		end
 	end
-	for _, descendant in mesh:GetDescendants() do
-		if descendant:IsA("Bone") then
-			local bind = mesh.CFrame:ToObjectSpace(descendant.WorldCFrame).Rotation
-			bones[descendant.Name] = { bone = descendant, bind = bind, inverse = bind:Inverse() }
+	local arms: { Arm } = {}
+	local armByBone: { [string]: Arm } = {}
+	for _, layout in ARM_LAYOUT do
+		local arm1 = bones[layout.prefix .. "Arm1"]
+		local arm2 = bones[layout.prefix .. "Arm2"]
+		local arm3 = bones[layout.prefix .. "Arm3"]
+		local hand = bones[layout.prefix .. "Hand"]
+		if arm1 and arm2 and arm3 and hand then
+			local fingers: { [string]: boolean } = {}
+			for index = 1, 6 do
+				if bones[layout.prefix .. "Finger" .. index] then
+					fingers[layout.prefix .. "Finger" .. index] = true
+				end
+			end
+			local arm: Arm = {
+				side = layout.side,
+				upper = layout.upper,
+				group = layout.group,
+				arm1 = arm1,
+				arm2 = arm2,
+				arm3 = arm3,
+				hand = hand,
+				fingers = fingers,
+				upperLength = (arm2.bind.Position - arm1.bind.Position).Magnitude,
+				foreLength = (hand.bind.Position - arm2.bind.Position).Magnitude,
+				plant = nil,
+				stepping = false,
+				stepFrom = Vector3.zero,
+				stepTo = Vector3.zero,
+				stepStart = 0,
+				stepDuration = 0.2,
+			}
+			table.insert(arms, arm)
+			armByBone[arm1.name] = arm
 		end
 	end
 	local lights: { Light } = {}
@@ -553,31 +1381,55 @@ local function addMonster(model: Instance)
 	local view: View = {
 		model = model,
 		mesh = mesh,
+		root = root,
 		settings = settings,
-		scale = settings.Scale,
 		bones = bones,
+		order = order,
+		frames = {},
+		anchorName = anchorInfo.name,
+		anchor = anchorInfo.bind.Position,
+		spine = spine,
+		spineLengths = spineLengths,
+		rope = {},
+		arms = arms,
+		armByBone = armByBone,
+		faceLocal = head.bind.Rotation:VectorToObjectSpace(-Vector3.zAxis),
 		lights = lights,
 		seed = rng:NextNumber(0, 100),
 		state = HIDDEN,
 		stateTime = serverNow(),
 		pose = table.clone(POSES.Hidden),
+		velocity = Vector3.zero,
+		speed = 0,
 		moving = 0,
+		phase = 0,
+		lastAnchor = nil,
 		headYaw = 0,
-		headPitch = 0,
+		headPitch = math.rad(10),
 		twitch = CFrame.identity,
 		twitchUntil = 0,
 		nextTwitch = os.clock() + 1,
+		lastTap = 0,
+		path = nil,
+		pathPending = false,
+		warp = nil,
+		history = {},
 		ghosts = {},
-		surgeTv = nil,
 		breath = nil,
+		crawl = nil,
 		nextVoiceAt = os.clock() + 3,
 		hidden = true,
 		connections = {},
 	}
 	views[model] = view
+	resetBody(view)
 	table.insert(view.connections, model:GetAttributeChangedSignal(SETTINGS.StateAttribute):Connect(function()
 		onStateChanged(view)
 	end))
+	table.insert(view.connections, model:GetAttributeChangedSignal(SETTINGS.Path.IdAttribute):Connect(function()
+		refreshPath(view)
+	end))
+	refreshPath(view)
 	onStateChanged(view)
 end
 
@@ -590,11 +1442,24 @@ local function removeMonster(model: Instance)
 	for _, connection in view.connections do
 		connection:Disconnect()
 	end
+	endWarp(view)
 	destroyGhosts(view)
-	setBreath(view, false)
+	setLoop(view, "breath", "", false)
+	setLoop(view, "crawl", "", false)
 	if jumpscareView == view then
 		jumpscareView = nil
 	end
+end
+
+local function applyPath(view: View)
+	if view.pathPending then
+		refreshPath(view)
+	end
+	local path = view.path
+	if not path then
+		return
+	end
+	view.root.CFrame = MonsterPath.evaluate(path.keys, serverNow() - path.start)
 end
 
 local function buildGlitch(): Glitch?
@@ -671,6 +1536,11 @@ local function loopSound(name: string): Sound?
 	return sound
 end
 
+local function templateVolume(name: string): number
+	local template = SoundService:FindFirstChild(name)
+	return if template and template:IsA("Sound") then template.Volume else 0
+end
+
 local function ensureGrade(current: Glitch): ColorCorrectionEffect?
 	local camera = Workspace.CurrentCamera
 	if not camera then
@@ -710,12 +1580,10 @@ local function targetIntensity(): number
 		if amount > 0 and (position - eye).Unit:Dot(camera.CFrame.LookVector) > 0.5 then
 			amount = math.min(1, amount * (1 + GLITCH.VisibleBonus))
 		end
-		if warping(view) then
-			local glass = view.model:GetAttribute(SETTINGS.TvGlassAttribute)
-			if typeof(glass) == "Vector3" then
-				local near = 1 - (glass - eye).Magnitude / GLITCH.WarpRange
-				amount = math.max(amount, near * 0.85)
-			end
+		local warp = view.warp
+		if warp then
+			local near = 1 - (warp.glass - eye).Magnitude / GLITCH.WarpRange
+			amount = math.max(amount, near * GLITCH.WarpStrength)
 		end
 		best = math.max(best, amount)
 	end
@@ -752,13 +1620,11 @@ local function updateGlitch(dt: number, now: number)
 	if not current.heartbeat then
 		current.heartbeat = loopSound(GLITCH.HeartbeatSound)
 	end
-	local glitchTemplate = SoundService:FindFirstChild(GLITCH.GlitchSound)
-	local heartbeatTemplate = SoundService:FindFirstChild(GLITCH.HeartbeatSound)
-	if current.glitchSound and glitchTemplate and glitchTemplate:IsA("Sound") then
-		current.glitchSound.Volume = glitchTemplate.Volume * intensity ^ 1.3
+	if current.glitchSound then
+		current.glitchSound.Volume = templateVolume(GLITCH.GlitchSound) * intensity ^ 1.3
 	end
-	if current.heartbeat and heartbeatTemplate and heartbeatTemplate:IsA("Sound") then
-		current.heartbeat.Volume = heartbeatTemplate.Volume * intensity
+	if current.heartbeat then
+		current.heartbeat.Volume = templateVolume(GLITCH.HeartbeatSound) * intensity
 		current.heartbeat.PlaybackSpeed = lerp(GLITCH.HeartbeatSpeed[1], GLITCH.HeartbeatSpeed[2], intensity)
 	end
 	if not active then
@@ -790,10 +1656,61 @@ local function updateGlitch(dt: number, now: number)
 	current.red.Visible = now < current.redUntil
 end
 
+local function updateMusic(dt: number, now: number)
+	local root = localCharacterRoot()
+	local chaseWanted = false
+	local tensionWanted = 0
+	if root then
+		local userId = Players.LocalPlayer.UserId
+		for _, view in views do
+			if view.hidden then
+				continue
+			end
+			local distance = (view.mesh.Position - root.Position).Magnitude
+			local state = view.state
+			local hunting = state == CHASING or state == ATTACKING or state == NOTICING or state == DROPPING or state == CAUGHT
+			local targetsMe = view.model:GetAttribute(SETTINGS.TargetAttribute) == userId
+			if hunting and (targetsMe or distance <= MUSIC.ChaseRange * 0.5) then
+				chaseWanted = true
+			elseif distance <= MUSIC.TensionRange then
+				tensionWanted = math.max(tensionWanted, 1 - distance / MUSIC.TensionRange)
+			end
+		end
+	end
+	if chaseWanted then
+		music.chaseHoldUntil = now + MUSIC.HoldSeconds
+	end
+	local chaseGoal = if now < music.chaseHoldUntil then 1 else 0
+	local tensionGoal = if chaseGoal > 0 then 0 else tensionWanted
+	music.chaseLevel = approach(music.chaseLevel, chaseGoal, dt / (if chaseGoal > music.chaseLevel then MUSIC.FadeInSeconds else MUSIC.FadeOutSeconds))
+	music.tensionLevel = approach(music.tensionLevel, tensionGoal, dt / (if tensionGoal > music.tensionLevel then MUSIC.FadeInSeconds * 2 else MUSIC.FadeOutSeconds))
+	if music.chaseLevel > 0 and not music.chase then
+		music.chase = loopSound(MUSIC.ChaseName)
+	end
+	if music.tensionLevel > 0 and not music.tension then
+		music.tension = loopSound(MUSIC.TensionName)
+	end
+	local chase = music.chase
+	if chase then
+		chase.Volume = templateVolume(MUSIC.ChaseName) * music.chaseLevel
+		if music.chaseLevel <= 0 then
+			chase:Destroy()
+			music.chase = nil
+		end
+	end
+	local tension = music.tension
+	if tension then
+		tension.Volume = templateVolume(MUSIC.TensionName) * music.tensionLevel
+		if music.tensionLevel <= 0 then
+			tension:Destroy()
+			music.tension = nil
+		end
+	end
+end
+
 local function nearestView(): View?
-	local character = Players.LocalPlayer.Character
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if not root or not root:IsA("BasePart") then
+	local root = localCharacterRoot()
+	if not root then
 		return nil
 	end
 	local best: View? = nil
@@ -816,8 +1733,9 @@ local function stepJumpscare(_: number)
 	end
 	local settings = SETTINGS.Jumpscare
 	local head = view.bones.Head
-	local face = if head then head.bone.WorldPosition else view.mesh.Position + Vector3.yAxis * view.mesh.Size.Y * 0.35
-	local forward = view.mesh.CFrame.LookVector
+	local headFrame = if head then head.bone.TransformedWorldCFrame else view.mesh.CFrame
+	local face = headFrame.Position
+	local forward = if head then headFrame:VectorToWorldSpace(view.faceLocal) else view.mesh.CFrame.UpVector
 	local elapsed = os.clock() - jumpscareStart
 	local amplitude = math.rad(settings.ShakeDegrees)
 	local shake = CFrame.Angles(
@@ -825,7 +1743,7 @@ local function stepJumpscare(_: number)
 		math.noise(elapsed * settings.ShakeSpeed, 2.6) * amplitude,
 		math.noise(elapsed * settings.ShakeSpeed, 3.9) * amplitude
 	)
-	local eye = face + forward * settings.Distance - Vector3.yAxis * 0.4
+	local eye = face + forward * settings.Distance
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = CFrame.lookAt(eye, face) * shake
 	camera.FieldOfView = lerp(settings.FieldOfView[1], settings.FieldOfView[2], math.clamp(elapsed / 0.6, 0, 1))
@@ -866,15 +1784,27 @@ end
 
 local function onRender(dt: number)
 	local now = os.clock()
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for _, view in views do
 		if not view.mesh.Parent then
 			continue
 		end
-		animate(view, dt, now)
-		updateWarp(view)
+		applyPath(view)
+		if view.hidden then
+			continue
+		end
+		updateMotion(view, dt)
+		updatePose(view, dt)
+		if (view.mesh.Position - eye).Magnitude <= ANIMATE_RANGE or view == jumpscareView then
+			animate(view, dt, now)
+		end
+		updateWarp(view, now)
+		updateCrawl(view, dt)
 		updateVoices(view, now)
 	end
 	updateGlitch(dt, now)
+	updateMusic(dt, now)
 end
 
 function MonsterController.isCaught(): boolean
@@ -929,6 +1859,16 @@ function MonsterController.stop()
 		end
 		glitch = nil
 	end
+	if music.chase then
+		music.chase:Destroy()
+		music.chase = nil
+	end
+	if music.tension then
+		music.tension:Destroy()
+		music.tension = nil
+	end
+	music.chaseLevel = 0
+	music.tensionLevel = 0
 end
 
 return MonsterController

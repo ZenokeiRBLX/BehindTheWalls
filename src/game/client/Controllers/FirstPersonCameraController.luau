@@ -57,6 +57,8 @@ local crosshairWanted = false
 local hudHidden = false
 local breathPhase = 0
 local exertion = 0
+local shakeAmount = 0
+local shakeFade = 0
 
 local function damp(current: number, target: number, speed: number, dt: number): number
 	return current + (target - current) * (1 - math.exp(-speed * dt))
@@ -385,6 +387,13 @@ local function update(dt: number)
 	local breathRoll = math.noise(noiseTime, NOISE_SEED_ROLL) * breathAmount * 0.35
 	local breathRise = breathCycle * breathing.RiseStuds * heaviness
 	local impactPitch = math.rad(impact.position * settings.Impact.PitchDegreesPerStud)
+	shakeAmount = math.max(shakeAmount - shakeFade * dt, 0)
+	local shakeTime = elapsed * settings.Shake.Speed
+	local shake = CFrame.Angles(
+		math.noise(shakeTime, NOISE_SEED_PITCH) * shakeAmount,
+		math.noise(shakeTime, NOISE_SEED_YAW) * shakeAmount,
+		math.noise(shakeTime, NOISE_SEED_ROLL) * shakeAmount * settings.Shake.RollScale
+	)
 
 	local eye = eyePosition(character, root, dt)
 	local rotation = yawRotation * CFrame.Angles(pitch, 0, 0)
@@ -392,6 +401,7 @@ local function update(dt: number)
 		* rotation
 		* CFrame.new(bobOffset)
 		* CFrame.Angles(breathPitch + impactPitch + bobPitch, breathYaw, bobRoll + strafeRoll + turnRoll + breathRoll)
+		* shake
 	camera.Focus = CFrame.new(eye)
 
 	local speedBoost = math.clamp((planarSpeed - walkSpeed) / walkSpeed, 0, 1) * settings.SpeedFovBoost
@@ -452,10 +462,20 @@ function FirstPersonCameraController.snap()
 	airSpeed = 0
 	impact.position = 0
 	impact.velocity = 0
+	shakeAmount = 0
 end
 
 function FirstPersonCameraController.setExertion(value: number)
 	exertion = math.clamp(value, 0, 1)
+end
+
+function FirstPersonCameraController.shake(degrees: number, seconds: number)
+	local amount = math.rad(math.min(degrees, Config.Camera.Shake.MaxDegrees))
+	if amount <= shakeAmount then
+		return
+	end
+	shakeAmount = amount
+	shakeFade = amount / math.max(seconds, 0.05)
 end
 
 function FirstPersonCameraController.isEnabled(): boolean

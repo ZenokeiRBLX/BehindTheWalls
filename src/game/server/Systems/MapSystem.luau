@@ -19,6 +19,7 @@ type LevelSettings = {
 	DisplayName: string,
 	ModelName: string,
 	Origin: Vector3?,
+	Rarity: string?,
 }
 
 local isStarted = false
@@ -26,6 +27,7 @@ local connections: { RBXScriptConnection } = {}
 local levels: { [string]: Level } = {}
 local activeKey: string? = nil
 local respawnMaps: { [Player]: string } = {}
+local random = Random.new()
 
 local function settingsFor(key: string): LevelSettings?
 	return (Config.Maps.Levels :: any)[key]
@@ -184,6 +186,48 @@ function MapSystem.getLevel(key: string): Level?
 	return levels[key]
 end
 
+local function rarityWeight(settings: LevelSettings): number
+	local rarity = (Config.Maps.Rarities :: any)[settings.Rarity or Config.Maps.DefaultRarity]
+	if not rarity then
+		warn(("MapSystem: %s has unknown rarity %s"):format(settings.ModelName, tostring(settings.Rarity)))
+		return 0
+	end
+	return math.max(rarity.Weight, 0)
+end
+
+function MapSystem.pickLevel(): string?
+	local maps = Config.Maps
+	if not maps.PickByRarity then
+		return maps.Default
+	end
+	local keys: { string } = {}
+	local weights: { [string]: number } = {}
+	local total = 0
+	for key, settings in maps.Levels :: { [string]: LevelSettings } do
+		if not (findPlaced(settings.ModelName) or findStored(settings.ModelName)) then
+			continue
+		end
+		local weight = rarityWeight(settings)
+		if weight > 0 then
+			table.insert(keys, key)
+			weights[key] = weight
+			total += weight
+		end
+	end
+	if total <= 0 then
+		return maps.Default
+	end
+	table.sort(keys)
+	local roll = random:NextNumber() * total
+	for _, key in keys do
+		roll -= weights[key]
+		if roll < 0 then
+			return key
+		end
+	end
+	return keys[#keys]
+end
+
 function MapSystem.activate(key: string): Level?
 	local level = load(key)
 	if level then
@@ -223,7 +267,7 @@ function MapSystem.start()
 		return
 	end
 	isStarted = true
-	local key = Config.Maps.Default
+	local key = MapSystem.pickLevel()
 	if key and key ~= "" then
 		MapSystem.activate(key)
 	end

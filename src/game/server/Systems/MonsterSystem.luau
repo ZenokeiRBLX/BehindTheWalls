@@ -6,7 +6,10 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
+local Modules = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules")
+local Config = require(Modules:WaitForChild("Config"))
+local MonsterPath = require(Modules:WaitForChild("MonsterPath"))
+local Noise = require(Modules:WaitForChild("Noise"))
 local MapSystem = require(script.Parent:WaitForChild("MapSystem"))
 
 local MonsterSystem = {}
@@ -22,14 +25,21 @@ local ATTACKING = "Attacking"
 local CAUGHT = "Caught"
 local RETREATING = "Retreating"
 local ENTERING = "Entering"
+local CLIMBING = "Climbing"
+local DROPPING = "Dropping"
 local ROOT_NAME = "HumanoidRootPart"
 local COLLISION_NAME = "Collision"
 local FLOOR_NAME = "Floor"
 local FLOOR_PROBE = 40
 local FACE_RATE = 8
-local DIRECT_RETREAT_DISTANCE = 30
 local SEARCH_WANDER = 15
+local NEAR_ENTER_DISTANCE = 14
+local WALL_NORMAL_LIMIT = 0.3
+local PLANE_TOLERANCE = 1.5
+local MIN_CLIMB_HEIGHT = 4
 local EPSILON = 0.001
+local UP = Vector3.yAxis
+local CLIMB_TURNS = { 0, 40, -40, 80, -80, 130, -130, 180 }
 local DISABLED_STATES = {
 	Enum.HumanoidStateType.Jumping,
 	Enum.HumanoidStateType.Climbing,
@@ -44,7 +54,15 @@ type Spot = {
 	tv: Model,
 	glass: Vector3,
 	normal: Vector3,
+	floorY: number,
+	housingBottom: number,
+	wallOffset: number?,
 	stand: CFrame,
+}
+
+type Pose = {
+	cframe: CFrame,
+	kind: string,
 }
 
 type Victim = {
@@ -53,6 +71,13 @@ type Victim = {
 	humanoid: Humanoid,
 	root: BasePart,
 	head: Vector3,
+}
+
+type Kinematic = {
+	keys: { MonsterPath.Key },
+	start: number,
+	finish: number,
+	holding: boolean,
 }
 
 type Monster = {
@@ -66,6 +91,8 @@ type Monster = {
 	rootHeight: number,
 	spots: { Spot },
 	collision: Instance?,
+	surfaces: { Instance },
+	obstacles: { Instance },
 	floorMin: Vector2,
 	floorMax: Vector2,
 	floorY: number,
@@ -83,25 +110,34 @@ type Monster = {
 	nextRepath: number,
 	emergeAt: number,
 	nextHopAt: number,
+	climbAt: number,
 	hopTarget: Player?,
+	lureAt: number?,
+	lureTarget: Player?,
 	chaseAfterEmerge: boolean,
 	retreatSpot: Spot?,
+	resumeState: string,
 	activeSince: number?,
 	progressAt: number,
 	progressPosition: Vector3,
 	searchUntil: number,
 	searchGoal: Vector3?,
 	thinkElapsed: number,
+	kinematic: Kinematic?,
+	pathId: number,
 	rng: Random,
 }
 
 local isStarted = false
 local connections: { RBXScriptConnection } = {}
 local monsters: { Monster } = {}
+local noiseStates: { [Player]: Noise.State } = {}
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Include
 local floorParams = RaycastParams.new()
 floorParams.FilterType = Enum.RaycastFilterType.Include
+local castParams = RaycastParams.new()
+castParams.FilterType = Enum.RaycastFilterType.Include
 local overlapParams = OverlapParams.new()
 overlapParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -120,6 +156,18 @@ end
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
+end
+
+local function frame(position: Vector3, forward: Vector3, up: Vector3): CFrame
+	return CFrame.lookAt(position, position + forward, up)
+end
+
+local function cast(list: { Instance }, origin: Vector3, direction: Vector3): RaycastResult?
+	if #list == 0 or direction.Magnitude < EPSILON then
+		return nil
+	end
+	castParams.FilterDescendantsInstances = list
+	return Workspace:Raycast(origin, direction, castParams)
 end
 
 local function monstersFolder(): Instance
@@ -186,8 +234,73 @@ local function stop(monster: Monster)
 	end
 end
 
+local function runPath(monster: Monster, keys: { MonsterPath.Key }, holding: boolean?)
+	clearPath(monster)
+	setAnchored(monster, true)
+	monster.pathId += 1
+	local start = serverNow() + SETTINGS.Path.Lead
+	monster.kinematic = {
+		keys = keys,
+		start = start,
+		finish = start + MonsterPath.duration(keys),
+		holding = holding == true,
+	}
+	monster.root.CFrame = keys[1].cframe
+	MonsterPath.publish(monster.model, monster.pathId, start, keys)
+end
+
+local function endPath(monster: Monster)
+	local kinematic = monster.kinematic
+	if not kinematic then
+		return
+	end
+	monster.kinematic = nil
+	monster.root.CFrame = kinematic.keys[#kinematic.keys].cframe
+	monster.pathId += 1
+	MonsterPath.clear(monster.model, monster.pathId)
+end
+
+local function pathDone(monster: Monster): boolean
+	local kinematic = monster.kinematic
+	return kinematic == nil or (not kinematic.holding and serverNow() >= kinematic.finish)
+end
+
+local function freeze(monster: Monster)
+	runPath(monster, { { cframe = monster.root.CFrame, time = 0 } }, true)
+end
+
+local function release(monster: Monster)
+	endPath(monster)
+	local current = monster.root.CFrame
+	monster.root.CFrame = frame(current.Position, flat(current.LookVector), UP)
+	monster.root.AssemblyLinearVelocity = Vector3.zero
+	monster.root.AssemblyAngularVelocity = Vector3.zero
+	setAnchored(monster, false)
+end
+
+local function timeKeys(monster: Monster, poses: { Pose }, speeds: { [string]: number }, hold: number?): { MonsterPath.Key }
+	local turnRate = monster.settings.Speeds.TurnRadiansPerSecond
+	local keys: { MonsterPath.Key } = {}
+	local time = 0
+	for index, pose in poses do
+		if index > 1 then
+			local previous = poses[index - 1].cframe
+			local distance = (pose.cframe.Position - previous.Position).Magnitude
+			local _, angle = (previous.Rotation:Inverse() * pose.cframe.Rotation):ToAxisAngle()
+			local speed = speeds[pose.kind] or monster.settings.Speeds.Climb
+			time += math.max(distance / speed, math.abs(angle) / turnRate, 0.05)
+		end
+		table.insert(keys, { cframe = pose.cframe, time = time })
+		if index == 1 and hold and hold > 0 then
+			time += hold
+			table.insert(keys, { cframe = pose.cframe, time = time })
+		end
+	end
+	return keys
+end
+
 local function requestPath(monster: Monster, goal: Vector3)
-	if monster.pathBusy then
+	if monster.pathBusy or monster.root.Anchored then
 		return
 	end
 	local settings = monster.settings.Path
@@ -270,7 +383,7 @@ local function victims(monster: Monster): { Victim }
 			character = character,
 			humanoid = humanoid,
 			root = root,
-			head = if head and head:IsA("BasePart") then head.Position else root.Position + Vector3.yAxis * 1.5,
+			head = if head and head:IsA("BasePart") then head.Position else root.Position + UP * 1.5,
 		})
 	end
 	return list
@@ -288,8 +401,26 @@ local function victimOf(monster: Monster, player: Player?): Victim?
 	return nil
 end
 
+local function loudnessOf(player: Player): number
+	local state = noiseStates[player]
+	return if state then Noise.level(state) else 0
+end
+
 local function eyePosition(monster: Monster): Vector3
-	return monster.root.Position + Vector3.yAxis * (monster.settings.EyeHeight - monster.rootHeight)
+	local settings = monster.settings
+	return monster.root.CFrame:PointToWorldSpace(Vector3.new(0, settings.EyeHeight - settings.RootHeight, -settings.EyeForward))
+end
+
+local function onWall(monster: Monster): boolean
+	return monster.root.CFrame.UpVector.Y < 0.7
+end
+
+local function blocked(monster: Monster, from: Vector3, to: Vector3): boolean
+	if not monster.collision then
+		return false
+	end
+	sightParams.FilterDescendantsInstances = { monster.collision }
+	return Workspace:Raycast(from, to - from, sightParams) ~= nil
 end
 
 local function canSee(monster: Monster, victim: Victim): boolean
@@ -300,20 +431,14 @@ local function canSee(monster: Monster, victim: Victim): boolean
 	if distance > senses.SightRange then
 		return false
 	end
-	if distance > senses.CloseRange then
+	if distance > senses.CloseRange and not onWall(monster) then
 		local forward = flat(monster.root.CFrame.LookVector)
 		local angle = math.deg(math.acos(math.clamp(forward:Dot(flat(toTarget)), -1, 1)))
 		if angle > senses.SightAngle / 2 then
 			return false
 		end
 	end
-	if monster.collision then
-		sightParams.FilterDescendantsInstances = { monster.collision }
-		if Workspace:Raycast(eye, toTarget, sightParams) then
-			return false
-		end
-	end
-	return true
+	return not blocked(monster, eye, victim.head)
 end
 
 local function nearestVisible(monster: Monster): Victim?
@@ -331,14 +456,32 @@ end
 
 local function heardVictim(monster: Monster): Victim?
 	local senses = monster.settings.Senses
+	local eye = eyePosition(monster)
+	local best: Victim? = nil
+	local bestScore = 0
 	for _, victim in victims(monster) do
-		local velocity = victim.root.AssemblyLinearVelocity
-		local loud = Vector3.new(velocity.X, 0, velocity.Z).Magnitude >= senses.HearSpeed
-		if loud and (victim.root.Position - monster.root.Position).Magnitude <= senses.HearRange then
-			return victim
+		local loudness = loudnessOf(victim.player)
+		if loudness < senses.HearMinimum then
+			continue
+		end
+		local reach = Noise.hearDistance(loudness, senses.HearRange)
+		local distance = (victim.root.Position - monster.root.Position).Magnitude
+		if distance > reach then
+			continue
+		end
+		if blocked(monster, eye, victim.head) then
+			reach *= senses.HearThroughWalls
+			if distance > reach then
+				continue
+			end
+		end
+		local score = reach - distance
+		if score > bestScore then
+			best = victim
+			bestScore = score
 		end
 	end
-	return nil
+	return best
 end
 
 local function floorAt(monster: Monster, position: Vector3, height: number): number?
@@ -356,8 +499,25 @@ local function clear(monster: Monster, center: Vector3, size: Vector3): boolean
 	return #Workspace:GetPartBoundsInBox(CFrame.new(center), size, overlapParams) == 0
 end
 
+local function wallHit(monster: Monster, origin: Vector3, direction: Vector3): RaycastResult?
+	local hit = cast(monster.surfaces, origin, direction)
+	if hit and math.abs(hit.Normal.Y) < WALL_NORMAL_LIMIT then
+		return hit
+	end
+	return nil
+end
+
+local function wallContinues(monster: Monster, base: Vector3, normal: Vector3, point: Vector3): boolean
+	local snap = monster.settings.Climb.WallSnap
+	local hit = wallHit(monster, point + normal * 3, -normal * (3 + snap))
+	return hit ~= nil and math.abs((hit.Position - base):Dot(normal)) <= PLANE_TOLERANCE
+end
+
 local function collectSpots(monster: Monster)
-	local tv = monster.settings.Tv
+	local settings = monster.settings
+	local tv = settings.Tv
+	local r = settings.RootHeight
+	local inset = settings.Climb.CornerInset
 	local clearance = Vector3.new(tv.Clearance[1], tv.Clearance[2], tv.Clearance[3])
 	local shaft = monster.levelModel:FindFirstChild("EntryShaft")
 	for _, model in CollectionService:GetTagged(SETTINGS.TvTag) do
@@ -369,22 +529,202 @@ local function collectSpots(monster: Monster)
 			continue
 		end
 		local normal = flat(model:GetPivot().LookVector)
-		local standXZ = glass.Position + normal * (tv.StandOff + monster.root.Size.Z)
+		local standXZ = glass.Position + normal * tv.StandOff
 		local floorY = floorAt(monster, standXZ, glass.Position.Y)
 		if not floorY or glass.Position.Y - floorY > tv.MaxGlassHeight then
 			continue
 		end
-		local standPosition = Vector3.new(standXZ.X, floorY + monster.rootHeight, standXZ.Z)
 		if not clear(monster, Vector3.new(standXZ.X, floorY + clearance.Y / 2 + 1, standXZ.Z), clearance) then
 			continue
 		end
+		local housing = model:FindFirstChild(SETTINGS.TvHousingName)
+		local housingBottom = if housing and housing:IsA("BasePart")
+			then housing.Position.Y - housing.Size.Y / 2
+			else glass.Position.Y - glass.Size.Y / 2 - 1
+		local wallOffset: number? = nil
+		local probeY = housingBottom - 1.5
+		if probeY > floorY + r + inset then
+			local origin = Vector3.new(glass.Position.X, probeY, glass.Position.Z) + normal * 4
+			local hit = wallHit(monster, origin, -normal * tv.WallProbe)
+			if hit then
+				wallOffset = math.clamp((hit.Position - glass.Position):Dot(normal), -3, 1.5)
+			end
+		end
+		local standPosition = Vector3.new(standXZ.X, floorY + r, standXZ.Z)
 		table.insert(monster.spots, {
 			tv = model,
 			glass = glass.Position,
 			normal = normal,
-			stand = CFrame.lookAt(standPosition, standPosition + normal),
+			floorY = floorY,
+			housingBottom = housingBottom,
+			wallOffset = wallOffset,
+			stand = frame(standPosition, normal, UP),
 		})
 	end
+end
+
+local function routeOut(monster: Monster, spot: Spot): { Pose }
+	local settings = monster.settings
+	local tv = settings.Tv
+	local r = settings.RootHeight
+	local inset = settings.Climb.CornerInset
+	local glass = spot.glass
+	local normal = spot.normal
+	local floorTop = spot.floorY + r
+	local down = (normal - UP).Unit
+	local tilt = (normal + UP).Unit
+	local function at(offset: number, y: number): Vector3
+		return Vector3.new(glass.X, y, glass.Z) + normal * offset
+	end
+	local poses: { Pose } = {
+		{ cframe = frame(at(-tv.Depth, glass.Y), normal, UP), kind = "inside" },
+		{ cframe = frame(at(-2.5, glass.Y), normal, UP), kind = "inside" },
+		{ cframe = frame(at(r * 0.6, glass.Y), normal, UP), kind = "push" },
+	}
+	if glass.Y - floorTop >= tv.LowHeight then
+		local clearOffset = r + 0.3
+		local wall = if spot.wallOffset then math.max(spot.wallOffset + r, r * 0.6) else clearOffset
+		local lastY = glass.Y - 0.5
+		table.insert(poses, { cframe = frame(at(clearOffset * 0.8, lastY), down, tilt), kind = "climb" })
+		local wallTop = glass.Y - 1.8
+		local wallBottom = floorTop + inset
+		if wallTop > wallBottom + 0.4 then
+			table.insert(poses, { cframe = frame(at(clearOffset, wallTop), -UP, normal), kind = "climb" })
+			local below = spot.housingBottom - 1.2
+			if below < wallTop - 0.4 and below > wallBottom + 0.4 then
+				table.insert(poses, { cframe = frame(at(wall, below), -UP, normal), kind = "climb" })
+			end
+			table.insert(poses, { cframe = frame(at(wall, wallBottom), -UP, normal), kind = "climb" })
+		end
+		table.insert(poses, { cframe = frame(at(wall + inset * 0.7, floorTop + inset * 0.3), down, tilt), kind = "climb" })
+	end
+	table.insert(poses, { cframe = spot.stand, kind = "climb" })
+	return poses
+end
+
+local function planDrop(monster: Monster, start: CFrame, startTime: number, toward: Vector3?): { MonsterPath.Key }
+	local settings = monster.settings
+	local r = settings.RootHeight
+	local gravity = settings.Climb.Gravity
+	local normal = start.UpVector
+	local away = flat(normal)
+	local origin = start.Position + normal * 0.8
+	local hit = cast(monster.obstacles, origin, Vector3.new(0, -FLOOR_PROBE * 2, 0))
+	local floorTop = (if hit then hit.Position.Y else monster.floorY) + r
+	local land = Vector3.new(origin.X, floorTop, origin.Z) + away * 2.2
+	local facing = if toward then flat(toward - land) else away
+	local landing = frame(land, facing, UP)
+	local height = math.max(origin.Y - floorTop, 0.5)
+	local fall = math.sqrt(2 * height / gravity)
+	local keys: { MonsterPath.Key } = { { cframe = start, time = startTime } }
+	local steps = 4
+	for index = 1, steps do
+		local alpha = index / steps
+		local t = fall * alpha
+		local position: Vector3
+		if index == steps then
+			position = land
+		else
+			local horizontal = origin:Lerp(land, alpha)
+			position = Vector3.new(horizontal.X, math.max(origin.Y - 0.5 * gravity * t * t, floorTop), horizontal.Z)
+		end
+		local rotation = start.Rotation:Lerp(landing.Rotation, math.min(alpha * 1.6, 1))
+		table.insert(keys, { cframe = CFrame.new(position) * rotation, time = startTime + 0.12 + t })
+	end
+	return keys
+end
+
+local function planClimb(monster: Monster): { MonsterPath.Key }?
+	local settings = monster.settings
+	local climb = settings.Climb
+	local r = settings.RootHeight
+	local inset = climb.CornerInset
+	local rng = monster.rng
+	local root = monster.root
+	local origin = root.Position
+	local floorY = origin.Y - r
+	local forward = flat(root.CFrame.LookVector)
+	local speeds = { climb = settings.Speeds.Climb }
+	for _, degrees in CLIMB_TURNS do
+		local direction = CFrame.Angles(0, math.rad(degrees + rng:NextNumber(-10, 10)), 0):VectorToWorldSpace(forward)
+		local hit = wallHit(monster, origin, direction * climb.Approach)
+		if not hit or (hit.Position - origin).Magnitude < r + climb.MinRoom then
+			continue
+		end
+		local normal = flat(hit.Normal)
+		local base = Vector3.new(hit.Position.X, floorY, hit.Position.Z)
+		local foot = base + normal * (r + inset) + UP * r
+		if cast(monster.obstacles, origin, foot - origin) then
+			continue
+		end
+		local height = range(rng, climb.Height)
+		for h = 2, height, climb.Step do
+			if not wallContinues(monster, base, normal, base + UP * h) then
+				height = h - climb.Step
+				break
+			end
+		end
+		local columnStart = base + normal * r + UP * (r + inset)
+		local column = cast(monster.obstacles, columnStart, UP * math.max(height - r - inset + 2, 0.5))
+		if column then
+			height = math.min(height, column.Position.Y - floorY - 2.5)
+		end
+		if height < MIN_CLIMB_HEIGHT then
+			continue
+		end
+		local top = base + normal * r + UP * height
+		local side = normal:Cross(UP).Unit * (if rng:NextNumber() < 0.5 then 1 else -1)
+		local lateral = range(rng, climb.Lateral)
+		local reach = 0
+		local distance = climb.Step
+		while distance <= lateral do
+			if not wallContinues(monster, base, normal, base + UP * height + side * distance) then
+				break
+			end
+			reach = distance
+			distance += climb.Step
+		end
+		if reach > 0 then
+			local blocker = cast(monster.obstacles, top, side * (reach + 1))
+			if blocker then
+				reach = math.max((blocker.Position - top):Dot(side) - 2.5, 0)
+			end
+		end
+		local poses: { Pose } = {
+			{ cframe = root.CFrame, kind = "climb" },
+			{ cframe = frame(foot, -normal, UP), kind = "climb" },
+			{ cframe = frame(base + normal * (r + inset * 0.3) + UP * (r + inset * 0.3), (UP - normal).Unit, (UP + normal).Unit), kind = "climb" },
+			{ cframe = frame(base + normal * r + UP * (r + inset), UP, normal), kind = "climb" },
+			{ cframe = frame(top, UP, normal), kind = "climb" },
+		}
+		local finish = top
+		if reach >= 2 then
+			finish = top + side * reach
+			table.insert(poses, { cframe = frame(top, side, normal), kind = "climb" })
+			table.insert(poses, { cframe = frame(finish, side, normal), kind = "climb" })
+		end
+		local bottom = Vector3.new(finish.X, floorY + r + inset, finish.Z)
+		local descentBlocked = cast(monster.obstacles, finish, bottom - finish) ~= nil
+		if descentBlocked or rng:NextNumber() < climb.DropChance then
+			local keys = timeKeys(monster, poses, speeds, nil)
+			local last = keys[#keys]
+			local drop = planDrop(monster, last.cframe, last.time, nil)
+			for index = 2, #drop do
+				table.insert(keys, drop[index])
+			end
+			return keys
+		end
+		local wallBase = finish - normal * r - UP * (finish.Y - floorY)
+		table.insert(poses, { cframe = frame(finish, -UP, normal), kind = "climb" })
+		table.insert(poses, { cframe = frame(bottom, -UP, normal), kind = "climb" })
+		table.insert(poses, {
+			cframe = frame(wallBase + normal * (r + inset * 0.3) + UP * (r + inset * 0.3), (normal - UP).Unit, (normal + UP).Unit),
+			kind = "climb",
+		})
+		table.insert(poses, { cframe = frame(wallBase + normal * (r + inset + 2.5) + UP * r, normal, UP), kind = "climb" })
+		return timeKeys(monster, poses, speeds, nil)
+	end
+	return nil
 end
 
 local function pickSpot(monster: Monster, target: Victim?, near: boolean): Spot?
@@ -434,16 +774,16 @@ local function setTv(monster: Monster, spot: Spot)
 	monster.model:SetAttribute(SETTINGS.TvNormalAttribute, spot.normal)
 end
 
-local function emerge(monster: Monster, target: Victim?, near: boolean): boolean
+local function emerge(monster: Monster, target: Victim?, near: boolean, chase: boolean): boolean
 	local spot = pickSpot(monster, target, near)
 	if not spot then
 		return false
 	end
-	clearPath(monster)
-	setAnchored(monster, true)
-	monster.model:PivotTo(spot.stand)
+	local settings = monster.settings
+	local speeds = { inside = settings.Speeds.Dive * 0.9, push = settings.Speeds.EmergeOut, climb = settings.Speeds.Climb }
 	setTv(monster, spot)
-	monster.chaseAfterEmerge = near and target ~= nil
+	runPath(monster, timeKeys(monster, routeOut(monster, spot), speeds, settings.Timing.EmergeHold))
+	monster.chaseAfterEmerge = chase and target ~= nil
 	if target then
 		monster.lastSeen = target.root.Position
 		monster.lastSeenAt = os.clock()
@@ -453,16 +793,23 @@ local function emerge(monster: Monster, target: Victim?, near: boolean): boolean
 end
 
 local function enter(monster: Monster, spot: Spot)
-	clearPath(monster)
-	setAnchored(monster, true)
-	local position = monster.root.Position
-	monster.model:PivotTo(CFrame.lookAt(position, position - spot.normal))
+	local settings = monster.settings
+	local route = routeOut(monster, spot)
+	local poses: { Pose } = { { cframe = monster.root.CFrame, kind = "climb" } }
+	for index = #route, 1, -1 do
+		local pose = route[index]
+		local cframe = pose.cframe
+		table.insert(poses, { cframe = frame(cframe.Position, -cframe.LookVector, cframe.UpVector), kind = pose.kind })
+	end
+	local speeds = { inside = settings.Speeds.Dive, push = settings.Speeds.Climb, climb = settings.Speeds.Climb }
 	setTv(monster, spot)
+	runPath(monster, timeKeys(monster, poses, speeds, nil))
 	setState(monster, ENTERING, monster.target)
 end
 
 local function hide(monster: Monster)
 	local timing = monster.settings.Timing
+	endPath(monster)
 	setAnchored(monster, true)
 	local duration = if monster.hopTarget then range(monster.rng, timing.ChaseHop) else range(monster.rng, timing.InTv)
 	monster.emergeAt = os.clock() + duration
@@ -477,8 +824,12 @@ local function retreat(monster: Monster, hopTarget: Player?)
 		return
 	end
 	monster.retreatSpot = spot
-	if distance > DIRECT_RETREAT_DISTANCE or monster.root.Anchored then
-		enter(monster, spot)
+	if monster.root.Anchored then
+		if distance <= NEAR_ENTER_DISTANCE then
+			enter(monster, spot)
+		else
+			hide(monster)
+		end
 		return
 	end
 	monster.humanoid.WalkSpeed = monster.settings.Speeds.Retreat
@@ -508,7 +859,7 @@ local function randomRoamGoal(monster: Monster): Vector3?
 		local floorY = floorAt(monster, candidate, monster.floorY + 30)
 		if floorY then
 			local goal = Vector3.new(candidate.X, floorY + 3, candidate.Z)
-			if clear(monster, goal + Vector3.yAxis * 2, Vector3.new(4, 6, 4)) then
+			if clear(monster, goal + UP * 2, Vector3.new(4, 6, 4)) then
 				return goal
 			end
 		end
@@ -527,16 +878,26 @@ local function startChase(monster: Monster, victim: Victim)
 	setState(monster, CHASING, victim.player)
 end
 
+local function drop(monster: Monster, victim: Victim?)
+	local start = monster.root.CFrame
+	runPath(monster, planDrop(monster, start, 0, if victim then victim.root.Position else nil))
+	setState(monster, DROPPING, if victim then victim.player else nil)
+end
+
 local function notice(monster: Monster, victim: Victim)
 	local last = monster.noticed[victim.player]
+	monster.lastSeen = victim.root.Position
+	monster.lastSeenAt = os.clock()
 	if last and os.clock() - last < monster.settings.Senses.NoticeCooldown then
-		startChase(monster, victim)
+		if monster.root.Anchored then
+			drop(monster, victim)
+		else
+			startChase(monster, victim)
+		end
 		return
 	end
 	stop(monster)
 	monster.humanoid.AutoRotate = false
-	monster.lastSeen = victim.root.Position
-	monster.lastSeenAt = os.clock()
 	monster.noticed[victim.player] = os.clock()
 	setState(monster, NOTICING, victim.player)
 end
@@ -588,15 +949,54 @@ local function faceToward(monster: Monster, position: Vector3, dt: number)
 	root.CFrame = root.CFrame:Lerp(goal, 1 - math.exp(-FACE_RATE * dt))
 end
 
+local function tryClimb(monster: Monster, now: number): boolean
+	local climb = monster.settings.Climb
+	if now < monster.climbAt or monster.root.Anchored then
+		return false
+	end
+	monster.climbAt = now + range(monster.rng, climb.Cooldown)
+	if monster.rng:NextNumber() >= climb.Chance then
+		return false
+	end
+	local keys = planClimb(monster)
+	if not keys then
+		return false
+	end
+	monster.resumeState = monster.state
+	stop(monster)
+	runPath(monster, keys)
+	setState(monster, CLIMBING, nil)
+	return true
+end
+
 local function thinkHidden(monster: Monster, now: number)
 	local list = victims(monster)
-	if #list == 0 or now < monster.emergeAt then
+	if #list == 0 then
 		return
 	end
+	local senses = monster.settings.Senses
+	local active = monster.activeSince
+	if not monster.lureAt and active and now - active >= monster.settings.Timing.FirstDelay then
+		for _, victim in list do
+			if loudnessOf(victim.player) >= senses.LureLoudness then
+				monster.lureAt = now + range(monster.rng, senses.LureDelay)
+				monster.lureTarget = victim.player
+				break
+			end
+		end
+	end
+	local lureAt = monster.lureAt
+	local lured = lureAt ~= nil and now >= lureAt
+	if now < monster.emergeAt and not lured then
+		return
+	end
+	local lureVictim = if lured then victimOf(monster, monster.lureTarget) else nil
+	monster.lureAt = nil
+	monster.lureTarget = nil
 	local hop = victimOf(monster, monster.hopTarget)
-	local target = hop or list[monster.rng:NextInteger(1, #list)]
+	local target = hop or lureVictim or list[monster.rng:NextInteger(1, #list)]
 	monster.hopTarget = nil
-	if not emerge(monster, target, hop ~= nil) then
+	if not emerge(monster, target, hop ~= nil or lureVictim ~= nil, hop ~= nil) then
 		monster.emergeAt = now + 2
 	end
 end
@@ -607,12 +1007,12 @@ local function thinkWander(monster: Monster, now: number)
 		notice(monster, seen)
 		return
 	end
+	local heard = heardVictim(monster)
+	if heard and (monster.state == ROAMING or not monster.searchGoal or (heard.root.Position - monster.searchGoal).Magnitude > 6) then
+		search(monster, heard.root.Position)
+		return
+	end
 	if monster.state == ROAMING then
-		local heard = heardVictim(monster)
-		if heard then
-			search(monster, heard.root.Position)
-			return
-		end
 		if now >= monster.nextHopAt then
 			monster.nextHopAt = now + range(monster.rng, monster.settings.Timing.RoamHop)
 			retreat(monster, nil)
@@ -624,6 +1024,9 @@ local function thinkWander(monster: Monster, now: number)
 	end
 	local status = followPath(monster)
 	if status == "idle" or status == "arrived" then
+		if tryClimb(monster, now) then
+			return
+		end
 		local goal: Vector3?
 		if monster.state == SEARCHING then
 			local center = monster.searchGoal or monster.root.Position
@@ -637,6 +1040,26 @@ local function thinkWander(monster: Monster, now: number)
 		end
 	end
 	checkStuck(monster, now)
+end
+
+local function thinkClimb(monster: Monster, now: number)
+	local seen = nearestVisible(monster)
+	if seen then
+		freeze(monster)
+		notice(monster, seen)
+		return
+	end
+	if not pathDone(monster) then
+		return
+	end
+	release(monster)
+	if monster.resumeState == SEARCHING and now < monster.searchUntil then
+		monster.humanoid.WalkSpeed = monster.settings.Speeds.Search
+		monster.humanoid.AutoRotate = true
+		setState(monster, SEARCHING, nil)
+	else
+		roam(monster)
+	end
 end
 
 local function thinkChase(monster: Monster, now: number)
@@ -706,29 +1129,25 @@ local function think(monster: Monster, now: number)
 	local state = monster.state
 	if #list == 0 then
 		monster.activeSince = nil
-		if state ~= HIDDEN and state ~= ENTERING and state ~= CAUGHT then
-			local spot = nearestSpot(monster)
-			if spot then
-				enter(monster, spot)
-			else
-				hide(monster)
-			end
+		monster.lureAt = nil
+		if state ~= HIDDEN and state ~= CAUGHT then
+			hide(monster)
 		end
 		return
 	end
+	local timing = monster.settings.Timing
 	if not monster.activeSince then
 		monster.activeSince = now
 		if state == HIDDEN then
-			monster.emergeAt = now + monster.settings.Timing.FirstDelay
+			monster.emergeAt = now + timing.FirstDelay
 		end
 	end
-	local timing = monster.settings.Timing
 	local elapsed = now - monster.stateStart
 	if state == HIDDEN then
 		thinkHidden(monster, now)
 	elseif state == EMERGING then
-		if elapsed >= timing.Emerge then
-			setAnchored(monster, false)
+		if pathDone(monster) then
+			release(monster)
 			monster.nextHopAt = now + range(monster.rng, timing.RoamHop)
 			local victim = victimOf(monster, monster.target)
 			if monster.chaseAfterEmerge and victim then
@@ -738,7 +1157,7 @@ local function think(monster: Monster, now: number)
 			end
 		end
 	elseif state == ENTERING then
-		if elapsed >= timing.Enter then
+		if pathDone(monster) then
 			hide(monster)
 		end
 	elseif state == CAUGHT then
@@ -748,12 +1167,26 @@ local function think(monster: Monster, now: number)
 	elseif state == NOTICING then
 		if elapsed >= timing.Notice then
 			local victim = victimOf(monster, monster.target)
+			if monster.root.Anchored then
+				drop(monster, victim)
+			elseif victim then
+				startChase(monster, victim)
+			else
+				search(monster, monster.lastSeen)
+			end
+		end
+	elseif state == DROPPING then
+		if pathDone(monster) then
+			release(monster)
+			local victim = victimOf(monster, monster.target)
 			if victim then
 				startChase(monster, victim)
 			else
 				search(monster, monster.lastSeen)
 			end
 		end
+	elseif state == CLIMBING then
+		thinkClimb(monster, now)
 	elseif state == RETREATING then
 		local spot = monster.retreatSpot
 		if not spot then
@@ -761,8 +1194,16 @@ local function think(monster: Monster, now: number)
 			return
 		end
 		local status = followPath(monster)
-		if flatDistance(spot.stand.Position, monster.root.Position) <= monster.settings.Tv.EnterDistance or status == "arrived" or status == "idle" or monster.pathFailures > 0 then
+		local distance = flatDistance(spot.stand.Position, monster.root.Position)
+		if distance <= monster.settings.Tv.EnterDistance or status == "arrived" or status == "idle" then
 			enter(monster, spot)
+		elseif monster.pathFailures > 0 then
+			if distance <= NEAR_ENTER_DISTANCE then
+				enter(monster, spot)
+			else
+				hide(monster)
+			end
+			return
 		end
 		checkStuck(monster, now)
 	elseif state == ROAMING or state == SEARCHING then
@@ -781,11 +1222,33 @@ local function targetPosition(monster: Monster): Vector3?
 	return if root and root:IsA("BasePart") then root.Position else nil
 end
 
+local function updateNoise(dt: number, now: number)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild(ROOT_NAME) else nil
+		if not character or not root or not root:IsA("BasePart") then
+			continue
+		end
+		local state = noiseStates[player]
+		if not state then
+			state = Noise.new()
+			noiseStates[player] = state
+		end
+		Noise.step(state, character, root, dt, now)
+	end
+end
+
 local function onHeartbeat(dt: number)
 	local now = os.clock()
+	updateNoise(dt, now)
+	local time = serverNow()
 	for _, monster in monsters do
 		if not monster.model.Parent then
 			continue
+		end
+		local kinematic = monster.kinematic
+		if kinematic then
+			monster.root.CFrame = MonsterPath.evaluate(kinematic.keys, time - kinematic.start)
 		end
 		local state = monster.state
 		if state == NOTICING or state == ATTACKING or state == CAUGHT then
@@ -798,6 +1261,15 @@ local function onHeartbeat(dt: number)
 		if monster.thinkElapsed >= monster.settings.Timing.Think then
 			monster.thinkElapsed = 0
 			think(monster, now)
+		end
+	end
+end
+
+local function childrenNamed(parent: Instance, names: { string }, list: { Instance })
+	for _, name in names do
+		local child = parent:FindFirstChild(name)
+		if child then
+			table.insert(list, child)
 		end
 	end
 end
@@ -819,6 +1291,8 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		warn("MonsterSystem: " .. settings.ModelName .. " has no MeshPart")
 		return nil
 	end
+	local anchorBone = mesh:FindFirstChild(settings.AnchorBone, true)
+	local anchorY = if anchorBone and anchorBone:IsA("Bone") then mesh.CFrame:PointToObjectSpace(anchorBone.WorldPosition).Y else 0
 	local rootSize = Vector3.new(settings.RootSize[1], settings.RootSize[2], settings.RootSize[3])
 	local root = Instance.new("Part")
 	root.Name = ROOT_NAME
@@ -829,8 +1303,14 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 	root.CanTouch = false
 	root.CastShadow = false
 	root.Anchored = true
-	local look = flat(mesh.CFrame.LookVector)
-	root.CFrame = CFrame.lookAt(mesh.Position, mesh.Position + look)
+	root.CFrame = frame(mesh.Position, flat(mesh.CFrame.LookVector), UP)
+	local proneMesh = root.CFrame * CFrame.new(0, 0, anchorY) * CFrame.Angles(-math.pi / 2, 0, 0)
+	local shift = proneMesh * mesh.CFrame:Inverse()
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CFrame = shift * descendant.CFrame
+		end
+	end
 	root.Parent = model
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") and descendant ~= root then
@@ -846,10 +1326,9 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		end
 	end
 	model.PrimaryPart = root
-	local halfMesh = mesh.Size.Y / 2
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R15
-	humanoid.HipHeight = halfMesh - rootSize.Y / 2 + settings.Hover
+	humanoid.HipHeight = math.max(settings.RootHeight - rootSize.Y / 2, 0)
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.NameDisplayDistance = 0
@@ -876,6 +1355,10 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		floorCFrame, floorSize = floorPart.CFrame, floorPart.Size
 	end
 	local floorTop = floorCFrame.Position.Y + floorSize.Y / 2
+	local surfaces: { Instance } = {}
+	childrenNamed(levelModel, SETTINGS.SurfaceNames, surfaces)
+	local obstacles = table.clone(surfaces)
+	childrenNamed(levelModel, SETTINGS.ObstacleNames, obstacles)
 
 	local monster: Monster = {
 		key = key,
@@ -885,9 +1368,11 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		model = model,
 		root = root,
 		humanoid = humanoid,
-		rootHeight = humanoid.HipHeight + rootSize.Y / 2,
+		rootHeight = settings.RootHeight,
 		spots = {},
 		collision = levelModel:FindFirstChild(COLLISION_NAME),
+		surfaces = surfaces,
+		obstacles = obstacles,
 		floorMin = Vector2.new(floorCFrame.Position.X - floorSize.X / 2, floorCFrame.Position.Z - floorSize.Z / 2),
 		floorMax = Vector2.new(floorCFrame.Position.X + floorSize.X / 2, floorCFrame.Position.Z + floorSize.Z / 2),
 		floorY = floorTop,
@@ -905,15 +1390,21 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		nextRepath = 0,
 		emergeAt = math.huge,
 		nextHopAt = math.huge,
+		climbAt = 0,
 		hopTarget = nil,
+		lureAt = nil,
+		lureTarget = nil,
 		chaseAfterEmerge = false,
 		retreatSpot = nil,
+		resumeState = ROAMING,
 		activeSince = nil,
 		progressAt = os.clock(),
 		progressPosition = Vector3.zero,
 		searchUntil = 0,
 		searchGoal = nil,
 		thinkElapsed = 0,
+		kinematic = nil,
+		pathId = 0,
 		rng = Random.new(),
 	}
 	collectSpots(monster)
@@ -923,7 +1414,7 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		return nil
 	end
 	local first = monster.spots[1]
-	model:PivotTo(first.stand)
+	root.CFrame = frame(first.glass - first.normal * settings.Tv.Depth, first.normal, UP)
 	model.Parent = monstersFolder()
 	setState(monster, HIDDEN, nil)
 	return monster
@@ -931,6 +1422,13 @@ end
 
 local function onCharacterAdded(player: Player)
 	player:SetAttribute(SETTINGS.CaughtAttribute, nil)
+	noiseStates[player] = nil
+end
+
+local function watchPlayer(player: Player)
+	table.insert(connections, player.CharacterAdded:Connect(function()
+		onCharacterAdded(player)
+	end))
 end
 
 function MonsterSystem.getMonsters(): { Model }
@@ -939,6 +1437,10 @@ function MonsterSystem.getMonsters(): { Model }
 		table.insert(list, monster.model)
 	end
 	return list
+end
+
+function MonsterSystem.getLoudness(player: Player): number
+	return loudnessOf(player)
 end
 
 function MonsterSystem.start()
@@ -957,15 +1459,12 @@ function MonsterSystem.start()
 		end
 	end
 	table.insert(connections, RunService.Heartbeat:Connect(onHeartbeat))
-	table.insert(connections, Players.PlayerAdded:Connect(function(player)
-		table.insert(connections, player.CharacterAdded:Connect(function()
-			onCharacterAdded(player)
-		end))
+	table.insert(connections, Players.PlayerAdded:Connect(watchPlayer))
+	table.insert(connections, Players.PlayerRemoving:Connect(function(player)
+		noiseStates[player] = nil
 	end))
 	for _, player in Players:GetPlayers() do
-		table.insert(connections, player.CharacterAdded:Connect(function()
-			onCharacterAdded(player)
-		end))
+		watchPlayer(player)
 	end
 end
 
@@ -982,6 +1481,7 @@ function MonsterSystem.stop()
 		monster.model:Destroy()
 	end
 	table.clear(monsters)
+	table.clear(noiseStates)
 end
 
 return MonsterSystem
