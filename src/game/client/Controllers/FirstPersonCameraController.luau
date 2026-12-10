@@ -72,6 +72,7 @@ local slideActive = false
 local slideBlend = 0
 local crouchActive = false
 local crouchBlend = 0
+local stanceEyeDrop = 0
 local sprintLean = 0
 
 local function damp(current: number, target: number, speed: number, dt: number): number
@@ -301,8 +302,8 @@ local function eyePosition(character: Model, root: BasePart, dt: number): Vector
 	eyeHeight = if eyeHeight then damp(eyeHeight, measured, settings.EyeHeightSmoothing, dt) else measured
 	local flatForward = CFrame.Angles(0, yaw, 0).LookVector
 	crouchBlend = damp(crouchBlend, if crouchActive then 1 else 0, settings.Crouch.Smoothing, dt)
-	local stanceDrop = settings.Crouch.EyeDrop * crouchBlend + settings.Slide.EyeDrop * slideBlend
-	local target = root.Position + Vector3.yAxis * ((eyeHeight :: number) - stanceDrop)
+	stanceEyeDrop = settings.Crouch.EyeDrop * crouchBlend + settings.Slide.EyeDrop * slideBlend
+	local target = root.Position + Vector3.yAxis * ((eyeHeight :: number) - stanceEyeDrop)
 	eyeY = if eyeY then damp(eyeY, target.Y, settings.VerticalSmoothing, dt) else target.Y
 	local anchor = Vector3.new(target.X, eyeY :: number, target.Z)
 	local offset = flatForward * settings.EyeForward
@@ -519,12 +520,17 @@ function FirstPersonCameraController.snap()
 	shakeAmount = 0
 	slideBlend = 0
 	crouchBlend = 0
+	stanceEyeDrop = 0
 	sprintLean = 0
 end
 
 function FirstPersonCameraController.setStance(crouched: boolean, sliding: boolean)
 	crouchActive = crouched
 	slideActive = sliding
+end
+
+function FirstPersonCameraController.getEyeDrop(): number
+	return if enabled then stanceEyeDrop else 0
 end
 
 function FirstPersonCameraController.setExertion(value: number)

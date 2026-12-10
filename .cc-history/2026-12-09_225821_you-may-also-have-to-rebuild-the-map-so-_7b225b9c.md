@@ -6,8 +6,8 @@
 | **Session ID** | `7b225b9c-2108-4d8a-94f0-ac9c3133f70b` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/9/2026, 10:58:21 PM |
-| **Last Updated** | 12/9/2026, 11:15:32 PM |
-| **Messages** | 130 |
+| **Last Updated** | 12/9/2026, 11:20:42 PM |
+| **Messages** | 133 |
 
 ---
 
@@ -2016,6 +2016,58 @@ Docs updated in both mirrors. Checking the lease again for the visual pass.
 ```
 
 </details>
+
+
+---
+
+## User <sup>12/9/2026, 11:20:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"expires_in_ms":251362,"kind":"lease","purpose":"movement fork: sprint/crouch/slide playtest","by":"BehindTheWalls [af1f51]"},"waiting":1,"message":"BehindTheWalls [af1f51] holds Studio for movement fork: sprint/crouch/slide playtest for 4m more.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:20:41 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:20:42 PM</sup>
+
+Paused. The maze change is applied and documented. The only thing I hadn't done yet was look at it in Studio: no screenshots and no playtest.
+
+**What changed:** the stored Flesh World map (`ServerStorage.Maps.SignalMaze` in the game place, now version 16) has 11 walls opened:
+- **Dead ends:** there are none now; before there were 7. Every corridor connects back to the rest of the maze, so there's always a second way out.
+- **Landing spot:** where players drop in at the bottom of the shaft was the worst one. It was a one-exit hall; now it has exits up the hall, to the left and to the right.
+- **Shortcuts:** 4 more walls were opened where getting to the other side meant a long walk around.
+- **Kept:** the walls, TVs, stove, cord and entry shaft are all still there. 26 TVs went with the removed walls, and new flesh columns cap the wall ends.
+
+**Checked so far:**
+- Reading the walls back out of the live map finds no dead ends, and no TVs left where walls were removed.
+- On a test copy, pathfinding at the monster's size went straight through every opening, with nothing blocking.
+- From the landing spot it reached 167 of the 169 cells. The other two are the cell under the stove and the landing cell itself, so that's expected.
+
+**Not done:**
+- I haven't looked at it on screen or played it, because another session holds Studio for its sprint/crouch/slide playtest.
+- I haven't committed anything.
+
+**Files:**
+- [braid-v16.luau](assets/signal-maze/braid-v16.luau) is the script that does the rebuild. Running it again rebuilds from the backup.
+- [BRAID-V16.md](assets/signal-maze/BRAID-V16.md) lists the walls opened and how to undo it.
+- I added a line about it to the maze [README.md](assets/signal-maze/README.md) and to both `CLAUDE.md` and `AGENTS.md`.
+
+**To undo:** the original map is saved as `ServerStorage.SignalMaze_V16Backup`. Delete the new map and move that one back into `ServerStorage.Maps`.
+
+A preview copy (`Workspace.LumenPreview.SignalMaze_V16Preview`) and the loaded script are still in Studio. Only my Studio sees them, and the place never saves them.
+
+When you want me to pick it back up, I'll wait for Studio to be free, take overhead screenshots, and run a quick Flesh World playtest to see whether the monster still catches you too fast.
 
 
 ---

@@ -55,6 +55,7 @@ local wanted: { [string]: boolean } = {}
 local suppressed: { [string]: boolean } = {}
 local freeArm: { [string]: boolean } = {}
 local leanJoints: { [string]: boolean } = {}
+local viewArms: { [string]: boolean } = {}
 local legRoles: { [string]: { side: string, role: string } } = {}
 local missingWarned: { [string]: boolean } = {}
 local rng = Random.new()
@@ -69,6 +70,7 @@ local function buildLookups()
 	table.clear(suppressed)
 	table.clear(freeArm)
 	table.clear(leanJoints)
+	table.clear(viewArms)
 	table.clear(legRoles)
 	for name in settings.Crouch.Joints do
 		wanted[name] = true
@@ -89,6 +91,10 @@ local function buildLookups()
 	end
 	for _, name in settings.LeanJoints do
 		leanJoints[name] = true
+	end
+	for _, name in settings.ViewArmJoints do
+		wanted[name] = true
+		viewArms[name] = true
 	end
 	for _, side in SIDES do
 		for _, role in { "Hip", "Knee", "Ankle" } do
@@ -181,7 +187,9 @@ local function apply(rig: Rig)
 	local slide = settings.Slide
 	local crouchWeight = rig.crouch
 	local slideWeight = rig.slide
-	local leanScale = if rig.isLocal and FirstPersonCameraController.isEnabled() then settings.FirstPersonLean else 1
+	local firstPerson = rig.isLocal and FirstPersonCameraController.isEnabled()
+	local leanScale = if firstPerson then settings.FirstPersonLean else 1
+	local viewDrop = if firstPerson then FirstPersonCameraController.getEyeDrop() * settings.ViewArmDrop else 0
 	local busy = rig.character:GetAttribute(slide.FreeArmBusyAttribute) ~= nil
 	local drop = standingHipHeight(rig) * Config.Movement.Crouch.HipFraction * crouchWeight
 	local rootLean: Angles? = slide.Joints.Root
@@ -232,6 +240,9 @@ local function apply(rig: Rig)
 				elseif role.role == "Knee" then -(bend[1] + bend[2])
 				else bend[2]
 			pose = CFrame.Angles(angle, 0, 0) * pose
+		end
+		if viewDrop > 0 and viewArms[name] then
+			pose = CFrame.new(0, -viewDrop, 0) * pose
 		end
 
 		local animated = base
