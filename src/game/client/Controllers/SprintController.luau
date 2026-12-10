@@ -234,7 +234,7 @@ local function applyStance(character: Model?, nextStance: Stance)
 	end
 	stance = nextStance
 	bindSlide(nextStance == "Slide")
-	FirstPersonCameraController.setSlide(nextStance == "Slide")
+	FirstPersonCameraController.setStance(nextStance == "Crouch", nextStance == "Slide")
 	if character and character.Parent then
 		character:SetAttribute(Config.Stance.Attribute, if nextStance == "Stand" then nil else nextStance)
 	end
@@ -301,11 +301,13 @@ local function canSlide(now: number, grounded: boolean, planarSpeed: number, wan
 	return planarSpeed >= Config.Movement.Slide.MinSpeed and (wantsSprint or carry ~= nil)
 end
 
-local function beginSlide(now: number, velocity: Vector3, planarSpeed: number)
+local function beginSlide(now: number, root: BasePart, planarSpeed: number)
 	local settings = Config.Movement.Slide
+	local velocity = root.AssemblyLinearVelocity
 	local flat = Vector3.new(velocity.X, 0, velocity.Z)
 	slideDirection = if flat.Magnitude > MOVE_EPSILON then flat.Unit else (flatLook() or slideDirection)
 	slideSpeed = math.min(math.max(planarSpeed, settings.MinSpeed) * settings.Boost, settings.MaxSpeed)
+	root.AssemblyLinearVelocity = slideDirection * slideSpeed + Vector3.new(0, velocity.Y, 0)
 	slideStartedAt = now
 	slideAirSince = nil
 	slideStallSince = nil
@@ -478,7 +480,7 @@ local function step(dt: number)
 			end
 		elseif pressed then
 			if canSlide(now, grounded, planarSpeed, wantsSprint) then
-				beginSlide(now, velocity, planarSpeed)
+				beginSlide(now, root, planarSpeed)
 				nextStance = "Slide"
 			elseif not grounded and wantsSprint and planarSpeed >= settings.Slide.MinSpeed then
 				slideBufferedAt = now
@@ -489,7 +491,7 @@ local function step(dt: number)
 			if now - slideBufferedAt > settings.Slide.BufferSeconds then
 				slideBufferedAt = nil
 			elseif canSlide(now, grounded, planarSpeed, wantsSprint) then
-				beginSlide(now, velocity, planarSpeed)
+				beginSlide(now, root, planarSpeed)
 				nextStance = "Slide"
 			end
 		end

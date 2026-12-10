@@ -171,7 +171,7 @@ local function setPanelVisible(panel: GuiObject, visible: boolean)
 	local token = (panelTokens[panel] or 0) + 1
 	panelTokens[panel] = token
 	local scale = LobbyUi.fitScale(panel)
-	local fit = LobbyUi.fitOf(panel)
+	local fit = LobbyUi.fitScrolling(panel)
 	local rest = UDim2.fromScale(0.5, 0.5)
 	if visible then
 		panel.Visible = true
@@ -221,7 +221,7 @@ local function refit()
 	local panel = openPanel
 	if panel then
 		panelTokens[panel] = (panelTokens[panel] or 0) + 1
-		LobbyUi.fitScale(panel).Scale = LobbyUi.fitOf(panel)
+		LobbyUi.fitScale(panel).Scale = LobbyUi.fitScrolling(panel)
 		panel.Position = UDim2.fromScale(0.5, 0.5)
 	end
 end

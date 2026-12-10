@@ -17,7 +17,6 @@ local HUD_LEAVE_BUTTON_NAME = "LeaveQueue"
 local PORTAL_FOLDER_NAME = "Portal"
 local DIFFICULTIES = { "Easy", "Normal", "Hard" }
 local GENERATED_ATTRIBUTE = "Generated"
-local TOAST_REFERENCE = Vector2.new(1100, 720)
 
 type PartyState = Blink.PartyStateData
 
@@ -53,27 +52,20 @@ local function showToast(text: string)
 	end
 	toastToken += 1
 	local token = toastToken
-	local border = LobbyUi.findStroke(label, "Outline")
 	local seconds = PARTY.ToastSeconds
-	LobbyUi.fitScale(holder).Scale = LobbyUi.fit(TOAST_REFERENCE)
+	LobbyUi.fitScale(holder).Scale = LobbyUi.fitOf(holder)
 	label.Text = string.upper(text)
 	holder.Position = toastBase - UDim2.fromOffset(0, PARTY.ToastSlide)
-	LobbyUi.tween(holder, seconds, { Position = toastBase })
+	LobbyUi.tween(holder, seconds, { Position = toastBase, BackgroundTransparency = PARTY.ToastTransparency })
 	LobbyUi.tween(label, seconds, { TextTransparency = 0 })
-	if border then
-		LobbyUi.tween(border, seconds, { Transparency = 0 })
-	end
 	task.delay(PARTY.ToastHoldSeconds, function()
 		if token ~= toastToken or not holder.Parent then
 			return
 		end
 		local style = Enum.EasingStyle.Quad
 		local direction = Enum.EasingDirection.In
-		LobbyUi.tween(holder, seconds, { Position = toastBase - UDim2.fromOffset(0, PARTY.ToastSlide) }, style, direction)
+		LobbyUi.tween(holder, seconds, { Position = toastBase - UDim2.fromOffset(0, PARTY.ToastSlide), BackgroundTransparency = 1 }, style, direction)
 		LobbyUi.tween(label, seconds, { TextTransparency = 1 }, style, direction)
-		if border then
-			LobbyUi.tween(border, seconds, { Transparency = 1 }, style, direction)
-		end
 	end)
 end
 

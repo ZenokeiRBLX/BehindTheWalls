@@ -70,6 +70,8 @@ local shakeAmount = 0
 local shakeFade = 0
 local slideActive = false
 local slideBlend = 0
+local crouchActive = false
+local crouchBlend = 0
 local sprintLean = 0
 
 local function damp(current: number, target: number, speed: number, dt: number): number
@@ -298,7 +300,9 @@ local function eyePosition(character: Model, root: BasePart, dt: number): Vector
 	local measured = root.CFrame:PointToObjectSpace(head.Position).Y + settings.EyeLift
 	eyeHeight = if eyeHeight then damp(eyeHeight, measured, settings.EyeHeightSmoothing, dt) else measured
 	local flatForward = CFrame.Angles(0, yaw, 0).LookVector
-	local target = root.Position + Vector3.yAxis * (eyeHeight :: number)
+	crouchBlend = damp(crouchBlend, if crouchActive then 1 else 0, settings.Crouch.Smoothing, dt)
+	local stanceDrop = settings.Crouch.EyeDrop * crouchBlend + settings.Slide.EyeDrop * slideBlend
+	local target = root.Position + Vector3.yAxis * ((eyeHeight :: number) - stanceDrop)
 	eyeY = if eyeY then damp(eyeY, target.Y, settings.VerticalSmoothing, dt) else target.Y
 	local anchor = Vector3.new(target.X, eyeY :: number, target.Z)
 	local offset = flatForward * settings.EyeForward
@@ -452,7 +456,8 @@ local function update(dt: number)
 	camera.Focus = CFrame.new(eye)
 
 	local sprintFov = settings.SprintFov
-	local fovTarget = PlayerSettings.get(FOV_SETTING) + (sprintFov.Boost * sprintBlend + slideSettings.FovBoost * slideBlend) * motion
+	local speedBlend = math.max(sprintBlend, slideBlend)
+	local fovTarget = PlayerSettings.get(FOV_SETTING) + (sprintFov.Boost * speedBlend + slideSettings.FovBoost * slideBlend) * motion
 	local fovSpeed = if fovTarget > fieldOfView then sprintFov.RiseSmoothing else sprintFov.FallSmoothing
 	fieldOfView = damp(fieldOfView, fovTarget, fovSpeed, dt)
 	camera.FieldOfView = fieldOfView
@@ -513,11 +518,13 @@ function FirstPersonCameraController.snap()
 	impact.velocity = 0
 	shakeAmount = 0
 	slideBlend = 0
+	crouchBlend = 0
 	sprintLean = 0
 end
 
-function FirstPersonCameraController.setSlide(active: boolean)
-	slideActive = active
+function FirstPersonCameraController.setStance(crouched: boolean, sliding: boolean)
+	crouchActive = crouched
+	slideActive = sliding
 end
 
 function FirstPersonCameraController.setExertion(value: number)

@@ -16,6 +16,8 @@ local SPLIT_COST = 2
 local TV_COST = { Small = 0.5, Medium = 1, Large = 2, Giant = 4 }
 local CORD_CLEARANCE = 8
 local MAX_OPENINGS = 80
+local SHORTCUT_LOOP = 10
+local SHORTCUT_BUDGET = 12
 local COLUMN_CLEARANCE = 4.55
 local SHRINK_STEP = 0.9
 local MIN_SHRINK = 0.5
@@ -218,12 +220,12 @@ local function readGrid(root: Model): Grid
 		local kind, line, first
 		if alongX then
 			kind = "H"
-			line = math.round((c.Z - origin.Z + grid.half) / cell)
-			first = math.round((c.X - origin.X + grid.half - span * cell / 2) / cell)
+			line = math.floor((c.Z - origin.Z + grid.half) / cell + 0.5)
+			first = math.floor((c.X - origin.X + grid.half - span * cell / 2) / cell + 0.5)
 		else
 			kind = "V"
-			line = math.round((c.X - origin.X + grid.half) / cell)
-			first = math.round((c.Z - origin.Z + grid.half - span * cell / 2) / cell)
+			line = math.floor((c.X - origin.X + grid.half) / cell + 0.5)
+			first = math.floor((c.Z - origin.Z + grid.half - span * cell / 2) / cell + 0.5)
 		end
 		local keys = {}
 		for k = first, first + span - 1 do
@@ -363,7 +365,7 @@ local function edgeCost(grid: Grid, edge: Edge, opened: { [string]: boolean }): 
 	return cost
 end
 
-local function plan(grid: Grid): ({ [string]: boolean }, { [string]: boolean }, { Opening }, { string })
+local function plan(grid: Grid, shortcutLoop: number, shortcutBudget: number): ({ [string]: boolean }, { [string]: boolean }, { Opening }, { string })
 	local walls = table.clone(grid.walls)
 	local opened: { [string]: boolean } = {}
 	local openings: { Opening } = {}
@@ -429,6 +431,32 @@ local function plan(grid: Grid): ({ [string]: boolean }, { [string]: boolean }, 
 		walls[best.key] = nil
 		opened[best.key] = true
 		table.insert(openings, { key = best.key, bridge = target, side = targetSize, loop = bestLoop, cost = bestCost })
+	end
+	for _ = 1, shortcutBudget do
+		local best: Edge? = nil
+		local bestScore = -math.huge
+		local bestLoop = 0
+		local bestCost = 0
+		for _, edge in grid.interior do
+			if not walls[edge.key] or edge.locked then
+				continue
+			end
+			local loop = (distances(grid, walls, edge.a)[edge.b] or 0) + 1
+			if loop <= shortcutLoop then
+				continue
+			end
+			local cost = edgeCost(grid, edge, opened)
+			local score = loop - COST_WEIGHT * cost
+			if score > bestScore then
+				best, bestScore, bestLoop, bestCost = edge, score, loop, cost
+			end
+		end
+		if not best then
+			break
+		end
+		walls[best.key] = nil
+		opened[best.key] = true
+		table.insert(openings, { key = best.key, bridge = "shortcut", side = 0, loop = bestLoop, cost = bestCost })
 	end
 	return walls, opened, openings, unresolved
 end
@@ -890,7 +918,7 @@ return function(mode: string, options: { [string]: any }?)
 	local settings = options or {}
 	if mode == "plan" then
 		local grid = readGrid(sourceMap())
-		local walls, opened, openings, unresolved = plan(grid)
+		local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)
 		return summary(grid, grid.walls, walls, opened, openings, unresolved)
 	elseif mode == "preview" then
 		local container = workspace:FindFirstChild("LumenPreview")
@@ -902,7 +930,7 @@ return function(mode: string, options: { [string]: any }?)
 		local copy = sourceMap():Clone()
 		copy.Name = PREVIEW_NAME
 		local grid = readGrid(copy)
-		local walls, opened, openings, unresolved = plan(grid)
+		local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)
 		local report = build(grid, walls, opened)
 		local terrain = copy:FindFirstChildOfClass("TerrainRegion")
 		if terrain then
@@ -916,7 +944,7 @@ return function(mode: string, options: { [string]: any }?)
 		end
 		copy:PivotTo(copy:GetPivot() + Vector3.new(0, settings.lift or PREVIEW_LIFT, 0))
 		copy.Parent = container
-		local result = summary(grid, readGrid(sourceMap()).walls, walls, opened, openings, unresolved)
+		local result = summary(grid, grid.walls, walls, opened, openings, unresolved)
 		result.build = report
 		result.counts = counts(copy)
 		return result
@@ -939,7 +967,7 @@ return function(mode: string, options: { [string]: any }?)
 		end
 		local grid = readGrid(map)
 		local before = table.clone(grid.walls)
-		local walls, opened, openings, unresolved = plan(grid)
+		local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)
 		local report = build(grid, walls, opened)
 		local openedList = {}
 		for _, o in openings do

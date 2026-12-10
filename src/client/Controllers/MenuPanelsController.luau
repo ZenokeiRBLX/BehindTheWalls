@@ -500,7 +500,7 @@ local function bindPanels(gui: ScreenGui)
 		local panel = child(gui, name, "GuiObject")
 		if panel then
 			build(panel)
-			LobbyUi.fitScale(panel).Scale = LobbyUi.fitOf(panel)
+			LobbyUi.fitScale(panel).Scale = LobbyUi.fitScrolling(panel)
 		else
 			warn("MenuPanelsController: " .. name .. " not found")
 		end

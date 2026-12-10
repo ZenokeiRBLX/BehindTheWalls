@@ -88,8 +88,12 @@ local function updateBillboard(portal: Portal)
 		portal.billboard.Enabled = true
 	end
 	local title, status, statusColor = billboardText(portal)
-	if portal.titleLabel then
-		portal.titleLabel.Text = title
+	local titleLabel = portal.titleLabel
+	if titleLabel then
+		local alone = status == ""
+		titleLabel.Text = title
+		titleLabel.Size = UDim2.fromScale(1, if alone then 1 else Config.Lobby.Party.Billboard.TitleHeight)
+		titleLabel.TextYAlignment = if alone then Enum.TextYAlignment.Center else Enum.TextYAlignment.Bottom
 	end
 	local statusLabel = portal.statusLabel
 	if statusLabel then

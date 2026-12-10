@@ -740,20 +740,25 @@ local function buildParty(): string
 	frame("Toast", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.06),
-		Size = UDim2.fromOffset(1000, 64),
+		Size = UDim2.fromOffset(0, 76),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = PANEL,
+		BackgroundTransparency = 1,
 		ZIndex = 10,
 		Parent = gui,
 	}, {
 		make("UIScale", { Name = "Fit", Scale = 1 }),
+		corner(14),
+		padding(40),
 		text("Label", {
-			Size = UDim2.fromScale(1, 1),
+			Size = UDim2.fromScale(0, 1),
+			AutomaticSize = Enum.AutomaticSize.X,
 			FontFace = font(Enum.FontWeight.Bold),
 			TextSize = 38,
 			TextTransparency = 1,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextTruncate = Enum.TextTruncate.None,
-			TextWrapped = true,
-		}, { outline(3, 1) }),
+		}),
 	})
 	return "PartyGui rebuilt"
 end
@@ -774,8 +779,9 @@ local function styleTeleportHud(): string
 	return "Teleporting_HUD restyled"
 end
 
-local function billboardText(name: string, y: number, height: number, label: string): TextLabel
+local function billboardText(name: string, y: number, height: number, label: string, alignment: Enum.TextYAlignment): TextLabel
 	local created = text(name, {
+		TextYAlignment = alignment,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, y),
 		Size = UDim2.fromScale(1, height),
@@ -783,6 +789,7 @@ local function billboardText(name: string, y: number, height: number, label: str
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.None,
+		LineHeight = 0.85,
 		Text = label,
 	})
 	local border = outline(0.07)
@@ -797,16 +804,16 @@ local function buildBillboard(billboard: BillboardGui)
 			child:Destroy()
 		end
 	end
-	billboard.Size = UDim2.fromScale(14, 7)
+	billboard.Size = UDim2.fromScale(14, 10)
 	billboard.StudsOffset = Vector3.zero
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 10.5, 0)
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
 	billboard.MaxDistance = 320
 	billboard.ClipsDescendants = false
 	billboard:SetAttribute("LobbyUiVersion", BUILD_VERSION)
-	billboardText("Title", 0, 0.6, "CREATE PARTY").Parent = billboard
-	local status = billboardText("Status", 0.62, 0.36, "NORMAL")
+	billboardText("Title", 0, 1, "CREATE\nPARTY", Enum.TextYAlignment.Center).Parent = billboard
+	local status = billboardText("Status", 0.62, 0.36, "NORMAL", Enum.TextYAlignment.Top)
 	status.Visible = false
 	status.Parent = billboard
 end

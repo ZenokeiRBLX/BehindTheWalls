@@ -1,3 +1,4 @@
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -11,6 +12,8 @@ local UI = Config.Lobby.Ui
 local FIT_NAME = "Fit"
 local HOVER_SOUND = "UI_HIGHLIGHT"
 local CLICK_SOUND = "UI_CLICK"
+
+local authoredSizes: { [GuiObject]: Vector2 } = setmetatable({}, { __mode = "k" }) :: any
 
 export type ButtonOptions = {
 	scale: boolean?,
@@ -44,15 +47,31 @@ function LobbyUi.viewport(): Vector2
 	return if camera then camera.ViewportSize else Vector2.new(1920, 1080)
 end
 
-function LobbyUi.fit(reference: Vector2): number
+function LobbyUi.usable(): Vector2
 	local viewport = LobbyUi.viewport()
-	local limit = math.min(viewport.X * UI.FitWidthShare / math.max(reference.X, 1), viewport.Y * UI.FitHeightShare / math.max(reference.Y, 1))
-	return math.min(limit, math.max(viewport.Y / UI.FitHeight, UI.FitMinimum))
+	local topLeft, bottomRight = GuiService:GetGuiInset()
+	return Vector2.new(math.max(viewport.X - topLeft.X - bottomRight.X, 1), math.max(viewport.Y - topLeft.Y - bottomRight.Y, 1))
+end
+
+local function ceiling(): number
+	return math.max(LobbyUi.viewport().Y / UI.FitHeight, UI.FitMinimum)
+end
+
+function LobbyUi.fit(reference: Vector2): number
+	local usable = LobbyUi.usable()
+	local limit = math.min(usable.X * UI.FitWidthShare / math.max(reference.X, 1), usable.Y * UI.FitHeightShare / math.max(reference.Y, 1))
+	return math.min(limit, ceiling())
 end
 
 function LobbyUi.reference(gui: GuiObject): Vector2
+	local known = authoredSizes[gui]
+	if known then
+		return known
+	end
 	local size = gui.Size
-	return Vector2.new(math.max(size.X.Offset, 1), math.max(size.Y.Offset, 1))
+	local reference = Vector2.new(math.max(size.X.Offset, 1), math.max(size.Y.Offset, 1))
+	authoredSizes[gui] = reference
+	return reference
 end
 
 function LobbyUi.fitScale(gui: GuiObject): UIScale
@@ -68,6 +87,19 @@ end
 
 function LobbyUi.fitOf(gui: GuiObject): number
 	return LobbyUi.fit(LobbyUi.reference(gui))
+end
+
+function LobbyUi.fitScrolling(gui: GuiObject): number
+	local reference = LobbyUi.reference(gui)
+	local usable = LobbyUi.usable()
+	local scale = math.min(usable.X * UI.FitWidthShare / reference.X, ceiling())
+	local height = math.min(reference.Y, usable.Y * UI.FitHeightShare / scale)
+	if height < UI.FitShortHeight then
+		height = math.min(reference.Y, UI.FitShortHeight)
+		scale = usable.Y * UI.FitHeightShare / height
+	end
+	gui.Size = UDim2.new(gui.Size.X.Scale, reference.X, 0, height)
+	return scale
 end
 
 function LobbyUi.onViewportChanged(callback: () -> ()): () -> ()

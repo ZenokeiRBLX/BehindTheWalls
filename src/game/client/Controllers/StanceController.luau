@@ -184,6 +184,8 @@ local function apply(rig: Rig)
 	local leanScale = if rig.isLocal and FirstPersonCameraController.isEnabled() then settings.FirstPersonLean else 1
 	local busy = rig.character:GetAttribute(slide.FreeArmBusyAttribute) ~= nil
 	local drop = standingHipHeight(rig) * Config.Movement.Crouch.HipFraction * crouchWeight
+	local rootLean: Angles? = slide.Joints.Root
+	local hipLean = if rootLean then rootLean[1] * (1 - leanScale) * slideWeight else 0
 	local bends: { [string]: { number } } = {}
 	for side, leg in rig.legs do
 		local hip, ankle = bendAngles(leg, drop)
@@ -218,8 +220,11 @@ local function apply(rig: Rig)
 			y += slideAngles[2] * weight
 			z += slideAngles[3] * weight
 		end
-		local pose = CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
 		local role = legRoles[name]
+		if role and role.role == "Hip" then
+			x += hipLean
+		end
+		local pose = CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
 		local bend = if role then bends[role.side] else nil
 		if role and bend then
 			local angle = if role.role == "Hip"

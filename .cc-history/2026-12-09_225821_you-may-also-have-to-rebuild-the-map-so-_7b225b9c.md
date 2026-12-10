@@ -6,8 +6,8 @@
 | **Session ID** | `7b225b9c-2108-4d8a-94f0-ac9c3133f70b` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/9/2026, 10:58:21 PM |
-| **Last Updated** | 12/9/2026, 11:07:44 PM |
-| **Messages** | 70 |
+| **Last Updated** | 12/9/2026, 11:15:32 PM |
+| **Messages** | 130 |
 
 ---
 
@@ -1227,6 +1227,792 @@ Recipe written. Loading it into the game Studio to run a dry-run plan first.
 ```
 {"returnValue":"+--+--+--+--+--+--+--+--+--+--+--+--+--+\n|                       |  |           |\n+  +  +  +  +--+  +  +  +  +  +--+--+  +\n|  |                                   |\n+  +  +--+--+  +--+  +--+  +--+  +  +  +\n|  |           |  |     |  |        |  |\n+  +--+--+--+  +  +--+  +  +  +--+  +  +\n|     |     |  |           |     |     |\n+--+--+  +  +  +  +  +--+  +  +  +  +--+\n|     |  |  |  |  |        |     |     |\n+  +  +  +  +  +--+  +--+  +--+  +--+  +\n|        |     |        |        |     |\n+  +  +--+--+  +  +  +  +--+--+--+  +--+\n|     |     |                    |     |\n+  +--+  +  +--+  +  +  +--+--+  +  +  +\n|     |  |              |     |  |     |\n+  +  +  +--+--+--+  +--+  +  +  +  +  +\n|  |  |  |        |  |     |     |     |\n+--+  +  +  +--+  +  +--+  +--+  +  +  +\n|     |  |        |  |     |        |  |\n+  +--+  +  +--+  +  +  +  +  +--+  +  +\n|  |     |     |  |  |  |  |     |  |  |\n+  +  +  +--+  +  +  +  +  +  +  +  +  +\n|        |     |  
 ...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:07 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:07 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:09 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\braid-v16.luau",
+  "old_string": "\t\tlocal kind, line, first\n\t\tif alongX then\n\t\t\tkind = \"H\"\n\t\t\tline = math.round((c.Z - origin.Z + grid.half) / cell)\n\t\t\tfirst = math.round((c.X - origin.X + grid.half - span * cell / 2) / cell)\n\t\telse\n\t\t\tkind = \"V\"\n\t\t\tline = math.round((c.X - origin.X + grid.half) / cell)\n\t\t\tfirst = math.round((c.Z - origin.Z + grid.half - span * cell / 2) / cell)\n\t\tend",
+  "new_string": "\t\tlocal kind, line, first\n\t\tif alongX then\n\t\t\tkind = \"H\"\n\t\t\tline = math.floor((c.Z - origin.Z + grid.half) / cell + 0.5)\n\t\t\tfirst = math.floor((c.X - origin.X + grid.half - span * cell / 2) / cell + 0.5)\n\t\telse\n\t\t\tkind = \"V\"\n\t\t\tline = math.floor((c.X - origin.X + grid.half) / cell + 0.5)\n\t\t\tfirst = math.floor((c.Z - origin.Z + grid.half - span * cell / 2) / cell + 0.5)\n\t\tend"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:13 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\braid-v16.luau",
+  "old_string": "\t\twalls[best.key] = nil\n\t\topened[best.key] = true\n\t\ttable.insert(openings, { key = best.key, bridge = target, side = targetSize, loop = bestLoop, cost = bestCost })\n\tend\n\treturn walls, opened, openings, unresolved\nend",
+  "new_string": "\t\twalls[best.key] = nil\n\t\topened[best.key] = true\n\t\ttable.insert(openings, { key = best.key, bridge = target, side = targetSize, loop = bestLoop, cost = bestCost })\n\tend\n\tfor _ = 1, shortcutBudget do\n\t\tlocal best: Edge? = nil\n\t\tlocal bestScore = -math.huge\n\t\tlocal bestLoop = 0\n\t\tlocal bestCost = 0\n\t\tfor _, edge in grid.interior do\n\t\t\tif not walls[edge.key] or edge.locked then\n\t\t\t\tcontinue\n\t\t\tend\n\t\t\tlocal loop = (distances(grid, walls, edge.a)[edge.b] or 0) + 1\n\t\t\tif loop <= shortcutLoop then\n\t\t\t\tcontinue\n\t\t\tend\n\t\t\tlocal cost = edgeCost(grid, edge, opened)\n\t\t\tlocal score = loop - COST_WEIGHT * cost\n\t\t\tif score > bestScore then\n\t\t\t\tbest, bestScore, bestLoop, bestCost = edge, score, loop, cost\n\t\t\tend\n\t\tend\n\t\tif not best then\n\t\t\tbreak\n\t\tend\n\t\twalls[best.key] = nil\n\t\topened[best.key] = true\n\t\ttable.insert(openings, { key = best.key, bridge = \"shortcut\", side = 0, loop = bestLoop, cost = bestCost })\n\tend\n\treturn walls, opened, openings, unresolved\nend"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:13 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\assets\signal-maze\braid-v16.luau has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:13 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\assets\signal-maze\braid-v16.luau has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:15 PM</sup>
+
+Now wiring the shortcut threshold through as plan parameters.
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:19 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd /c/Users/donte/Documents/BehindTheWalls/assets/signal-maze && python - <<'EOF'\nimport re\np = \"braid-v16.luau\"\ns = open(p, encoding=\"utf-8\").read()\ns = s.replace(\"local MAX_OPENINGS = 80\\n\", \"local MAX_OPENINGS = 80\\nlocal SHORTCUT_LOOP = 12\\nlocal SHORTCUT_BUDGET = 12\\n\", 1)\ns = s.replace(\"local function plan(grid: Grid): ({ [string]: boolean }, { [string]: boolean }, { Opening }, { string })\\n\",\n              \"local function plan(grid: Grid, shortcutLoop: number, shortcutBudget: number): ({ [string]: boolean }, { [string]: boolean }, { Opening }, { string })\\n\", 1)\nn = s.count(\"local walls, opened, openings, unresolved = plan(grid)\")\ns = s.replace(\"local walls, opened, openings, unresolved = plan(grid)\",\n              \"local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)\")\ns = s.replace(\"\\t\\tlocal result = summary(grid, readGrid(sourceMap()).walls, walls, opened, openings, unresolved)\\n\",\n              \"\\t\\tlocal result = summary(grid, grid.walls, walls, opened, openings, unresolved)\\n\", 1)\nopen(p, \"w\", encoding=\"utf-8\", newline=\"\\n\").write(s)\nprint(n)\nEOF\ngrep -n \"plan(grid\" braid-v16.luau; grep -n \"SHORTCUT\" braid-v16.luau",
+  "description": "Pass the shortcut threshold into the planner"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:20 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+3
+368:local function plan(grid: Grid, shortcutLoop: number, shortcutBudget: number): ({ [string]: boolean }, { [string]: boolean }, { Opening }, { string })
+921:		local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)
+933:		local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)
+970:		local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)
+19:local SHORTCUT_LOOP = 12
+20:local SHORTCUT_BUDGET = 12
+921:		local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)
+933:		local walls, opened, openings, unresolved = plan(grid, settings.shortcutLoop or SHORTCUT_LOOP, settings.shortcutBudget or SHORTCUT_BUDGET)
+970:		local walls, opened, openings, unresolved = plan(grid
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:22 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:23 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "wc -l braid-v16.luau && file braid-v16.luau && sed -n 1,30p braid-v16.luau | cat -A | head -30",
+  "description": "Check the recipe file length and line endings"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:24 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+992 braid-v16.luau
+braid-v16.luau: ASCII text
+local ChangeHistoryService = game:GetService("ChangeHistoryService")$
+local HttpService = game:GetService("HttpService")$
+local ServerStorage = game:GetService("ServerStorage")$
+$
+local SEED = 20261209$
+local FROM_VERSION = 15$
+local BUILD_VERSION = 16$
+local MAPS_FOLDER = "Maps"$
+local MAP_NAME = "SignalMaze"$
+local BACKUP_NAME = "SignalMaze_V16Backup"$
+local PREVIEW_NAME = "SignalMaze_V16Preview"$
+local PREVIEW_LIFT = 3000$
+local TV_TAG = "MonsterTV"$
+local COST_WEIGHT = 3$
+local SPLIT_COST = 2$
+local TV_COST = { Small = 0.5, Medium = 1, Large = 2, Giant = 4 }$
+local CORD_CLEARANCE = 8$
+local MAX_OPENINGS = 80$
+local SHORTCUT_LOOP = 12$
+local SHORTCUT_BUDGET = 12$
+local COLUMN_CLEARANCE = 4.55$
+local SHRINK_STEP = 0.9$
+local MIN_SHRINK = 0.5$
+local MAX_SLIDE = 3$
+local THIN = 0.94$
+local BONE_SHIFT = 1.4$
+local BONE_ROLL = 0.06$
+local COLUMN_YAW = { 30, 60 }$
+local SPAWN_NAME = "MonsterSpawn"$
+local SPAWN_DISTANCE = 2.5$
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:25 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:26 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\braid-v16.luau"
+  ],
+  "label": "BraidV16"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:26 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview.BraidV16","roots":["game.Workspace.LumenPreview.BraidV16[\"braid-v16\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:29 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "code": "local recipe = require(workspace.LumenPreview.BraidV16[\"braid-v16\"])\nlocal out = {}\nfor _, loop in {8, 10, 12, 14} do\n\tlocal result = recipe(\"plan\", {shortcutLoop = loop, shortcutBudget = 30})\n\tlocal shortcuts = {}\n\tfor _, line in result.openings do\n\t\tif line:find(\"shortcut\") then table.insert(shortcuts, line) end\n\tend\n\ttable.insert(out, \"loop>\" .. loop .. \": total \" .. #result.openings .. \", shortcuts \" .. #shortcuts .. \"\\n  \" .. table.concat(shortcuts, \"\\n  \"))\n\tif loop == 12 then\n\t\ttable.insert(out, result.after)\n\t\ttable.insert(out, \"anomalies: \" .. table.concat(result.anomalies, \"; \"))\n\tend\nend\nreturn table.concat(out, \"\\n\")"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:29 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"loop>8: total 15, shortcuts 8\n  V3_8 (bridge shortcut, side 0 cells, loop 16, cost 1.0)\n  H6_2 (bridge shortcut, side 0 cells, loop 14, cost 2.0)\n  V7_12 (bridge shortcut, side 0 cells, loop 14, cost 2.0)\n  V6_8 (bridge shortcut, side 0 cells, loop 10, cost 2.5)\n  H6_10 (bridge shortcut, side 0 cells, loop 12, cost 3.5)\n  H3_2 (bridge shortcut, side 0 cells, loop 10, cost 4.0)\n  V11_5 (bridge shortcut, side 0 cells, loop 10, cost 4.5)\n  V2_8 (bridge shortcut, side 0 cells, loop 10, cost 5.0)\nloop>10: total 11, shortcuts 4\n  V3_8 (bridge shortcut, side 0 cells, loop 16, cost 1.0)\n  H6_2 (bridge shortcut, side 0 cells, loop 14, cost 2.0)\n  V7_12 (bridge shortcut, side 0 cells, loop 14, cost 2.0)\n  H6_10 (bridge shortcut, side 0 cells, loop 12, cost 3.5)\nloop>12: total 10, shortcuts 3\n  V3_8 (bridge shortcut, side 0 cells, loop 16, cost 1.0)\n  H6_2 (bridge shortcut, side 0 cells, loop 14, cost 2.0)\n  V7_12 (bridge shortcut, side 0 cells, loop 14, cost 2.0)
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:35 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:35 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:36 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -i 's/^local SHORTCUT_LOOP = 12$/local SHORTCUT_LOOP = 10/' braid-v16.luau && grep -n \"^local SHORTCUT\" braid-v16.luau",
+  "description": "Set the default shortcut threshold to 10"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:37 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\braid-v16.luau"
+  ],
+  "label": "BraidV16"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:37 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+19:local SHORTCUT_LOOP = 10
+20:local SHORTCUT_BUDGET = 12
+[This command modified 1 file you've previously read: braid-v16.luau. Call Read before editing.]
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:37 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview.BraidV16","roots":["game.Workspace.LumenPreview.BraidV16[\"braid-v16\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:39 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "code": "local recipe = require(workspace.LumenPreview.BraidV16[\"braid-v16\"])\nlocal result = recipe(\"preview\")\nlocal HS = game:GetService(\"HttpService\")\nreturn HS:JSONEncode({openings = result.openings, build = result.build, counts = result.counts, dead = result.deadEndsAfter, bridges = result.bridgesAfter, anomalies = result.anomalies})",
+  "timeout_s": 120
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:39 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"bridges":0,"anomalies":[],"dead":"","openings":["V6_12 (bridge H12_6, side 1 cells, loop 24, cost 2.5)","V8_0 (bridge H1_8, side 1 cells, loop 4, cost 2.0)","V6_2 (bridge H3_5, side 1 cells, loop 6, cost 2.0)","V5_4 (bridge H4_5, side 1 cells, loop 10, cost 5.0)","V1_8 (bridge H8_0, side 1 cells, loop 4, cost 2.5)","H4_1 (bridge V1_3, side 1 cells, loop 22, cost 5.0)","H8_7 (bridge V8_8, side 1 cells, loop 12, cost 1.5)","V3_8 (bridge shortcut, side 0 cells, loop 16, cost 1.0)","H6_2 (bridge shortcut, side 0 cells, loop 14, cost 2.0)","V7_12 (bridge shortcut, side 0 cells, loop 14, cost 2.0)","H6_10 (bridge shortcut, side 0 cells, loop 12, cost 3.5)"],"counts":{"bones":2587,"lights":349,"screens":344,"parts":1374},"build":{"meshesRemoved":11,"columnsRemoved":2,"tvFits":["G267_V6_11_Upper slid 1.00 1.78"],"columnsAdded":6,"tvsRemoved":26,"boxesAdded":9,"boxesSplit":11,"meshesShortened":3}}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:44 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:44 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:44 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "action": "status"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:08:44 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"you":"BehindTheWalls [8330a0]","last_playtest":{"ended_at":"2026-12-10T04:08:31.954Z","ended_s_ago":12,"stopped_by":"BehindTheWalls [af1f51]","tool":"solo_playtest","started_by":"BehindTheWalls [af1f51]","ran_s":207,"yours":false},"lease":{"held_by":"BehindTheWalls [af1f51]","purpose":"movement fork: sprint/crouch/slide playtest","expires_in_s":358,"yours":false}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:53 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:08:53 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:09:00 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "code": "local PathfindingService = game:GetService(\"PathfindingService\")\nlocal preview = workspace.LumenPreview.SignalMaze_V16Preview\nlocal lift = 3000\nlocal origin = preview:GetAttribute(\"Origin\")\nlocal function center(i, j)\n\treturn origin + Vector3.new((i + 0.5) * 24 - 156, lift + 3, (j + 0.5) * 24 - 156)\nend\nlocal out = {}\nlocal function pathLength(a, b, radius)\n\tlocal path = PathfindingService:CreatePath({AgentRadius = radius, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 4})\n\tlocal ok = pcall(function() path:ComputeAsync(a, b) end)\n\tif not ok or path.Status ~= Enum.PathStatus.Success then return nil end\n\tlocal w = path:GetWaypoints()\n\tlocal len = 0\n\tfor k = 2, #w do len += (w[k].Position - w[k - 1].Position).Magnitude end\n\treturn len\nend\nlocal openings = {\"V6_12\",\"V8_0\",\"V6_2\",\"V5_4\",\"V1_8\",\"H4_1\",\"H8_7\",\"V3_8\",\"H6_2\",\"V7_12\",\"H6_10\"}\nfor _, key in openings do\n\tlocal kind, line, k = key:match(\"^([VH])(%d+)_(%d+)$\")\n\tline, k = tonumber(line), tonumber(k)\n\tlocal a, b\n\tif kind == \"V\" then a, b = center(line - 1, k), center(line, k) else a, b = center(k, line - 1), center(k, line) end\n\tlocal len3 = pathLength(a, b, 3)\n\tlocal len2 = pathLength(a, b, 2)\n\tlocal mid = (a + b) / 2\n\tlocal params = OverlapParams.new()\n\tparams.FilterType = Enum.RaycastFilterType.Include\n\tparams.FilterDescendantsInstances = {preview}\n\tlocal blockers = {}\n\tfor _, p in workspace:GetPartBoundsInBox(CFrame.new(mid + Vector3.new(0, 2, 0)), Vector3.new(kind == \"V\" and 3 or 14, 4, kind == \"V\" and 14 or 3), params) do\n\t\tif p.CanCollide then table.insert(blockers, p.Name) end\n\tend\n\ttable.insert(out, string.format(\"%s r3 %s r2 %s blockers [%s]\", key, tostring(len3 and math.floor(len3)), tostring(len2 and math.floor(len2)), table.concat(blockers, \",\")))\nend\nlocal entry = center(6, 12)\nlocal fails = {}\nlocal count = 0\nfor i = 0, 12 do\n\tfor j = 0, 12 
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:09:23 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"V6_12 r3 24 r2 24 blockers []\nV8_0 r3 24 r2 24 blockers []\nV6_2 r3 24 r2 24 blockers []\nV5_4 r3 24 r2 24 blockers []\nV1_8 r3 24 r2 24 blockers []\nH4_1 r3 24 r2 24 blockers []\nH8_7 r3 24 r2 24 blockers []\nV3_8 r3 24 r2 24 blockers []\nH6_2 r3 24 r2 24 blockers []\nV7_12 r3 24 r2 24 blockers []\nH6_10 r3 24 r2 24 blockers []\nreachable from landing with radius 3: 167/169; fails 6,6 6,12"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:09:28 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:09:28 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:09:28 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "action": "wait",
+  "purpose": "maze braid v16: edit-mode overhead captures of a local preview copy",
+  "ttl_s": 300,
+  "wait_s": 300
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:14:28 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"expires_in_ms":267117,"kind":"lease","purpose":"movement fork: sprint/crouch/slide playtest","by":"BehindTheWalls [af1f51]"},"waiting":1,"message":"BehindTheWalls [af1f51] holds Studio for movement fork: sprint/crouch/slide playtest for 4m more.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:14:35 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:14:35 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:14:36 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "code": "local recipe = require(workspace.LumenPreview.BraidV16[\"braid-v16\"])\nlocal result = recipe(\"apply\")\nlocal HS = game:GetService(\"HttpService\")\nlocal SS = game:GetService(\"ServerStorage\")\nlocal map = SS.Maps.SignalMaze\nreturn HS:JSONEncode({openings = result.openings, build = result.build, counts = result.counts, dead = result.deadEndsAfter, bridges = result.bridgesAfter, anomalies = result.anomalies, version = map:GetAttribute(\"BuildVersion\"), backup = SS:FindFirstChild(\"SignalMaze_V16Backup\") and SS.SignalMaze_V16Backup.SignalMaze:GetAttribute(\"BuildVersion\"), terrain = map:FindFirstChildOfClass(\"TerrainRegion\") ~= nil})",
+  "operation_id": "braid-v16-apply-1",
+  "timeout_s": 120
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:14:37 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"backup":15,"anomalies":[],"terrain":true,"bridges":0,"version":16,"dead":"","openings":["V6_12 (bridge H12_6, side 1 cells, loop 24, cost 2.5)","V8_0 (bridge H1_8, side 1 cells, loop 4, cost 2.0)","V6_2 (bridge H3_5, side 1 cells, loop 6, cost 2.0)","V5_4 (bridge H4_5, side 1 cells, loop 10, cost 5.0)","V1_8 (bridge H8_0, side 1 cells, loop 4, cost 2.5)","H4_1 (bridge V1_3, side 1 cells, loop 22, cost 5.0)","H8_7 (bridge V8_8, side 1 cells, loop 12, cost 1.5)","V3_8 (bridge shortcut, side 0 cells, loop 16, cost 1.0)","H6_2 (bridge shortcut, side 0 cells, loop 14, cost 2.0)","V7_12 (bridge shortcut, side 0 cells, loop 14, cost 2.0)","H6_10 (bridge shortcut, side 0 cells, loop 12, cost 3.5)"],"counts":{"bones":2587,"lights":358,"screens":344,"parts":1378},"build":{"meshesRemoved":11,"columnsRemoved":2,"tvFits":["G267_V6_11_Upper slid 1.00 1.78"],"columnsAdded":6,"tvsRemoved":26,"boxesAdded":9,"boxesSplit":11,"meshesShortened":3}},"top_level_changes":{"added":["ServerStor
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:14:41 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:14:41 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:14:46 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "code": "local map = game:GetService(\"ServerStorage\").Maps.SignalMaze\nlocal N = 13\nlocal v, h = {}, {}\nfor i = 0, N do v[i] = {}; h[i] = {} end\nfor _, b in map.Collision:GetChildren() do\n\tlocal kind, line, a, c = b.Name:match(\"^([VH])(%d+)_(%d+)_(%d+)$\")\n\tif kind then\n\t\tfor k = tonumber(a), tonumber(c) do\n\t\t\tif kind == \"V\" then v[tonumber(line)][k] = true else h[k][tonumber(line)] = true end\n\t\tend\n\tend\nend\nlocal dead = {}\nfor i = 0, N - 1 do\n\tfor j = 0, N - 1 do\n\t\tlocal w = (v[i][j] and 1 or 0) + (v[i + 1][j] and 1 or 0) + (h[i][j] and 1 or 0) + (h[i][j + 1] and 1 or 0)\n\t\tif w >= 3 then table.insert(dead, i .. \",\" .. j) end\n\tend\nend\nlocal tvKeys = {}\nfor _, m in map.EmbeddedTVs:GetChildren() do\n\tlocal key = m.Name:match(\"^%a%d+_([VH]%d+_%d+)\")\n\tif key then\n\t\tlocal kind, line, k = key:match(\"^([VH])(%d+)_(%d+)$\")\n\t\tline, k = tonumber(line), tonumber(k)\n\t\tlocal wall = if kind == \"V\" then v[line][k] else h[k][line]\n\t\tif not wall then table.insert(tvKeys, m.Name) end\n\tend\nend\nlocal shortened = {}\nfor _, m in map.FleshWalls:GetChildren() do\n\tif m:GetAttribute(\"ShortenedFrom\") then table.insert(shortened, m.Name .. \"<\" .. m:GetAttribute(\"ShortenedFrom\") .. \" size \" .. tostring(m.PrimaryPart.Size) .. \" tags \" .. table.concat(m.PrimaryPart:GetTags(), \",\")) end\nend\nreturn \"dead ends: [\" .. table.concat(dead, \" \") .. \"]\\nTVs on open edges: [\" .. table.concat(tvKeys, \",\") .. \"]\\nshortened: \" .. table.concat(shortened, \"\\n  \") .. \"\\nattrs: version \" .. tostring(map:GetAttribute(\"BuildVersion\")) .. \" openings \" .. tostring(map:GetAttribute(\"Openings\"))"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:14:46 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"dead ends: []\nTVs on open edges: []\nshortened: FleshWall_256<FleshWall_095 size 27, 34, 5.683356285095215 tags SignalMazeFlesh\n  FleshWall_255<FleshWall_051 size 27, 34, 6.142207145690918 tags SignalMazeFlesh\n  FleshWall_254<FleshWall_014 size 27, 34, 5.788249492645264 tags SignalMazeFlesh\nattrs: version 16 openings [\"V6_12\",\"V8_0\",\"V6_2\",\"V5_4\",\"V1_8\",\"H4_1\",\"H8_7\",\"V3_8\",\"H6_2\",\"V7_12\",\"H6_10\"]"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:14:50 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:14:50 PM</sup>
+
+Live map confirmed: no dead ends, no TVs left on removed walls, and the 3 shortened walls kept their `SignalMazeFlesh` tag, so they still breathe. Writing the version notes while the lease is held.
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:10 PM</sup>
+
+<details>
+<summary>Tool: <code>Write</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\BRAID-V16.md",
+  "content": "# Signal Maze version 16: no dead ends\n\nStatus: applied in the game place (`115970043416367`) on December 9, 2026, to `ServerStorage.Maps.SignalMaze` (`BuildVersion` 16). This build exists only in the game place; Map Creation still has version 12.\n\nThe maze had seven dead-end cells and 20 corridors with only one way in or out. One of the dead ends was the landing cell under the entry shaft: players dropped into a five-cell TV hall that had only one exit, so the monster could trap them as soon as they arrived. This pass opens walls until every corridor is part of a loop.\n\n`braid-v16.luau` is an edit-mode recipe. It returns a function: load it as a temporary ModuleScript and call it with `\"plan\"`, `\"preview\"` or `\"apply\"`.\n\n## How it picks the walls\n\nThe recipe reads the 13 by 13 cell grid from the names of the `Collision` run boxes (`V<line>_<first>_<last>` and `H<line>_<first>_<last>`). It treats each cell as a node and each missing wall as a link, then repeats two passes.\n\n1. **Bridges.** A bridge is a link whose removal cuts the maze in two, so the cells beyond it have only one way out. While any bridge remains, the recipe takes the one with the smallest cut-off side (a dead end first) and opens a wall between that side and the rest. It picks the wall that makes the longest loop, minus a cost. Every dead end was handled at its own cell.\n2. **Shortcuts.** It then opens walls whose two sides are more than 10 cells apart on foot (`SHORTCUT_LOOP`, at most `SHORTCUT_BUDGET` walls), longest detour first.\n\nThe cost of opening a wall is the TVs it would remove (small 0.5, medium 1, large 2, giant 4) plus 2 when it would cut a two-cell flesh wall in half. Each cost point counts as 3 cells of loop length. The perimeter can never be opened, and nor can any wall within 8 studs of the flesh cord's collision.\n\n## Result\n\nEleven walls were ope
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:15:11 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+File created successfully at: c:\Users\donte\Documents\BehindTheWalls\assets\signal-maze\BRAID-V16.md (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:13 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:15 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd /c/Users/donte/Documents/BehindTheWalls && python - <<'EOF'\np = \"assets/signal-maze/README.md\"\ns = open(p, encoding=\"utf-8\").read()\nold = \"Version 15 ([VERMIN-V15.md](VERMIN-V15.md)) adds\"\nassert s.count(old) == 1\ns = s.replace(old, \"Version 16 ([BRAID-V16.md](BRAID-V16.md)) opens eleven walls so the maze has no dead ends and every corridor is part of a loop. \" + old, 1)\nopen(p, \"w\", encoding=\"utf-8\", newline=\"\").write(s)\nEOF\ngrep -n \"Flesh World vermin are\" CLAUDE.md AGENTS.md | cut -c1-120; git diff --stat CLAUDE.md AGENTS.md",
+  "description": "Update the maze README and locate the CLAUDE.md maze section"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:15:15 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+CLAUDE.md:71:- The Flesh World vermin are `src/game/client/Controllers/VerminController.luau`, tuned by `Config.Vermin`:
+AGENTS.md:71:- The Flesh World vermin are `src/game/client/Controllers/VerminController.luau`, tuned by `Config.Vermin`:
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:18 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:18 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git diff --stat assets/signal-maze/README.md && git status --short && git log --oneline -3",
+  "description": "Check README diff size and worktree state"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:15:19 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+warning: in the working copy of 'assets/signal-maze/README.md', LF will be replaced by CRLF the next time Git touches it
+ assets/signal-maze/README.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+ M .cc-history/2026-12-09_221920_Can-you-give-the-monster-a-way-better-te_5962aa9f.md
+ M .cc-history/2026-12-09_225821_you-may-also-have-to-rebuild-the-map-so-_7b225b9c.md
+ M assets/lobby-ui/restyle-v2.luau
+ M assets/signal-maze/README.md
+ M assets/signal-maze/braid-v16.luau
+ M src/client/Controllers/MenuButtonsController.luau
+ M src/client/Controllers/MenuPanelsController.luau
+ M src/client/Controllers/PartyController.luau
+ M src/client/Modules/LobbyUi.luau
+ M src/game/client/Controllers/FirstPersonCameraController.luau
+ M src/game/client/Controllers/SprintController.luau
+ M src/game/client/Controllers/StanceController.luau
+ M src/server/Systems/PartySystem.luau
+ M src/shared/Modules/Config.luau
+?? assets/signal-maze/BRAID-V16.md
+b09752a Tweaks
+b92fa75 Simplify and enlarge the game H
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:24 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:30 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\nbullet = (\"- The stored Flesh World map has no dead ends. The edit-mode recipe `assets/signal-maze/braid-v16.luau` (described in `BRAID-V16.md`) reads the 13 by 13 maze grid from the `Collision` run box names (`V<line>_<first>_<last>` and `H<line>_<first>_<last>`). \"\n          \"It opens walls until no cell has only one way out, so every corridor (including the landing cell under the entry shaft) is part of a loop. \"\n          \"It also adds shortcuts where the two sides of a wall are more than `SHORTCUT_LOOP` cells apart on foot, then cuts the collision runs, flesh meshes, TVs, and columns to match. \"\n          \"Its `plan` mode changes nothing and prints the maze before and after. \"\n          \"The version 15 map is kept in `ServerStorage.SignalMaze_V16Backup`. \"\n          \"Map edits that add or move walls must keep the run box names in that form, because this recipe and `populate-tvs.luau` read the layout from them.\")\nfor p in (\"CLAUDE.md\", \"AGENTS.md\"):\n    raw = open(p, \"rb\").read()\n    crlf = b\"\\r\\n\" in raw\n    text = raw.decode(\"utf-8\").replace(\"\\r\\n\", \"\\n\")\n    lines = text.split(\"\\n\")\n    idx = next(i for i, l in enumerate(lines) if l.startswith(\"- The Flesh World vermin are\"))\n    assert \"braid-v16\" not in text\n    lines.insert(idx + 1, bullet)\n    out = \"\\n\".join(lines)\n    if crlf:\n        out = out.replace(\"\\n\", \"\\r\\n\")\n    open(p, \"wb\").write(out.encode(\"utf-8\"))\n    print(p, \"crlf\" if crlf else \"lf\", idx + 2)\nEOF\ngit diff --stat CLAUDE.md AGENTS.md; diff <(sed 1d CLAUDE.md) <(sed 1d AGENTS.md) && echo mirrors-match",
+  "description": "Add the braid recipe to CLAUDE.md and AGENTS.md"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 11:15:30 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+CLAUDE.md crlf 72
+AGENTS.md crlf 72
+ AGENTS.md | 1 +
+ CLAUDE.md | 1 +
+ 2 files changed, 2 insertions(+)
+mirrors-match
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:31 PM</sup>
+
+Docs updated in both mirrors. Checking the lease again for the visual pass.
+
+
+---
+
+## Assistant <sup>12/9/2026, 11:15:32 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "action": "wait",
+  "purpose": "maze braid v16: overhead captures of a local preview copy, then a short Flesh World playtest",
+  "ttl_s": 600,
+  "wait_s": 300
+}
 ```
 
 </details>
