@@ -10,6 +10,7 @@ local Modules = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules")
 local Config = require(Modules:WaitForChild("Config"))
 local MonsterPath = require(Modules:WaitForChild("MonsterPath"))
 local FirstPersonCameraController = require(script.Parent:WaitForChild("FirstPersonCameraController"))
+local MonsterSkin = require(script.Parent.Parent.Parent:WaitForChild("Modules"):WaitForChild("MonsterSkin"))
 
 local MonsterController = {}
 
@@ -189,6 +190,7 @@ type View = {
 	crawl: Sound?,
 	nextVoiceAt: number,
 	hidden: boolean,
+	skin: MonsterSkin.Skin?,
 	connections: { RBXScriptConnection },
 }
 
@@ -208,8 +210,10 @@ type Glitch = {
 
 type Music = {
 	chase: Sound?,
+	chaseLayer: Sound?,
 	tension: Sound?,
 	chaseLevel: number,
+	chaseLayerLevel: number,
 	tensionLevel: number,
 	chaseHoldUntil: number,
 	lastStinger: number,
@@ -219,7 +223,16 @@ local isStarted = false
 local connections: { RBXScriptConnection } = {}
 local views: { [Model]: View } = {}
 local glitch: Glitch? = nil
-local music: Music = { chase = nil, tension = nil, chaseLevel = 0, tensionLevel = 0, chaseHoldUntil = 0, lastStinger = -math.huge }
+local music: Music = {
+	chase = nil,
+	chaseLayer = nil,
+	tension = nil,
+	chaseLevel = 0,
+	chaseLayerLevel = 0,
+	tensionLevel = 0,
+	chaseHoldUntil = 0,
+	lastStinger = -math.huge,
+}
 local jumpscareView: View? = nil
 local jumpscareStart = 0
 local rng = Random.new()
@@ -747,6 +760,7 @@ local function makeGhost(view: View, index: number): Ghost
 			descendant:Destroy()
 		end
 	end
+	MonsterSkin.strip(mesh)
 	mesh.Anchored = true
 	mesh.CanCollide = false
 	mesh.CanQuery = false
@@ -1200,6 +1214,10 @@ local function updateVisibility(view: View)
 	local hidden = view.state == HIDDEN
 	view.hidden = hidden
 	view.mesh.LocalTransparencyModifier = if hidden then 1 else 0
+	local skin = view.skin
+	if skin then
+		MonsterSkin.setHidden(skin, hidden)
+	end
 	for _, light in view.lights do
 		light.Enabled = not hidden
 	end
@@ -1421,6 +1439,7 @@ local function addMonster(model: Instance)
 		crawl = nil,
 		nextVoiceAt = os.clock() + 3,
 		hidden = true,
+		skin = MonsterSkin.attach(mesh, settings.Skin),
 		connections = {},
 	}
 	views[model] = view
@@ -1448,6 +1467,10 @@ local function removeMonster(model: Instance)
 	destroyGhosts(view)
 	setLoop(view, "breath", "", false)
 	setLoop(view, "crawl", "", false)
+	local skin = view.skin
+	if skin then
+		MonsterSkin.detach(skin)
+	end
 	if jumpscareView == view then
 		jumpscareView = nil
 	end
@@ -1658,10 +1681,26 @@ local function updateGlitch(dt: number, now: number)
 	current.red.Visible = now < current.redUntil
 end
 
+local function driveLoop(sound: Sound?, name: string, level: number): Sound?
+	if level > 0 and not sound then
+		sound = loopSound(name)
+	end
+	if not sound then
+		return nil
+	end
+	if level <= 0 then
+		sound:Destroy()
+		return nil
+	end
+	sound.Volume = templateVolume(name) * level
+	return sound
+end
+
 local function updateMusic(dt: number, now: number)
 	local root = localCharacterRoot()
 	local chaseWanted = false
 	local tensionWanted = 0
+	local huntDistance = math.huge
 	if root then
 		local userId = Players.LocalPlayer.UserId
 		for _, view in views do
@@ -1674,6 +1713,7 @@ local function updateMusic(dt: number, now: number)
 			local targetsMe = view.model:GetAttribute(SETTINGS.TargetAttribute) == userId
 			if hunting and (targetsMe or distance <= MUSIC.ChaseRange * 0.5) then
 				chaseWanted = true
+				huntDistance = math.min(huntDistance, distance)
 			elseif distance <= MUSIC.TensionRange then
 				tensionWanted = math.max(tensionWanted, 1 - distance / MUSIC.TensionRange)
 			end
@@ -1686,28 +1726,12 @@ local function updateMusic(dt: number, now: number)
 	local tensionGoal = if chaseGoal > 0 then 0 else tensionWanted
 	music.chaseLevel = approach(music.chaseLevel, chaseGoal, dt / (if chaseGoal > music.chaseLevel then MUSIC.FadeInSeconds else MUSIC.FadeOutSeconds))
 	music.tensionLevel = approach(music.tensionLevel, tensionGoal, dt / (if tensionGoal > music.tensionLevel then MUSIC.FadeInSeconds * 2 else MUSIC.FadeOutSeconds))
-	if music.chaseLevel > 0 and not music.chase then
-		music.chase = loopSound(MUSIC.ChaseName)
-	end
-	if music.tensionLevel > 0 and not music.tension then
-		music.tension = loopSound(MUSIC.TensionName)
-	end
-	local chase = music.chase
-	if chase then
-		chase.Volume = templateVolume(MUSIC.ChaseName) * music.chaseLevel
-		if music.chaseLevel <= 0 then
-			chase:Destroy()
-			music.chase = nil
-		end
-	end
-	local tension = music.tension
-	if tension then
-		tension.Volume = templateVolume(MUSIC.TensionName) * music.tensionLevel
-		if music.tensionLevel <= 0 then
-			tension:Destroy()
-			music.tension = nil
-		end
-	end
+	local closeness = 1 - math.clamp(huntDistance / MUSIC.ChaseLayerRange, 0, 1)
+	local layerGoal = music.chaseLevel * lerp(MUSIC.ChaseLayerMinimum, 1, closeness)
+	music.chaseLayerLevel = approach(music.chaseLayerLevel, layerGoal, dt / MUSIC.ChaseLayerSmoothing)
+	music.chase = driveLoop(music.chase, MUSIC.ChaseName, music.chaseLevel)
+	music.chaseLayer = driveLoop(music.chaseLayer, MUSIC.ChaseLayerName, music.chaseLayerLevel)
+	music.tension = driveLoop(music.tension, MUSIC.TensionName, music.tensionLevel)
 end
 
 local function nearestView(): View?
@@ -1798,10 +1822,16 @@ local function onRender(dt: number)
 		end
 		updateMotion(view, dt)
 		updatePose(view, dt)
-		if (view.mesh.Position - eye).Magnitude <= ANIMATE_RANGE or view == jumpscareView then
+		local distance = (view.mesh.Position - eye).Magnitude
+		local near = distance <= ANIMATE_RANGE or view == jumpscareView
+		if near then
 			animate(view, dt, now)
 		end
 		updateWarp(view, now)
+		local skin = view.skin
+		if skin and near then
+			MonsterSkin.update(skin, dt, now, view.state, 1 - view.mesh.LocalTransparencyModifier, distance)
+		end
 		updateCrawl(view, dt)
 		updateVoices(view, now)
 	end
@@ -1861,15 +1891,11 @@ function MonsterController.stop()
 		end
 		glitch = nil
 	end
-	if music.chase then
-		music.chase:Destroy()
-		music.chase = nil
-	end
-	if music.tension then
-		music.tension:Destroy()
-		music.tension = nil
-	end
+	music.chase = driveLoop(music.chase, MUSIC.ChaseName, 0)
+	music.chaseLayer = driveLoop(music.chaseLayer, MUSIC.ChaseLayerName, 0)
+	music.tension = driveLoop(music.tension, MUSIC.TensionName, 0)
 	music.chaseLevel = 0
+	music.chaseLayerLevel = 0
 	music.tensionLevel = 0
 end
 

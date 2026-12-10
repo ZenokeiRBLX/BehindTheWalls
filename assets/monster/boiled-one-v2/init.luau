@@ -9,7 +9,7 @@ local GeometryC = require(script.GeometryC)
 local GeometryD = require(script.GeometryD)
 
 local MESH_ID = "135502941116660"
-local BUILD_VERSION = 2
+local BUILD_VERSION = 3
 local MODEL_NAME = "Boiled_One"
 local MESH_NAME = "The Boiled One"
 local STORAGE_NAME = "Monsters"
@@ -19,10 +19,10 @@ local VERSION_ATTRIBUTE = "SkinVersion"
 local SKIN_NAME = "BoiledSkin"
 
 local TEXTURES = {
-	Color = "",
-	Normal = "",
-	Roughness = "",
-	Emissive = "",
+	Color = "125365126746518",
+	Normal = "99403699938202",
+	Roughness = "103403254239535",
+	Emissive = "84788086225965",
 }
 
 local SKIN = {
@@ -31,8 +31,12 @@ local SKIN = {
 	EmissiveTint = Color3.new(1, 1, 1),
 }
 
+local LAYER_ATTRIBUTE = "SkinLayer"
+local BASE_TRANSPARENCY_ATTRIBUTE = "SkinBaseTransparency"
+
 type Layer = {
 	name: string,
+	faces: { Enum.NormalId },
 	color: string,
 	normal: string?,
 	roughness: string?,
@@ -45,7 +49,36 @@ type Layer = {
 	emissiveTint: Color3?,
 }
 
-local LAYERS: { Layer } = {}
+local LAYERS: { Layer } = {
+	{
+		name = "Ooze",
+		faces = { Enum.NormalId.Front, Enum.NormalId.Back },
+		color = "125816533708711",
+		normal = "123922214374072",
+		roughness = "139774429481008",
+		transparency = 0.15,
+		zIndex = 1,
+		uvScale = Vector2.new(2, 3.4),
+	},
+	{
+		name = "Static",
+		faces = { Enum.NormalId.Front, Enum.NormalId.Back },
+		color = "124230515802040",
+		transparency = 1,
+		zIndex = 2,
+		uvScale = Vector2.new(3, 5.2),
+		tint = Color3.fromRGB(170, 150, 150),
+	},
+	{
+		name = "Slip",
+		faces = { Enum.NormalId.Front },
+		color = "131104394306418",
+		emissive = "133666558031731",
+		transparency = 1,
+		zIndex = 3,
+		emissiveStrength = 1.5,
+	},
+}
 
 local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local DECODE: { [number]: number } = {}
@@ -245,25 +278,30 @@ local function applySkin(part: MeshPart)
 	skin.Color = SKIN.Color
 	skin.Parent = part
 	for _, layer in LAYERS do
-		local decal = Instance.new("Decal")
-		decal.Name = layer.name
-		decal.ColorMapContent = content(layer.color)
-		if layer.normal then
-			decal.NormalMapContent = content(layer.normal)
+		for _, face in layer.faces do
+			local decal = Instance.new("Decal")
+			decal.Name = layer.name .. face.Name
+			decal.Face = face
+			decal.ColorMapContent = content(layer.color)
+			if layer.normal then
+				decal.NormalMapContent = content(layer.normal)
+			end
+			if layer.roughness then
+				decal.RoughnessMapContent = content(layer.roughness)
+			end
+			if layer.emissive then
+				decal.EmissiveMaskContent = content(layer.emissive)
+				decal.EmissiveStrength = layer.emissiveStrength or 1
+				decal.EmissiveTint = layer.emissiveTint or Color3.new(1, 1, 1)
+			end
+			decal.Transparency = layer.transparency
+			decal.ZIndex = layer.zIndex
+			decal.UVScale = layer.uvScale or Vector2.one
+			decal.Color3 = layer.tint or Color3.new(1, 1, 1)
+			decal:SetAttribute(LAYER_ATTRIBUTE, layer.name)
+			decal:SetAttribute(BASE_TRANSPARENCY_ATTRIBUTE, layer.transparency)
+			decal.Parent = part
 		end
-		if layer.roughness then
-			decal.RoughnessMapContent = content(layer.roughness)
-		end
-		if layer.emissive then
-			decal.EmissiveMaskContent = content(layer.emissive)
-			decal.EmissiveStrength = layer.emissiveStrength or 1
-			decal.EmissiveTint = layer.emissiveTint or Color3.new(1, 1, 1)
-		end
-		decal.Transparency = layer.transparency
-		decal.ZIndex = layer.zIndex
-		decal.UVScale = layer.uvScale or Vector2.one
-		decal.Color3 = layer.tint or Color3.new(1, 1, 1)
-		decal.Parent = part
 	end
 end
 
