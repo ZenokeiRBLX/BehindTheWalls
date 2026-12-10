@@ -1,3 +1,4 @@
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -47,6 +48,8 @@ local backdrop: GuiButton?
 local watchConnections: { RBXScriptConnection } = {}
 local disconnects: { () -> () } = {}
 local panelTokens: { [GuiObject]: number } = {}
+local panelListeners: { [number]: (GuiObject?) -> () } = {}
+local nextListenerId = 0
 local wobbleIndex = 0
 local popIndex = 0
 local lastPopAt = 0
@@ -166,6 +169,12 @@ local function refreshOpeners()
 	end
 end
 
+local function notifyPanelChanged()
+	for _, listener in panelListeners do
+		task.spawn(listener, openPanel)
+	end
+end
+
 local function setBackdrop(visible: boolean)
 	local cover = backdrop
 	if not cover then
@@ -215,6 +224,7 @@ local function closePanel(panel: GuiObject)
 		openPanel = nil
 		setBackdrop(false)
 		refreshOpeners()
+		notifyPanelChanged()
 	end
 end
 
@@ -230,6 +240,7 @@ local function togglePanel(panel: GuiObject)
 	openPanel = panel
 	setBackdrop(true)
 	refreshOpeners()
+	notifyPanelChanged()
 end
 
 local function refit()
@@ -376,13 +387,16 @@ local function bind(button: GuiButton, keyword: string?, isCloser: boolean)
 end
 
 local function openerAt(position: Vector3): ButtonState?
+	local inset = GuiService:GetGuiInset()
+	local x = position.X - inset.X
+	local y = position.Y - inset.Y
 	for _, state in bound do
-		if state.isCloser then
+		if state.isCloser or not state.button.Visible then
 			continue
 		end
 		local corner = state.button.AbsolutePosition
 		local size = state.button.AbsoluteSize
-		if position.X >= corner.X and position.X <= corner.X + size.X and position.Y >= corner.Y and position.Y <= corner.Y + size.Y then
+		if x >= corner.X and x <= corner.X + size.X and y >= corner.Y and y <= corner.Y + size.Y then
 			return state
 		end
 	end
@@ -444,6 +458,15 @@ function MenuButtonsController.close()
 	local panel = openPanel
 	if panel then
 		closePanel(panel)
+	end
+end
+
+function MenuButtonsController.onPanelChanged(listener: (GuiObject?) -> ()): () -> ()
+	nextListenerId += 1
+	local id = nextListenerId
+	panelListeners[id] = listener
+	return function()
+		panelListeners[id] = nil
 	end
 end
 

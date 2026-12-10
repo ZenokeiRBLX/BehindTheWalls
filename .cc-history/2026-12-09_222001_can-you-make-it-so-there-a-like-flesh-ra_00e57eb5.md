@@ -6,8 +6,8 @@
 | **Session ID** | `00e57eb5-2805-4c46-bae4-8953eae7e89f` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/9/2026, 10:20:01 PM |
-| **Last Updated** | 12/9/2026, 10:48:02 PM |
-| **Messages** | 305 |
+| **Last Updated** | 12/9/2026, 10:51:42 PM |
+| **Messages** | 352 |
 
 ---
 
@@ -5484,6 +5484,779 @@ src\shared\Blink\Client.luau
     {
       "run": "local folder = workspace:FindFirstChild('VerminLocal') local rats, flies, swarms = 0, 0, 0 if folder then for _, d in folder:GetDescendants() do if d.Name == 'FleshRat' then rats += 1 elseif d.Name == 'Fly' then flies += 1 elseif d.Name == 'FlySwarm' then swarms += 1 end end end local 
 ...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:49:54 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"ok":false,"steps":[{"index":1,"kind":"wait_for","label":"arrival","ok":true,"ms_offset":21130,"duration_ms":123,"value":{"peer":"client-1","vm":"plugin","elapsed_s":0,"polls":1,"value":true,"met":true}},{"index":2,"kind":"run","label":"skip","ok":true,"ms_offset":21253,"duration_ms":59,"value":true},{"index":3,"kind":"wait_for","label":"awake","ok":false,"ms_offset":21312,"duration_ms":90068,"value":{"peer":"server","vm":"plugin","elapsed_s":90.052,"polls":872,"value":false,"met":false},"error":"not met after 90.052s"}],"not_run":5,"logs":{"repeated_warnings":1,"noise":{"hidden":41,"kinds":{"asset_load":35,"plugin_icon":3,"asset_permission":3}}},"duration_ms":111808,"playtest":{"started":true,"character_ready":false,"respawns":[{"at_ms":21746,"steps":[3]}],"note":"The last scenario on this server stopped its playtest 74s before this one started a new one. keep_running=true leaves it up for the next scenario and saves the start, though state such as the character's position carries ov
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:49:56 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:49:56 PM</sup>
+
+Running a last playtest to confirm the final settings; the wake-up wait timed out, so I'm checking the character state directly.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:49:58 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__eval_server_runtime</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "code": "local p = game.Players:GetPlayers()[1]\nlocal c = p and p.Character\nlocal h = c and c:FindFirstChildOfClass(\"Humanoid\")\nlocal root = c and c:FindFirstChild(\"HumanoidRootPart\")\nreturn {\n\tplayer = p and p.Name,\n\tcharacter = c ~= nil,\n\thealth = h and h.Health,\n\tragdolled = c and c:GetAttribute(\"Ragdolled\"),\n\troot = root and tostring(root.Position),\n\tattrs = p and p:GetAttributes(),\n\tcharAttrs = c and c:GetAttributes(),\n\tlevel = workspace:GetAttribute(\"LevelName\"),\n}"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:49:58 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"attrs":{"PartySize":1,"Lives":3,"SpawnSlot":1,"Difficulty":"Normal"},"player":"Zenokei","health":100,"character":true,"charAttrs":{"Ragdolled":false},"level":"FleshWorld","ragdolled":false,"root":"-34.11279296875, -87.93994140625, 220.29150390625"}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:00 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:06 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__playtest_scenario</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "start": "none",
+  "keep_running": true,
+  "ready": false,
+  "steps": [
+    {
+      "run": "local Systems = game.ServerScriptService.Server.Systems local MapSystem = require(Systems.Game.MapSystem) local MonsterSystem = require(Systems.Game.MonsterSystem) pcall(MonsterSystem.stop) local active = MapSystem.getActive() if not active or active.key ~= 'FleshWorld' then active = MapSystem.activate('FleshWorld') end local player = game.Players:GetPlayers()[1] MapSystem.setPlayerMap(player, active.key) player.Character:PivotTo(active.entry + Vector3.new(0, 4, 0)) return { key = active.key, entry = tostring(active.entry.Position) }",
+      "peer": "server",
+      "vm": "game",
+      "label": "enter level"
+    },
+    {
+      "wait": 14
+    },
+    {
+      "run": "local folder = workspace:FindFirstChild('VerminLocal') local rats, flies, swarms = 0, 0, 0 if folder then for _, d in folder:GetDescendants() do if d.Name == 'FleshRat' then rats += 1 elseif d.Name == 'Fly' then flies += 1 elseif d.Name == 'FlySwarm' then swarms += 1 end end end local map = workspace.Maps:FindFirstChild('SignalMaze') local mist, flakes = 0, 0 if map then for _, d in map:GetDescendants() do if d:IsA('ParticleEmitter') then if d.Name == 'GroundMist' then mist += 1 elseif d.Name == 'Flakes' then flakes += 1 end end end end local cfg = require(game.ReplicatedStorage.Shared.Modules.Config).Vermin return { rats = rats, flies = flies, swarms = swarms, mist = mist, flakes = flakes, draft = cfg.Rats.Draft, wing = cfg.Flies.WingTransparency }",
+      "peer": "client-1",
+      "vm": "game",
+      "label": "census"
+    },
+    {
+      "screenshot": "level view"
+    }
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:50:21 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\00e57eb5-2805-4c46-bae4-8953eae7e89f\tool-results\mcp-lumen-blob-1796874621816-a9lc5f.jpg]
+{"ok":true,"steps":[{"index":1,"kind":"run","label":"enter level","ok":true,"ms_offset":45,"duration_ms":22,"value":{"key":"FleshWorld","entry":"147, 0, 2600"}},{"index":2,"kind":"wait","ok":true,"ms_offset":67,"duration_ms":14009},{"index":3,"kind":"run","label":"census","ok":true,"ms_offset":14113,"duration_ms":41,"value":{"mist":0,"swarms":3,"flies":11,"draft":0.38,"wing":0.78,"flakes":85,"rats":9}},{"index":4,"kind":"screenshot","ok":true,"ms_offset":14154,"duration_ms":1178,"value":{"label":"level view","image":1}}],"logs":{"noise":{"hidden":6,"kinds":{"asset_load":6}}},"screenshots":[{"label":"level view","step":4,"image":1,"width":1280,"height":739,"scale":{"x":1.4875,"y":1.4885},"client":"client-1"}],"duration_ms":15725,"playtest":{"code":{"status":"stale","checked":20,"differ":2,"stale":["game.Starter
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:23 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:29 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__playtest_scenario</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "start": "none",
+  "keep_running": true,
+  "ready": false,
+  "steps": [
+    {
+      "run": "local folder = workspace.VerminLocal local root = game.Players.LocalPlayer.Character.HumanoidRootPart local best, bestDist for _, d in folder:GetDescendants() do if d.Name == 'FleshRat' and d:IsA('BasePart') then local dist = (d.Position - root.Position).Magnitude if not bestDist or dist < bestDist then best, bestDist = d, dist end end end _G.VerminTestRat = best _G.VerminTestLast = best.Position return { dist = bestDist, rat = tostring(best.Position), y = root.Position.Y }",
+      "peer": "client-1",
+      "vm": "game",
+      "label": "pick rat"
+    },
+    {
+      "watch": {
+        "speed": "(function() local r = _G.VerminTestRat if not (r and r.Parent) then return -1 end local last = _G.VerminTestLast local now = r.Position _G.VerminTestLast = now return math.floor(((now - last).Magnitude / 0.25) * 10) / 10 end)()",
+        "dist": "(function() local r = _G.VerminTestRat if not (r and r.Parent) then return -1 end return math.floor((r.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude) end)()"
+      },
+      "duration_ms": 6000,
+      "interval_ms": 250,
+      "peer": "client-1",
+      "vm": "game",
+      "label": "flee watch",
+      "action": "task.wait(1.5) local r = _G.VerminTestRat local root = game.Players.LocalPlayer.Character.HumanoidRootPart local look = r.CFrame.LookVector local spot = r.Position + Vector3.new(look.X, 0, look.Z).Unit * 5 root.CFrame = CFrame.new(spot.X, root.Position.Y, spot.Z)"
+    }
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:50:36 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"ok":true,"steps":[{"index":1,"kind":"run","label":"pick rat","ok":true,"ms_offset":76,"duration_ms":162,"value":{"y":3.299999952316284,"rat":"165.62661743164062, 1.4362447261810303, 2601.326904296875","dist":18.7665958404541}},{"index":2,"kind":"watch","label":"flee watch","ok":true,"ms_offset":238,"duration_ms":6142,"value":{"peer":"client-1","vm":"game","interval_ms":250,"samples":25,"t":[0,0.258,0.509,0.763,1.015,1.269,1.523,1.774,2.028,2.283,2.54,2.791,3.041,3.3,3.553,3.805,4.062,4.318,4.571,4.824,5.081,5.332,5.588,5.842,6.095],"series":{"speed":[0.2,1.2,1.1,0.2,0.1,0,0.1,4.6,12.4,15.4,15.2,15.5,15.1,13.4,7.8,4.8,4.2,3.7,3.4,3.3,3.3,3.3,3.5,3.6,3.8],"dist":[18,19,19,19,19,19,3,2,5,9,13,16,20,23,25,26,26,25,24,23,24,24,25,25,25]},"summary":{"speed":{"first":0.2,"last":3.8,"min":0,"max":15.5,"delta":3.6},"dist":{"first":18,"last":25,"min":2,"max":26,"delta":7}}}}],"duration_ms":6802,"playtest":{"code":{"status":"stale","checked":20,"differ":2,"stale":["game.StarterPlayer.StarterPla
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:38 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:43 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__playtest_scenario</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "start": "none",
+  "keep_running": false,
+  "ready": false,
+  "steps": [
+    {
+      "run": "local CollectionService = game:GetService('CollectionService') local pot for _, p in CollectionService:GetTagged('FleshPot') do if p:IsDescendantOf(workspace) then pot = p end end local root = game.Players.LocalPlayer.Character.HumanoidRootPart local at = pot:GetPivot().Position root.CFrame = CFrame.new(at.X, root.Position.Y, at.Z + 12) _G.VerminPot = at return tostring(at)",
+      "peer": "client-1",
+      "vm": "game",
+      "label": "go to pot"
+    },
+    {
+      "wait": 5
+    },
+    {
+      "run": "local folder = workspace.VerminLocal local at = _G.VerminPot local near, total, rats = 0, 0, 0 local heights = {} for _, d in folder:GetDescendants() do if d.Name == 'Fly' then total += 1 local flat = Vector3.new(d.Position.X - at.X, 0, d.Position.Z - at.Z).Magnitude if flat < 6 then near += 1 table.insert(heights, math.floor(d.Position.Y * 10) / 10) end elseif d.Name == 'FleshRat' then rats += 1 end end local sounds = {} for _, d in folder:GetDescendants() do if d:IsA('Sound') and d.IsPlaying then sounds[d.Name] = (sounds[d.Name] or 0) + 1 end end return { fliesNearPot = near, flies = total, rats = rats, heights = heights, sounds = sounds }",
+      "peer": "client-1",
+      "vm": "game",
+      "label": "pot census"
+    }
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:50:49 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"ok":true,"steps":[{"index":1,"kind":"run","label":"go to pot","ok":true,"ms_offset":53,"duration_ms":126,"value":"147, 2.79522705078125, 2454"},{"index":2,"kind":"wait","ok":true,"ms_offset":179,"duration_ms":5001},{"index":3,"kind":"run","label":"pot census","ok":true,"ms_offset":5227,"duration_ms":45,"value":{"sounds":{"Fly_Buzz":5},"fliesNearPot":10,"heights":[7.1,6.4,7.8,7.6,7,7.4,7.1,6.7,6.6,7],"flies":28,"rats":2}}],"duration_ms":5685,"playtest":{"code":{"status":"stale","checked":20,"differ":2,"stale":["game.StarterPlayer.StarterPlayerScripts.Client.Controllers.PartyController [src/client/Controllers/PartyController.luau]","game.StarterPlayer.StarterPlayerScripts.Client.Controllers.MenuButtonsController [src/client/Controllers/MenuButtonsController.luau]"],"next_playtest":"current"},"warnings":["The playtest server runs old code: 2 of the 20 scripts edited last on disk differ, listed under code. This playtest started 156s ago, before those files were saved, so it runs the code
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:51 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:52 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__get_errors</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "level": "both",
+  "since": "all",
+  "limit": 30
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:53 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "release",
+  "instance_id": "instance:sf8-7cl"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:54 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "action": "status",
+  "instance_id": "instance:sf8-7cl"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:50:54 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"from":"start","cursor":"eyJ2IjoxLCJwZWVycyI6eyJwZWVyOjJ6by1panAiOjM0OSwicGVlcjpzOWotaWE2IjoyMCwicGVlcjowaTItMHo0IjoyMX19","peers":["edit","server","client-1"],"totals":{"errors":0,"warnings":3},"groups":[{"level":"warning","message":"Asset 77845267759877 is not allowed to be forked. Please contact the owner to share the asset.","count":2,"variants":2,"peers":["edit"],"firstTs":1796872863.324,"lastTs":1796872863.415},{"level":"warning","message":"MatchSystem: 57 loose parts in the cutscene map are not inside a Model and cannot be pinned","count":1,"peers":["server"],"firstTs":1796874483.607,"lastTs":1796874483.607}],"noise":{"hidden":378,"kinds":{"asset_load":308,"asset_permission":38,"plugin_icon":32}}}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:50:54 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"released":true}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:50:54 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"status","running":true,"roles":["edit","server","client-1"],"playtest":{"started_by":"this_session","session":"BehindTheWalls [eb7954]","tool":"playtest_scenario","started_at":"2026-12-10T03:48:02.702Z","running_s":171,"yours":true}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:55 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:55 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "action": "stop",
+  "instance_id": "instance:sf8-7cl"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:50:58 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"stop","message":"Playtest stopped."}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:50:59 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:00 PM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\FLESH-CORD-V14.md"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:00 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+1	# Signal Maze version 14: the flesh power cord
+2	
+3	Status: applied in the game place (`115970043416367`) on December 9, 2026, into `ServerStorage.Maps.SignalMaze` (`FleshCordMesh` 88357444430006). This build exists only in the game place; it has not been copied back to Map Creation.
+4	
+5	`flesh-cord-v14.luau` is an edit-mode recipe. It returns a function: load it as a temporary ModuleScript and call it with `"upload"`, `"preview"` or `"apply"`. It needs the version 13 stove to be in the map already.
+6	
+7	## What it builds
+8	
+9	`FleshCord`, a model beside `Pot_For_Flesh_World` in the stored map: a 59-stud flesh cable, about 3 studs thick, that plugs the stove into the wall.
+10	
+11	- The recipe finds the `Stove` part, takes its `RightVector` as the back of the stove, and finds the wall by intersecting a ray with the map's `Collision` boxes. Everything is laid out in the stove's frame, so the cord follows the stove if it is moved or turned, as long as a wall stands 26 to 40 studs behin
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:00 PM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\README.md"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:00 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+1	# Signal maze mock map
+2	
+3	Version 14 ([FLESH-CORD-V14.md](FLESH-CORD-V14.md)) plugs that stove into the wall with a huge animated flesh cord. Version 13 ([FLESH-POT-V13.md](FLESH-POT-V13.md)) adds the boiling flesh pot at the centre of the stored game place map, `ServerStorage.Maps.SignalMaze`. The current Map Creation build is version 12; see [V12.md](V12.md), which rounds the drop-in shaft from [ENTRY-SHAFT-V11.md](ENTRY-SHAFT-V11.md) and varies the TV sizes, on top of [LIGHT-V10.md](LIGHT-V10.md), which builds on [REMESH-V9.md](REMESH-V9.md), [MOOD-V8.md](MOOD-V8.md), [SIZED-V7.md](SIZED-V7.md), [VARY-V6.md](VARY-V6.md), [POPULATE-V5.md](POPULATE-V5.md), [REFINE-V4.md](REFINE-V4.md) and [REBUILD-V3.md](REBUILD-V3.md). The notes below describe earlier builds.
+4	
+5	Built in the open **Map Creation** Roblox Studio place (`126262358232325`). The map is Studio-owned at `Workspace.TheSignalMaze`; save that place to retain the geometry and lighting. These files are reference assets, no
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:02 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "ls assets/signal-maze assets/signal-maze/v15 2>/dev/null && git ls-files assets/signal-maze | grep -i \"v15\\|vermin\" && grep -n \"FleshPotController\\|flesh power cord\" CLAUDE.md | cut -c1-220 && diff <(tail -n +2 CLAUDE.md) <(tail -n +2 AGENTS.md) | head -20",
+  "description": "List signal-maze assets, tracked v15 files, and where the docs mention the pot controller"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:02 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+assets/signal-maze:
+COMPACT-MAP.md
+ENTRY-SHAFT-V11.md
+EXPANSION.md
+FLESH-CORD-V14.md
+FLESH-POT-V13.md
+LIGHT-V10.md
+MOOD-V8.md
+POPULATE-V5.md
+README.md
+REBUILD-V3.md
+REFINE-V4.md
+REMESH-V9.md
+SIZED-V7.md
+V12.md
+VARY-V6.md
+build-studio-map.luau
+crt-atlas.png
+entrance-preview.jpg
+entry-shaft-v11.luau
+entry-shaft-v12.luau
+expand-studio-map.luau
+flesh-cord-v14.luau
+flesh-pot-v13.luau
+layout-preview.jpg
+light-v10.luau
+mood-pass.luau
+playtest-preview.jpg
+populate-tvs.luau
+rebuild-studio-map.luau
+refine-studio-map.luau
+remesh-v9.luau
+sized-tvs.luau
+tv-sizes-v12.luau
+v15
+v15-textures.py
+v9
+v9-meshes.luau
+v9-textures.py
+vary-tvs.luau
+vermin-v15.luau
+
+assets/signal-maze/v15:
+flake-flipbook.png
+ripple-ring.png
+assets/signal-maze/v15-textures.py
+assets/signal-maze/v15/flake-flipbook.png
+assets/signal-maze/v15/ripple-ring.png
+assets/signal-maze/vermin-v15.luau
+44:- `src/client/Controllers` contains client controllers started by `ControllerRegistry` (`PlayerDataController`, `IntroController`, `MusicC
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:06 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:06 PM</sup>
+
+Final playtest passed (9 rats, flies on screens and over the pot, rats bolt when approached, no errors). Writing the documentation now.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:07 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "waterY|swimming|wading|isSwim|inWater",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\VerminController.luau",
+  "output_mode": "content",
+  "-n": true,
+  "head_limit": 40
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:07 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+41:	waterY: number,
+280:		waterY = 0,
+309:		habitat.waterY = habitat.floorY
+323:		habitat.waterY = math.max(hit.Position.Y, habitat.floorY)
+325:		habitat.waterY = habitat.floorY
+600:	return Vector3.new(rat.position.X, math.max(habitat.waterY, habitat.floorY) + RATS.Probe.Height, rat.position.Z)
+774:local function poseRat(rat: Rat, bodyPitch: number, swimming: boolean, now: number)
+791:	local lift = if swimming then math.rad(head.SwimPitchDegrees) else 0
+862:	local swimming = habitat.waterY - habitat.floorY > draft
+863:	local feet = if swimming then habitat.waterY - draft else habitat.floorY
+865:	local bob = if swimming then pose.BobSwim * math.sin(2 * rat.phase) else pose.BobRun * math.abs(math.sin(rat.phase))
+867:	local bodyPitch = (if swimming then math.rad(pose.SwimPitchDegrees) * (1 + drive) else 0) + extraPitch
+873:	local surface = math.max(habitat.waterY, habitat.floorY) + RATS.Ripple.Lift
+877:	local afloat = swimming and rat.sink < 0.35
+879:	poseRat(rat, bodyPitch, swimming, now
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:10 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:30 PM</sup>
+
+<details>
+<summary>Tool: <code>Write</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\VERMIN-V15.md",
+  "content": "# Signal Maze version 15: flesh rats, flies and flake debris\n\nStatus: applied in the game place (`115970043416367`) on December 9, 2026, into `ServerStorage.Maps.SignalMaze` (`FleshRatMesh` 122629479736435, `BuildVersion` 15). This build exists only in the game place; it has not been copied back to Map Creation.\n\n`vermin-v15.luau` is an edit-mode recipe. It returns a function: load it as a temporary ModuleScript and call it with `\"upload\"`, `\"preview\"` or `\"apply\"`. `v15-textures.py` generates the two textures in `v15/`.\n\n## What it builds\n\n- `ReplicatedStorage.Assets.Vermin.FleshRat`, the template every client clones. It is one skinned `MeshPart` (asset 122629479736435, 1371 vertices, 2636 triangles, about 0.9 by 1.1 by 4.8 studs with the tail), modelled nose toward -Z with its feet at y 0: a lumpy body with a spine ridge and ribs, a long tapered tail, four legs, two dark eyes and two torn ears. It wears a paler tinted copy of the maze's `FleshSkin` SurfaceAppearance.\n- The rat has 19 nested bones: `Root`, `Spine`, `Chest`, `Neck` and `Head` along the body, `Tail1` to `Tail6`, and two bones per leg (`FL1`/`FL2`, `FR1`/`FR2` under `Chest`, `BL1`/`BL2`, `BR1`/`BR2` under `Root`). `CreateMeshPartAsync` does not create `Bone` instances, so the recipe adds them by name. The part's `PivotOffset` puts its pivot between the feet, and the `CenterOffset` attribute holds the offset from that point to the centre of the bounding box.\n- The map gets the `VerminHabitat` tag, which is what switches the runtime on.\n- Eleven `SoundService` templates from the ProSoundEffects library: `Rat_Squeak_1` to `Rat_Squeak_4`, `Rat_Splash_1` to `Rat_Splash_3`, `Fly_Buzz` (looped) and `Fly_Pass_1` to `Fly_Pass_3`.\n- The flies have no asset. The controller builds each one from two parts.\n\n## Mood particles\n\nThe version 8 `MoodFX` volumes had two emitters that re
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:32 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\README.md",
+  "old_string": "Version 14 ([FLESH-CORD-V14.md](FLESH-CORD-V14.md)) plugs that stove into the wall with a huge animated flesh cord. Version 13",
+  "new_string": "Version 15 ([VERMIN-V15.md](VERMIN-V15.md)) adds swimming flesh rats and flies and swaps the floating dust for flipbook flakes. Version 14 ([FLESH-CORD-V14.md](FLESH-CORD-V14.md)) plugs the stove into the wall with a huge animated flesh cord. Version 13"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+File created successfully at: c:\Users\donte\Documents\BehindTheWalls\assets\signal-maze\VERMIN-V15.md (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\assets\signal-maze\README.md has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:37 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:38 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\VERMIN-V15.md",
+  "old_string": "Each one surfaces out of sight range (`SpawnRadius`), often with one or two followers,",
+  "new_string": "Each one surfaces `SpawnRadius` studs away, sometimes with one or two followers,"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:40 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "FleshPotController`,? (and )?`",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls",
+  "glob": "{CLAUDE,AGENTS}.md",
+  "output_mode": "content",
+  "-o": true,
+  "-n": true
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:41 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": ".{80}FleshPotController.{120}",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\CLAUDE.md",
+  "output_mode": "content",
+  "-o": true,
+  "-n": true
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:41 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\assets\signal-maze\VERMIN-V15.md has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:42 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+AGENTS.md:44:FleshPotController`, and `
+AGENTS.md:55:FleshPotController`, `
+CLAUDE.md:44:FleshPotController`, and `
+CLAUDE.md:55:FleshPotController`, `
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:51:42 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+44:ntroHoleController`, `Controllers.Game.SignalMazeController`, `Controllers.Game.FleshPotController`, and `Controllers.Game.MonsterController`; in the Map Creation place it starts only `Controllers.Game.SignalMazeContro
+55:roller`, `LevelCardController`, `IntroHoleController`, `SignalMazeController`, `FleshPotController`, `MonsterController`), mounted at `StarterPlayerScripts.Client.Controllers.Game`. `src/game/replicatedFirst/TeleportAr
+69:gged `FleshPot` with a `Boiling` attribute (true). `src/game/client/Controllers/FleshPotController.luau`, tuned by `Config.FleshPot`, animates every tagged pot within `Radius` of the camera: the mass swirls and its bon
 ```
 
 </details>

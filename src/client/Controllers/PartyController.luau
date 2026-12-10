@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
 local Blink = require(ReplicatedStorage:WaitForChild("Blink"):WaitForChild("Client"))
 local LobbyUi = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("LobbyUi"))
+local MenuButtonsController = require(script.Parent:WaitForChild("MenuButtonsController"))
 
 local PartyController = {}
 
@@ -217,7 +218,7 @@ local function applyState(state: PartyState)
 		waitingLabel.Visible = not state.isHost
 	end
 	if hudLeaveButton then
-		hudLeaveButton.Visible = state.active
+		hudLeaveButton.Visible = state.active and (state.countdown > 0 or panel == nil)
 	end
 end
 
@@ -260,10 +261,18 @@ local function refit()
 	end
 end
 
+local function refreshPanel()
+	local state = currentState
+	setPanelVisible(state ~= nil and state.active and state.countdown == 0 and MenuButtonsController.getOpenPanel() == nil)
+end
+
 local function onPartyState(state: PartyState)
 	local previous = currentState
 	applyState(state)
-	setPanelVisible(state.active and state.countdown == 0)
+	if state.active and not (previous and previous.active) then
+		MenuButtonsController.close()
+	end
+	refreshPanel()
 	local wasOpen = previous ~= nil and previous.active and previous.countdown > 0
 	if state.active and state.countdown > 0 and not wasOpen then
 		if state.isHost then
@@ -393,7 +402,7 @@ local function bindHudLeaveButton(playerGui: PlayerGui)
 		return
 	end
 	hudLeaveButton = button
-	button.Visible = currentState ~= nil and currentState.active
+	button.Visible = currentState ~= nil and currentState.active and (currentState.countdown > 0 or panel == nil)
 	wire(button, function()
 		Blink.PartyLeave.Fire()
 	end)
@@ -408,6 +417,7 @@ function PartyController.start()
 	table.insert(disconnects, Blink.PartyState.On(onPartyState))
 	table.insert(disconnects, Blink.PartyMessage.On(showToast))
 	table.insert(disconnects, LobbyUi.onViewportChanged(refit))
+	table.insert(disconnects, MenuButtonsController.onPanelChanged(refreshPanel))
 
 	task.spawn(function()
 		local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
