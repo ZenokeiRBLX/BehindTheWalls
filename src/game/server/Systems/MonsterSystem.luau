@@ -37,6 +37,9 @@ local NEAR_ENTER_DISTANCE = 14
 local WALL_NORMAL_LIMIT = 0.3
 local PLANE_TOLERANCE = 1.5
 local MIN_CLIMB_HEIGHT = 4
+local EYE_INSET = 0.5
+local GROUND_UP = 0.9
+local GROUND_SLACK = 0.8
 local EPSILON = 0.001
 local UP = Vector3.yAxis
 local CLIMB_TURNS = { 0, 40, -40, 80, -80, 130, -130, 180 }
@@ -107,6 +110,8 @@ type Monster = {
 	pathBusy: boolean,
 	pathToken: number,
 	pathFailures: number,
+	pathLength: number,
+	chaseHopAt: number,
 	nextRepath: number,
 	emergeAt: number,
 	nextHopAt: number,
@@ -225,6 +230,7 @@ local function clearPath(monster: Monster)
 	monster.pathToken += 1
 	table.clear(monster.waypoints)
 	monster.waypointIndex = 1
+	monster.pathLength = 0
 end
 
 local function stop(monster: Monster)
@@ -323,9 +329,15 @@ local function requestPath(monster: Monster, goal: Vector3)
 			return
 		end
 		if ok and path.Status == Enum.PathStatus.Success then
-			monster.waypoints = path:GetWaypoints()
+			local waypoints = path:GetWaypoints()
+			local length = 0
+			for index = 2, #waypoints do
+				length += (waypoints[index].Position - waypoints[index - 1].Position).Magnitude
+			end
+			monster.waypoints = waypoints
 			monster.waypointIndex = 2
 			monster.pathFailures = 0
+			monster.pathLength = length
 		else
 			table.clear(monster.waypoints)
 			monster.pathFailures += 1
@@ -408,7 +420,18 @@ end
 
 local function eyePosition(monster: Monster): Vector3
 	local settings = monster.settings
-	return monster.root.CFrame:PointToWorldSpace(Vector3.new(0, settings.EyeHeight - settings.RootHeight, -settings.EyeForward))
+	local cframe = monster.root.CFrame
+	local base = cframe:PointToWorldSpace(Vector3.new(0, settings.EyeHeight - settings.RootHeight, 0))
+	local reach = cframe.LookVector * settings.EyeForward
+	local collision = monster.collision
+	if collision then
+		sightParams.FilterDescendantsInstances = { collision }
+		local hit = Workspace:Raycast(base, reach, sightParams)
+		if hit then
+			return base + reach.Unit * math.max(hit.Distance - EYE_INSET, 0)
+		end
+	end
+	return base + reach
 end
 
 local function onWall(monster: Monster): boolean
@@ -491,6 +514,15 @@ local function floorAt(monster: Monster, position: Vector3, height: number): num
 	return if hit then hit.Position.Y else nil
 end
 
+local function grounded(monster: Monster): boolean
+	local cframe = monster.root.CFrame
+	if cframe.UpVector.Y < GROUND_UP then
+		return false
+	end
+	local floorY = floorAt(monster, cframe.Position, cframe.Position.Y + 1)
+	return floorY ~= nil and cframe.Position.Y - floorY <= monster.rootHeight + GROUND_SLACK
+end
+
 local function clear(monster: Monster, center: Vector3, size: Vector3): boolean
 	if not monster.collision then
 		return true
@@ -508,7 +540,7 @@ local function wallHit(monster: Monster, origin: Vector3, direction: Vector3): R
 end
 
 local function wallContinues(monster: Monster, base: Vector3, normal: Vector3, point: Vector3): boolean
-	local snap = monster.settings.Climb.WallSnap
+	local snap = monster.settings.Tv.WallSnap
 	local hit = wallHit(monster, point + normal * 3, -normal * (3 + snap))
 	return hit ~= nil and math.abs((hit.Position - base):Dot(normal)) <= PLANE_TOLERANCE
 end
@@ -743,6 +775,9 @@ local function pickSpot(monster: Monster, target: Victim?, near: boolean): Spot?
 			local distance = (spot.stand.Position - target.root.Position).Magnitude
 			if distance >= minimum and distance <= maximum then
 				local score = math.abs(distance - ideal) + monster.rng:NextNumber(0, 12)
+				if blocked(monster, spot.stand.Position + UP * 2, target.head) then
+					score += tv.BlockedPenalty
+				end
 				if score < bestScore then
 					best = spot
 					bestScore = score
@@ -836,7 +871,21 @@ local function retreat(monster: Monster, hopTarget: Player?)
 	monster.humanoid.AutoRotate = true
 	setState(monster, RETREATING, monster.target)
 	clearPath(monster)
+	monster.pathFailures = 0
 	requestPath(monster, spot.stand.Position)
+end
+
+local function tvHop(monster: Monster, target: Player)
+	monster.hopTarget = target
+	local spot, distance = nearestSpot(monster)
+	local position = monster.root.Position
+	stop(monster)
+	if spot and distance <= NEAR_ENTER_DISTANCE and not blocked(monster, position + UP, spot.stand.Position + UP) then
+		monster.retreatSpot = spot
+		enter(monster, spot)
+	else
+		hide(monster)
+	end
 end
 
 local function randomRoamGoal(monster: Monster): Vector3?
@@ -884,12 +933,23 @@ local function drop(monster: Monster, victim: Victim?)
 	setState(monster, DROPPING, if victim then victim.player else nil)
 end
 
+local function mustDrop(monster: Monster): boolean
+	if not monster.root.Anchored then
+		return false
+	end
+	if grounded(monster) then
+		release(monster)
+		return false
+	end
+	return true
+end
+
 local function notice(monster: Monster, victim: Victim)
 	local last = monster.noticed[victim.player]
 	monster.lastSeen = victim.root.Position
 	monster.lastSeenAt = os.clock()
 	if last and os.clock() - last < monster.settings.Senses.NoticeCooldown then
-		if monster.root.Anchored then
+		if mustDrop(monster) then
 			drop(monster, victim)
 		else
 			startChase(monster, victim)
@@ -1045,7 +1105,11 @@ end
 local function thinkClimb(monster: Monster, now: number)
 	local seen = nearestVisible(monster)
 	if seen then
-		freeze(monster)
+		if grounded(monster) then
+			release(monster)
+		else
+			freeze(monster)
+		end
 		notice(monster, seen)
 		return
 	end
@@ -1100,9 +1164,12 @@ local function thinkChase(monster: Monster, now: number)
 		end
 		followPath(monster)
 		checkStuck(monster, now)
-		if monster.pathFailures >= settings.Path.FailuresBeforeHop then
+		local detour = settings.Path.Detour
+		local long = monster.pathLength > detour.Length and monster.pathLength > distance * detour.Ratio
+		if monster.pathFailures >= settings.Path.FailuresBeforeHop or (long and now >= monster.chaseHopAt) then
 			monster.pathFailures = 0
-			retreat(monster, victim.player)
+			monster.chaseHopAt = now + detour.Cooldown
+			tvHop(monster, victim.player)
 		end
 	end
 end
@@ -1167,7 +1234,7 @@ local function think(monster: Monster, now: number)
 	elseif state == NOTICING then
 		if elapsed >= timing.Notice then
 			local victim = victimOf(monster, monster.target)
-			if monster.root.Anchored then
+			if mustDrop(monster) then
 				drop(monster, victim)
 			elseif victim then
 				startChase(monster, victim)
@@ -1195,15 +1262,19 @@ local function think(monster: Monster, now: number)
 		end
 		local status = followPath(monster)
 		local distance = flatDistance(spot.stand.Position, monster.root.Position)
-		if distance <= monster.settings.Tv.EnterDistance or status == "arrived" or status == "idle" then
+		if distance <= monster.settings.Tv.EnterDistance or status == "arrived" then
 			enter(monster, spot)
+			return
 		elseif monster.pathFailures > 0 then
 			if distance <= NEAR_ENTER_DISTANCE then
 				enter(monster, spot)
 			else
+				stop(monster)
 				hide(monster)
 			end
 			return
+		elseif status == "idle" then
+			requestPath(monster, spot.stand.Position)
 		end
 		checkStuck(monster, now)
 	elseif state == ROAMING or state == SEARCHING then
@@ -1387,6 +1458,8 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		pathBusy = false,
 		pathToken = 0,
 		pathFailures = 0,
+		pathLength = 0,
+		chaseHopAt = 0,
 		nextRepath = 0,
 		emergeAt = math.huge,
 		nextHopAt = math.huge,
@@ -1414,7 +1487,7 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		return nil
 	end
 	local first = monster.spots[1]
-	root.CFrame = frame(first.glass - first.normal * settings.Tv.Depth, first.normal, UP)
+	model:PivotTo(frame(first.glass - first.normal * settings.Tv.Depth, first.normal, UP))
 	model.Parent = monstersFolder()
 	setState(monster, HIDDEN, nil)
 	return monster

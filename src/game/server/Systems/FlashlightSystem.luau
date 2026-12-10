@@ -1,7 +1,5 @@
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Modules"):WaitForChild("Config"))
@@ -17,7 +15,9 @@ local EQUIP_ID_ATTRIBUTE = "FlashlightEquipId"
 local GRIP_ATTACHMENT_SUFFIX = "GripAttachment$"
 local STATE_EQUIPPING = "Equipping"
 local STATE_ON = "On"
+local STATE_OFF = "Off"
 local STATE_UNEQUIPPING = "Unequipping"
+local LIGHT_RATE_SCALE = 0.5
 
 type Session = {
 	player: Player,
@@ -27,6 +27,7 @@ type Session = {
 	handlePart: BasePart,
 	equipTrack: AnimationTrack?,
 	held: boolean,
+	lit: boolean,
 	closing: boolean,
 	connections: { RBXScriptConnection },
 }
@@ -36,7 +37,10 @@ local connections: { RBXScriptConnection } = {}
 local playerConnections: { [Player]: { RBXScriptConnection } } = {}
 local sessions: { [Player]: Session } = {}
 local lastToggle: { [Player]: number } = {}
+local lastLight: { [Player]: number } = {}
+local unequipTokens: { [Model]: number } = {}
 local disconnectToggle: (() -> ())? = nil
+local disconnectLight: (() -> ())? = nil
 local assetsFolder: Instance? = nil
 local warned: { [string]: boolean } = {}
 
@@ -173,21 +177,9 @@ local function buildHandle(): BasePart
 	part.CastShadow = false
 
 	local attachment = Instance.new("Attachment")
-	attachment.Name = "LightAttachment"
+	attachment.Name = Config.Flashlight.LensName
 	attachment.CFrame = CFrame.new(0, 0, -part.Size.Z / 2)
 	attachment.Parent = part
-
-	local lightSettings = Config.Flashlight.Light
-	local light = Instance.new("SpotLight")
-	light.Name = "Light"
-	light.Face = Enum.NormalId.Front
-	light.Angle = lightSettings.Angle
-	light.Range = lightSettings.Range
-	light.Brightness = lightSettings.Brightness
-	light.Color = lightSettings.Color
-	light.Shadows = lightSettings.Shadows
-	light.Enabled = false
-	light.Parent = attachment
 
 	return part
 end
@@ -240,16 +232,79 @@ local function isToggleable(instance: Instance): boolean
 	return instance:IsA("Light") or instance:IsA("Beam") or instance:IsA("ParticleEmitter") or instance:IsA("LayerCollector")
 end
 
+local function findLens(handle: Instance, handlePart: BasePart): Attachment
+	local found = handle:FindFirstChild(Config.Flashlight.LensName, true)
+	if found and found:IsA("Attachment") and found.Parent and found.Parent:IsA("BasePart") then
+		return found
+	end
+	local lens = Instance.new("Attachment")
+	lens.Name = Config.Flashlight.LensName
+	lens.CFrame = CFrame.new(0, 0, -handlePart.Size.Z / 2)
+	lens.Parent = handlePart
+	return lens
+end
+
+local function buildWorldRig(handle: Instance, handlePart: BasePart)
+	local settings = Config.Flashlight.World
+	for _, descendant in handle:GetDescendants() do
+		if descendant:IsA("Light") or descendant:IsA("Highlight") or descendant:IsA("SelectionBox") then
+			descendant:Destroy()
+		end
+	end
+	local lens = findLens(handle, handlePart)
+	for _, layer in settings.Layers do
+		local light = Instance.new("SpotLight")
+		light.Name = layer.Name
+		light.Face = Enum.NormalId.Front
+		light.Angle = layer.Angle
+		light.Range = layer.Range
+		light.Brightness = layer.Brightness
+		light.Color = settings.Color
+		light.Shadows = layer.Shadows
+		light.Enabled = false
+		light.Parent = lens
+	end
+
+	local shaft = settings.Shaft
+	if not shaft.Enabled or shaft.Layers < 1 then
+		return
+	end
+	local far = Instance.new("Attachment")
+	far.Name = "ShaftEnd"
+	far.CFrame = lens.CFrame * CFrame.new(0, 0, -shaft.Length)
+	far.Parent = lens.Parent
+	for index = 1, shaft.Layers do
+		local alpha = index / shaft.Layers
+		local beam = Instance.new("Beam")
+		beam.Name = "Shaft"
+		beam.Attachment0 = lens
+		beam.Attachment1 = far
+		beam.FaceCamera = true
+		beam.Segments = 1
+		beam.Width0 = shaft.StartWidth * alpha
+		beam.Width1 = shaft.EndWidth * alpha
+		beam.Color = ColorSequence.new(settings.Color)
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Brightness = shaft.Brightness
+		beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, shaft.Transparency),
+			NumberSequenceKeypoint.new(math.clamp(shaft.FadeStart, 0.01, 0.99), shaft.Transparency),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		beam.Enabled = false
+		beam.Parent = lens.Parent
+	end
+end
+
 local function setHandleLights(handle: Instance, enabled: boolean)
-	local beam = Config.Flashlight.HandleBeam
+	local settings = Config.Flashlight.World
+	local glowAttribute = Config.Flashlight.LensGlowAttribute
 	for _, descendant in handle:GetDescendants() do
 		if isToggleable(descendant) then
 			(descendant :: any).Enabled = enabled
-		end
-		if enabled and descendant:IsA("SpotLight") then
-			descendant.Brightness = beam.Brightness
-			descendant.Range = beam.Range
-			descendant.Angle = beam.Angle
+		elseif descendant:IsA("BasePart") and descendant:GetAttribute(glowAttribute) then
+			descendant.Transparency = if enabled then settings.LensTransparency else 1
 		end
 	end
 end
@@ -292,31 +347,6 @@ local function attachHandle(hand: BasePart, handle: Instance, handlePart: BasePa
 	motor.Parent = hand
 end
 
-local function playClick(character: Model)
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
-		return
-	end
-	local audio = Config.Flashlight.Audio
-	local template = SoundService:FindFirstChild(audio.ClickName, true)
-	if not template or not template:IsA("Sound") then
-		local folder = findAssetFolder()
-		template = if folder then findIn(folder, "Sound", audio.AssetClickName) or findIn(folder, "Sound") else nil
-	end
-	if not template or not template:IsA("Sound") then
-		warnOnce("click", ("FlashlightSystem: no Sound named %s in SoundService or %s in the flashlight assets"):format(audio.ClickName, audio.AssetClickName))
-		return
-	end
-	local sound = template:Clone()
-	sound.Volume *= audio.ClickVolumeScale
-	sound.Parent = root
-	sound:Play()
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
-	Debris:AddItem(sound, audio.ClickLifetime)
-end
-
 local function getAnimator(humanoid: Humanoid): Animator
 	local animator = humanoid:FindFirstChildOfClass("Animator")
 	if not animator then
@@ -332,6 +362,13 @@ local function setState(session: Session, state: string?)
 	end
 end
 
+local function applyLight(session: Session)
+	setHandleLights(session.handle, session.held and session.lit)
+	if session.held then
+		setState(session, if session.lit then STATE_ON else STATE_OFF)
+	end
+end
+
 local function hold(session: Session)
 	if session.held or session.closing then
 		return
@@ -340,13 +377,20 @@ local function hold(session: Session)
 	local track = session.equipTrack
 	if track then
 		track:AdjustSpeed(0)
+		local settings = Config.Flashlight.Animations
+		local length = track.Length
+		if length > 0 then
+			local latest = math.max(length - settings.HoldMargin, 0)
+			local position = track.TimePosition
+			if position > latest or position < length * settings.HoldWrapFraction then
+				track.TimePosition = latest
+			end
+		end
 		if session.character.Parent then
 			session.character:SetAttribute(HOLD_TIME_ATTRIBUTE, track.TimePosition)
 		end
 	end
-	setHandleLights(session.handle, true)
-	setState(session, STATE_ON)
-	playClick(session.character)
+	applyLight(session)
 end
 
 local function playEquip(session: Session)
@@ -377,6 +421,7 @@ local function playEquip(session: Session)
 		hold(session)
 	end))
 	track:Play(settings.FadeSeconds)
+	track:AdjustSpeed(settings.EquipSpeed)
 
 	task.spawn(function()
 		local deadline = os.clock() + settings.LoadTimeout
@@ -398,11 +443,11 @@ local function playEquip(session: Session)
 	end)
 end
 
-local function playUnequip(session: Session)
+local function playUnequip(session: Session): number
 	local settings = Config.Flashlight.Animations
 	local animation = resolveAnimation(settings.UnequipName, settings.UnequipId)
 	if not animation or session.humanoid.Health <= 0 then
-		return
+		return 0
 	end
 	local track = getAnimator(session.humanoid):LoadAnimation(animation)
 	track.Priority = settings.Priority
@@ -411,6 +456,23 @@ local function playUnequip(session: Session)
 	track:AdjustSpeed(settings.UnequipSpeed)
 	track.Stopped:Once(function()
 		track:Destroy()
+	end)
+	local speed = math.max(settings.UnequipSpeed, 0.01)
+	return if track.Length > 0 then track.Length / speed else settings.UnequipFallbackSeconds
+end
+
+local function finishUnequip(character: Model, seconds: number)
+	local token = (unequipTokens[character] or 0) + 1
+	unequipTokens[character] = token
+	task.delay(seconds, function()
+		if unequipTokens[character] ~= token then
+			return
+		end
+		unequipTokens[character] = nil
+		local attribute = Config.Flashlight.StateAttribute
+		if character.Parent and character:GetAttribute(attribute) == STATE_UNEQUIPPING then
+			character:SetAttribute(attribute, nil)
+		end
 	end)
 end
 
@@ -425,7 +487,6 @@ local function endSession(player: Player, animate: boolean)
 		connection:Disconnect()
 	end
 	table.clear(session.connections)
-	local wasOn = session.held
 	if session.equipTrack then
 		session.equipTrack:Stop(Config.Flashlight.Animations.FadeSeconds)
 		session.equipTrack:Destroy()
@@ -445,12 +506,11 @@ local function endSession(player: Player, animate: boolean)
 	end
 	if animate and session.character.Parent then
 		setState(session, STATE_UNEQUIPPING)
-		if wasOn then
-			playClick(session.character)
-		end
-		playUnequip(session)
+		finishUnequip(session.character, playUnequip(session))
+	else
+		unequipTokens[session.character] = nil
+		setState(session, nil)
 	end
-	setState(session, nil)
 end
 
 local function beginSession(player: Player, character: Model, humanoid: Humanoid): boolean
@@ -463,10 +523,12 @@ local function beginSession(player: Player, character: Model, humanoid: Humanoid
 	if not handle or not handlePart then
 		return false
 	end
+	buildWorldRig(handle, handlePart)
 	setHandlePhysics(handle)
 	setHandleLights(handle, false)
 	handle:SetAttribute(HANDLE_ATTRIBUTE, true)
 	attachHandle(hand, handle, handlePart)
+	unequipTokens[character] = nil
 
 	local session: Session = {
 		player = player,
@@ -476,6 +538,7 @@ local function beginSession(player: Player, character: Model, humanoid: Humanoid
 		handlePart = handlePart,
 		equipTrack = nil,
 		held = false,
+		lit = Config.Flashlight.LightOnEquip,
 		closing = false,
 		connections = {},
 	}
@@ -541,9 +604,28 @@ local function onToggle(player: Player, wanted: boolean)
 	end
 end
 
+local function onLight(player: Player, wanted: boolean)
+	local session = sessions[player]
+	if not session or session.closing or session.lit == wanted then
+		return
+	end
+	local now = os.clock()
+	local last = lastLight[player]
+	if last and now - last < Config.Flashlight.LightCooldown * LIGHT_RATE_SCALE then
+		return
+	end
+	lastLight[player] = now
+	session.lit = wanted
+	applyLight(session)
+end
+
+function FlashlightSystem.isEquipped(player: Player): boolean
+	return sessions[player] ~= nil
+end
+
 function FlashlightSystem.isOn(player: Player): boolean
 	local session = sessions[player]
-	return session ~= nil and session.held
+	return session ~= nil and session.held and session.lit
 end
 
 function FlashlightSystem.turnOff(player: Player)
@@ -553,6 +635,7 @@ end
 local function onPlayerRemoving(player: Player)
 	endSession(player, false)
 	lastToggle[player] = nil
+	lastLight[player] = nil
 	local list = playerConnections[player]
 	if list then
 		playerConnections[player] = nil
@@ -584,6 +667,7 @@ function FlashlightSystem.start()
 	end)
 
 	disconnectToggle = Blink.FlashlightToggle.On(onToggle)
+	disconnectLight = Blink.FlashlightLight.On(onLight)
 	table.insert(connections, Players.PlayerAdded:Connect(onPlayerAdded))
 	table.insert(connections, Players.PlayerRemoving:Connect(onPlayerRemoving))
 	for _, player in Players:GetPlayers() do
@@ -599,6 +683,10 @@ function FlashlightSystem.stop()
 	if disconnectToggle then
 		disconnectToggle()
 		disconnectToggle = nil
+	end
+	if disconnectLight then
+		disconnectLight()
+		disconnectLight = nil
 	end
 	for _, connection in connections do
 		connection:Disconnect()

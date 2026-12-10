@@ -6,12 +6,12 @@ local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local SEED = 20261209
-local MESH_ID = ""
+local MESH_ID = "136591987042793"
 local SOURCE_NAME = "Pot_For_Flesh_World"
 local BACKUP_NAME = "FleshPot_Original"
 local PREVIEW_NAME = "FleshPot_Preview"
 local MAP_CENTER = Vector3.new(147, 0, 54)
-local FACING_DEGREES = 90
+local FACING_DEGREES = -90
 local STOVE_SCALE = 1.25
 local POT_WIDTH_SCALE = 2.6
 local POT_HEIGHT_SCALE = 3.1
@@ -25,7 +25,7 @@ local FLESH_VARIANT = "Flesh_WetFolds_V9"
 local R_OUT = POT_OUTER * POT_WIDTH_SCALE
 local R_LIP = R_OUT + 0.035
 local EDGE_Y = 0.05
-local PEAK = 1
+local PEAK = 0.62
 local ROLL = 0.1
 local SKIN = 0.085
 local TILE = 4
@@ -66,9 +66,16 @@ local SOUNDS = {
 }
 
 local GUTS = {
-	{ name = "Gut_1", startAngle = 0.95, endAngle = 1.55, depth = 0.95, radius = 0.12, segments = 14 },
-	{ name = "Gut_2", startAngle = 3.75, endAngle = 4.2, depth = 0.7, radius = 0.1, segments = 12 },
+	{ name = "Gut_1", startAngle = 2.55, endAngle = 3.2, depth = 1.05, radius = 0.13, segments = 16 },
+	{ name = "Gut_2", startAngle = 3.95, endAngle = 4.45, depth = 0.75, radius = 0.105, segments = 12 },
 }
+local FRONT_ANGLE = 0
+local PROPS = {
+	Eye = { mesh = "rbxassetid://15266375179", texture = "rbxassetid://15266427873", diameter = 0.5 },
+	Jaw = { mesh = "rbxassetid://478328728", width = 0.92, color = Color3.fromRGB(200, 186, 148) },
+	Femur = { mesh = "rbxassetid://16593126598", texture = "rbxassetid://16593127012", length = 1.25 },
+}
+local EYE_CORRECTION = CFrame.Angles(0, math.pi / 2, 0)
 
 local function smoothstep(e0: number, e1: number, x: number): number
 	local t = math.clamp((x - e0) / (e1 - e0), 0, 1)
@@ -224,7 +231,8 @@ local function buildGeometry(): Geometry
 	end
 	local function thickness(theta: number, u: number): number
 		local wobble = 0.5 * math.sin(5 * theta + p3) + 0.5 * math.sin(11 * theta + p4)
-		return SKIN * (1 + 0.4 * wobble) * (1 - u ^ 2.4) + 0.006
+		local blister = math.max(0, math.sin(23 * theta + 9 * u + p1) * math.sin(13 * u + 4 * theta + p2)) ^ 2
+		return SKIN * (1 + 0.4 * wobble + 1.1 * blister) * (1 - u ^ 2.4) + 0.006
 	end
 
 	local positions: { Vector3 } = {}
@@ -482,6 +490,22 @@ local function ellipsoid(name: string, size: Vector3, cframe: CFrame, color: Col
 	return part
 end
 
+local function meshProp(name: string, meshId: string, textureId: string?, parent: Instance): MeshPart
+	local part = AssetService:CreateMeshPartAsync(Content.fromUri(meshId), {
+		CollisionFidelity = Enum.CollisionFidelity.Box,
+		RenderFidelity = Enum.RenderFidelity.Precise,
+	})
+	part.Name = name
+	if textureId then
+		part.TextureID = textureId
+	end
+	part.Material = Enum.Material.SmoothPlastic
+	part.CastShadow = true
+	quiet(part)
+	part.Parent = parent
+	return part
+end
+
 local function sequence(points: { { number } }): NumberSequence
 	local keys = {}
 	for _, p in points do
@@ -526,7 +550,7 @@ local function buildGut(def: any, rim: CFrame, parent: Instance): Model
 	model:SetAttribute("Depth", def.depth)
 	model:SetAttribute("Radius", def.radius)
 	model:SetAttribute("Segments", def.segments)
-	local color = Color3.fromRGB(178, 100, 98)
+	local color = Color3.fromRGB(176, 96, 92)
 	local points = {}
 	for index = 0, def.segments do
 		points[index] = rim:PointToWorldSpace(gutPoint(def, index / def.segments))
@@ -538,8 +562,8 @@ local function buildGut(def: any, rim: CFrame, parent: Instance): Model
 			Size = Vector3.new(d, d, d),
 			CFrame = CFrame.new(points[index]),
 			Color = color,
-			Material = Enum.Material.Salt,
-			MaterialVariant = FLESH_VARIANT,
+			Material = Enum.Material.SmoothPlastic,
+			Reflectance = 0.12,
 		}, model)
 		joint.CastShadow = true
 	end
@@ -551,8 +575,8 @@ local function buildGut(def: any, rim: CFrame, parent: Instance): Model
 			Size = Vector3.new(length, def.radius * 2, def.radius * 2),
 			CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0),
 			Color = color,
-			Material = Enum.Material.Salt,
-			MaterialVariant = FLESH_VARIANT,
+			Material = Enum.Material.SmoothPlastic,
+			Reflectance = 0.12,
 		}, model)
 	end
 	model.Parent = parent
@@ -562,49 +586,51 @@ end
 local function buildEye(site: CFrame, parent: Instance): Model
 	local model = Instance.new("Model")
 	model.Name = "Eye"
-	local diameter = 0.62
 	local outward = Vector3.new(site.UpVector.X, 0, site.UpVector.Z)
-	local facing = (site.UpVector + (if outward.Magnitude > 1e-3 then outward.Unit * 0.6 else Vector3.zero)).Unit
-	local base = CFrame.lookAt(site.Position, site.Position + facing) * CFrame.new(0, 0, 0.12)
-	local sclera = newPart("Sclera", {
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(diameter, diameter, diameter),
-		CFrame = base,
-		Color = Color3.fromRGB(226, 214, 196),
-		Material = Enum.Material.SmoothPlastic,
-		Reflectance = 0.18,
-	}, model)
-	model.PrimaryPart = sclera
-	local function disc(name: string, d: number, depth: number, offset: number, color: Color3, reflectance: number)
-		newPart(name, {
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(depth, d, d),
-			CFrame = base * CFrame.new(0, 0, -offset) * CFrame.Angles(0, math.pi / 2, 0),
-			Color = color,
-			Material = Enum.Material.SmoothPlastic,
-			Reflectance = reflectance,
-		}, model)
-	end
-	disc("Bloodshot", 0.44, 0.05, diameter / 2 - 0.045, Color3.fromRGB(150, 38, 40), 0.05)
-	disc("Iris", 0.3, 0.05, diameter / 2 - 0.02, Color3.fromRGB(146, 158, 160), 0.1)
-	disc("Pupil", 0.12, 0.05, diameter / 2 - 0.005, Color3.fromRGB(8, 6, 6), 0.25)
+	local facing = (site.UpVector + (if outward.Magnitude > 1e-3 then outward.Unit * 0.9 else Vector3.zero)).Unit
+	local base = CFrame.lookAt(site.Position, site.Position + facing) * CFrame.new(0, 0, 0.08)
+	local ball = meshProp("Ball", PROPS.Eye.mesh, PROPS.Eye.texture, model)
+	ball.Size = ball.Size * (PROPS.Eye.diameter / math.max(ball.Size.X, ball.Size.Y, ball.Size.Z))
+	ball.CFrame = base * EYE_CORRECTION
+	ball.Reflectance = 0.12
+	model.PrimaryPart = ball
+	model:SetAttribute("Correction", EYE_CORRECTION)
 	model.Parent = parent
+	local lids = Instance.new("Model")
+	lids.Name = "Lids"
+	local lidFrame = CFrame.lookAt(base.Position, base.Position + facing)
+	local lidColor = Color3.fromRGB(168, 88, 86)
+	local upper = ellipsoid("UpperLid", Vector3.new(0.66, 0.3, 0.52), lidFrame * CFrame.new(0, 0.2, -0.02) * CFrame.Angles(math.rad(-18), 0, 0), lidColor, lids)
+	upper.Material = Enum.Material.Salt
+	upper.MaterialVariant = FLESH_VARIANT
+	local lower = ellipsoid("LowerLid", Vector3.new(0.62, 0.22, 0.48), lidFrame * CFrame.new(0, -0.21, -0.02) * CFrame.Angles(math.rad(14), 0, 0), lidColor, lids)
+	lower.Material = Enum.Material.Salt
+	lower.MaterialVariant = FLESH_VARIANT
+	lids.PrimaryPart = upper
+	lids.Parent = parent
 	return model
 end
 
-local function buildTeeth(site: CFrame, parent: Instance): Model
+local function shred(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
+	local part = ellipsoid(name, size, cframe, Color3.fromRGB(150, 52, 54), parent)
+	part.Material = Enum.Material.Salt
+	part.MaterialVariant = FLESH_VARIANT
+	return part
+end
+
+local function buildJaw(site: CFrame, parent: Instance): Model
 	local model = Instance.new("Model")
-	model.Name = "Teeth"
-	local frame = site * CFrame.new(0, -0.04, 0)
-	local gum = ellipsoid("Gum", Vector3.new(0.75, 0.22, 0.32), frame, Color3.fromRGB(122, 34, 40), model)
-	model.PrimaryPart = gum
-	local rng = Random.new(SEED + 3)
-	for index = 1, 5 do
-		local x = (index - 3) * 0.14
-		local tilt = CFrame.Angles(rng:NextNumber(-0.25, 0.25), 0, rng:NextNumber(-0.3, 0.3))
-		local size = Vector3.new(rng:NextNumber(0.11, 0.16), rng:NextNumber(0.2, 0.3), rng:NextNumber(0.12, 0.16))
-		ellipsoid(("Tooth_%d"):format(index), size, frame * CFrame.new(x, 0.1, 0) * tilt, Color3.fromRGB(226, 211, 168), model)
-	end
+	model.Name = "Jaw"
+	local outward = Vector3.new(site.UpVector.X, 0, site.UpVector.Z)
+	local facing = if outward.Magnitude > 1e-3 then outward.Unit else Vector3.zAxis
+	local frame = CFrame.lookAt(site.Position, site.Position + facing) * CFrame.Angles(math.rad(-28), math.pi, math.rad(9))
+	local jaw = meshProp("Bone", PROPS.Jaw.mesh, nil, model)
+	jaw.Size = jaw.Size * (PROPS.Jaw.width / jaw.Size.X)
+	jaw.Color = PROPS.Jaw.color
+	jaw.Reflectance = 0.05
+	jaw.CFrame = frame * CFrame.new(0, 0.05, 0)
+	model.PrimaryPart = jaw
+	shred("Shred", Vector3.new(0.8, 0.16, 0.42), site * CFrame.new(0, -0.02, 0), model)
 	model.Parent = parent
 	return model
 end
@@ -612,21 +638,40 @@ end
 local function buildFemur(site: CFrame, parent: Instance): Model
 	local model = Instance.new("Model")
 	model.Name = "Femur"
-	local axis = site * CFrame.Angles(0, 0, math.rad(38))
-	local color = Color3.fromRGB(218, 203, 172)
-	local shaft = newPart("Shaft", {
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(1.15, 0.15, 0.15),
-		CFrame = axis * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, 0, math.pi / 2),
-		Color = color,
-		Material = Enum.Material.SmoothPlastic,
-		Reflectance = 0.05,
-	}, model)
-	model.PrimaryPart = shaft
-	ellipsoid("KnobA", Vector3.new(0.27, 0.22, 0.24), axis * CFrame.new(0.07, 0.86, 0), color, model)
-	ellipsoid("KnobB", Vector3.new(0.22, 0.2, 0.22), axis * CFrame.new(-0.08, 0.84, 0.05), color, model)
+	local axis = site * CFrame.Angles(0, 0, math.rad(40))
+	local bone = meshProp("Bone", PROPS.Femur.mesh, PROPS.Femur.texture, model)
+	bone.Size = bone.Size * (PROPS.Femur.length / bone.Size.Y)
+	bone.CFrame = axis * CFrame.new(0, PROPS.Femur.length * 0.22, 0)
+	bone.Reflectance = 0.04
+	model.PrimaryPart = bone
+	shred("Shred", Vector3.new(0.42, 0.15, 0.4), axis * CFrame.new(0, 0.02, 0), model)
 	model.Parent = parent
 	return model
+end
+
+local function buildFat(sites: { CFrame }, parent: Instance)
+	local rng = Random.new(SEED + 11)
+	for index, site in sites do
+		local d = rng:NextNumber(0.1, 0.2)
+		local part = ellipsoid(("Fat_%d"):format(index), Vector3.new(d * 1.3, d * 0.7, d), site * CFrame.new(0, -d * 0.05, 0) * CFrame.Angles(0, rng:NextNumber(0, TAU), 0), Color3.fromRGB(196, 174, 124), parent)
+		part.Reflectance = 0.3
+	end
+end
+
+local function pickSite(sites: { CFrame }, offset: Vector3, rMin: number, rMax: number, angle: number, used: { [CFrame]: boolean }): CFrame
+	local best, bestScore = sites[1], math.huge
+	for _, site in sites do
+		local p = site.Position + offset
+		local r = Vector2.new(p.X, p.Z).Magnitude
+		if r >= rMin and r <= rMax and not used[site] then
+			local score = math.abs(angleDiff(math.atan2(p.Z, p.X), angle))
+			if score < bestScore then
+				best, bestScore = site, score
+			end
+		end
+	end
+	used[best] = true
+	return best
 end
 
 local function findSkin(): SurfaceAppearance?
@@ -813,21 +858,19 @@ local function assemble(geometry: Geometry, mass: MeshPart, parent: Instance, fl
 	local siteFrame = function(cf: CFrame): CFrame
 		return mass.CFrame * cf
 	end
-	buildEye(siteFrame(geometry.eyeSites[1]), contents)
-	local teethSite = geometry.sites[1]
-	local femurSite = geometry.sites[1]
-	for _, site in geometry.sites do
-		local p = site.Position + geometry.offset
-		local r = Vector2.new(p.X, p.Z).Magnitude
-		if r > 0.55 and r < 0.8 and math.atan2(p.Z, p.X) > 2 then
-			teethSite = site
-		end
-		if r < 0.45 and math.atan2(p.Z, p.X) < -0.2 then
-			femurSite = site
-		end
+	local used: { [CFrame]: boolean } = {}
+	local eyeSite = pickSite(geometry.eyeSites, geometry.offset, 0, math.huge, FRONT_ANGLE, used)
+	buildEye(siteFrame(eyeSite), contents)
+	local bits = Instance.new("Model")
+	bits.Name = "Bits"
+	bits.Parent = contents
+	buildJaw(siteFrame(pickSite(geometry.sites, geometry.offset, 0.6, 0.95, FRONT_ANGLE - 0.75, used)), bits)
+	buildFemur(siteFrame(pickSite(geometry.sites, geometry.offset, 0.15, 0.55, FRONT_ANGLE + 1.1, used)), bits)
+	local fatSites = {}
+	for index = 1, 4 do
+		table.insert(fatSites, siteFrame(pickSite(geometry.sites, geometry.offset, 0.2, 1.25, FRONT_ANGLE + index * 1.4, used)))
 	end
-	buildTeeth(siteFrame(teethSite), contents)
-	buildFemur(siteFrame(femurSite), contents)
+	buildFat(fatSites, bits)
 	for _, def in GUTS do
 		buildGut(def, rim, contents)
 	end
@@ -911,7 +954,7 @@ local function assemble(geometry: Geometry, mass: MeshPart, parent: Instance, fl
 		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
 	}, steam)
 	local flames = newPart("Flames", {
-		Size = Vector3.new(R_OUT * 2.05, 0.06, R_OUT * 2.05),
+		Size = Vector3.new(R_OUT * 2.18, 0.06, R_OUT * 2.18),
 		CFrame = CFrame.new(burnerCenter.X, cooktop + 0.06, burnerCenter.Z),
 		Transparency = 1,
 		CastShadow = false,
@@ -930,13 +973,14 @@ local function assemble(geometry: Geometry, mass: MeshPart, parent: Instance, fl
 		Transparency = sequence({ { 0, 0.35 }, { 0.6, 0.45 }, { 1, 1 } }),
 		Lifetime = NumberRange.new(0.25, 0.45),
 		Rate = 90,
-		Speed = NumberRange.new(0.2, 0.5),
+		Speed = NumberRange.new(0.6, 1.2),
 		Acceleration = Vector3.new(0, 7, 0),
 		Rotation = NumberRange.new(-20, 20),
 		RotSpeed = NumberRange.new(-60, 60),
-		Shape = Enum.ParticleEmitterShape.Cylinder,
+		EmissionDirection = Enum.NormalId.Top,
+		Shape = Enum.ParticleEmitterShape.Disc,
 		ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
-		ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward,
+		ShapePartial = 0.9,
 		ZOffset = 0.2,
 	}, flames)
 	local glow = Instance.new("PointLight")
@@ -987,8 +1031,9 @@ return function(mode: "preview" | "upload" | "apply", options: { [string]: any }
 	end
 	report.sounds = ensureSounds()
 	if mode == "preview" then
-		local mesh = toEditable(geometry)
-		local mass = AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
+		local mass = if MESH_ID ~= "" and not opts.editable
+			then massFromAsset()
+			else AssetService:CreateMeshPartAsync(Content.fromObject(toEditable(geometry)))
 		local old = Workspace:FindFirstChild(PREVIEW_NAME)
 		if old then
 			old:Destroy()

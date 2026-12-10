@@ -129,3 +129,10 @@ event FlashlightToggle {
     Call: SingleAsync,
     Data: boolean
 }
+
+event FlashlightLight {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: boolean
+}

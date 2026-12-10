@@ -49,6 +49,7 @@ local EPSILON = 0.001
 local UP_MESH = Vector3.zAxis
 local FORWARD_MESH = Vector3.yAxis
 local SPINE_CHAIN = { "Spine2", "Spine1", "Pelvis" }
+local SHOULDER_FOLLOW = 0.3
 
 local ARM_LAYOUT = {
 	{ prefix = "UpR", side = 1, upper = true, group = 1 },
@@ -99,7 +100,6 @@ type Arm = {
 	arm2: BoneInfo,
 	arm3: BoneInfo,
 	hand: BoneInfo,
-	fingers: { [string]: boolean },
 	upperLength: number,
 	foreLength: number,
 	plant: Vector3?,
@@ -162,6 +162,7 @@ type View = {
 	rope: { Vector3 },
 	arms: { Arm },
 	armByBone: { [string]: Arm },
+	limbs: { [string]: Arm },
 	faceLocal: Vector3,
 	lights: { Light },
 	seed: number,
@@ -256,7 +257,7 @@ local function minRotation(from: Vector3, to: Vector3): CFrame
 		if cosine > 0 then
 			return CFrame.identity
 		end
-		local perpendicular = if math.abs(from.X) < 0.9 then Vector3.xAxis:Cross(from).Unit else Vector3.yAxis:Cross(from).Unit
+		local perpendicular = if math.abs(from.X) < 0.9 then Vector3.new(1, 0, 0):Cross(from).Unit else Vector3.new(0, 1, 0):Cross(from).Unit
 		return CFrame.fromAxisAngle(perpendicular, math.pi)
 	end
 	return CFrame.fromAxisAngle(axis / sine, math.atan2(sine, cosine))
@@ -611,7 +612,8 @@ local function headRotations(view: View, meshCFrame: CFrame, chest: CFrame, aim:
 	local tilt = math.rad(animation.HeadTilt) * (0.7 + math.sin(t * 0.31) * 0.3) * pose.tilt
 	local total = CFrame.lookAt(Vector3.zero, direction, UP_MESH) * CFrame.Angles(0, 0, tilt) * twitch
 	local relative = total * chest.Rotation:Inverse()
-	local neck = CFrame.identity:Lerp(relative, 0.55)
+	local share = animation.NeckRaise / math.max(animation.NeckRaise + animation.HeadRaise, EPSILON)
+	local neck = CFrame.new():Lerp(relative, share)
 	return neck, relative * neck:Inverse()
 end
 
@@ -674,6 +676,8 @@ local function animate(view: View, dt: number, now: number)
 	local shudder = if view.state == NOTICING then math.exp(-(serverNow() - view.stateTime) * 2.2) else 0
 	local jaw = math.clamp(pose.jaw + math.noise(t * 9, 7.7) * 0.08 * pose.jaw + shudder * 0.2, 0, 1.2)
 	local neckInfo = bones.Neck
+	local headInfo = bones.Head
+	local shoulderTurn = CFrame.new():Lerp(neckRotation, SHOULDER_FOLLOW)
 	for _, info in view.order do
 		local name = info.name
 		if frames[name] then
@@ -682,10 +686,12 @@ local function animate(view: View, dt: number, now: number)
 		local parentFrame = if info.parent then frames[info.parent] else CFrame.identity
 		local follow = parentFrame * info.rest
 		local arm = view.armByBone[name]
+		local limb = view.limbs[name]
 		if arm then
 			local base = follow
 			if info.parent == "Neck" and neckInfo then
-				base = frames[anchorInfo.name] * neckInfo.rest * info.rest
+				local neckBase = frames[anchorInfo.name] * neckInfo.rest
+				base = rotateAbout(neckBase.Position, shoulderTurn) * neckBase * info.rest
 			end
 			solveArm(view, arm, base, meshCFrame, aim, now)
 		elseif name == "Neck" then
@@ -693,32 +699,20 @@ local function animate(view: View, dt: number, now: number)
 		elseif name == "Head" then
 			frames[name] = rotateAbout(follow.Position, headRotation) * follow
 		elseif name == "Jaw" then
-			frames[name] = follow * conjugate(info, CFrame.Angles(-jaw * 0.55, 0, 0))
+			local hinge = if frames.Head and headInfo then frames.Head * headInfo.bind:Inverse() * info.bind else follow
+			frames[name] = hinge * conjugate(info, CFrame.Angles(-jaw * 0.55, 0, 0))
 		elseif name == "RightEye" or name == "LeftEye" then
 			local seed = if name == "RightEye" then 8.1 else 9.4
 			frames[name] = follow * conjugate(info, CFrame.Angles(math.noise(t * 7, seed) * 0.12, math.noise(t * 7, seed + 0.8) * 0.12, 0))
+		elseif limb and limb.hand == info then
+			frames[name] = follow * conjugate(info, CFrame.Angles(0, limb.side * pose.curl * 0.35, 0))
+		elseif limb then
+			local index = tonumber(string.match(name, "%d+$")) or 1
+			local grip = math.clamp(pose.curl + (if limb.stepping then 0.5 else 0), 0, 1.2)
+			local curl = grip * (if index % 2 == 1 then 0.5 else 0.8) + math.noise(t * 3, index * 1.3) * 0.15
+			frames[name] = follow * conjugate(info, CFrame.Angles(0, limb.side * curl, 0))
 		else
-			local owner = view.armByBone[info.parent or ""]
-			local hand = string.match(name, "Hand$") ~= nil
-			local finger = string.match(name, "Finger%d+$") ~= nil
-			if hand then
-				frames[name] = follow * conjugate(info, CFrame.Angles(pose.curl * 0.35, 0, 0))
-			elseif finger then
-				local side = if string.sub(name, -6, -6) == "R" or string.find(name, "R") == (#name - 7) then 1 else -1
-				local index = tonumber(string.match(name, "%d+$")) or 1
-				local stepping = 0
-				for _, candidate in view.arms do
-					if candidate.fingers[name] then
-						side = candidate.side
-						stepping = if candidate.stepping then 0.5 else 0
-					end
-				end
-				local curl = math.clamp(pose.curl + stepping, 0, 1.2) * (if index % 2 == 1 then 0.5 else 0.8) + math.noise(t * 3, index * 1.3) * 0.15
-				frames[name] = follow * conjugate(info, CFrame.Angles(0, side * curl, 0))
-			else
-				local _ = owner
-				frames[name] = follow
-			end
+			frames[name] = follow
 		end
 	end
 	if view.warp then
@@ -744,7 +738,7 @@ local function makeGhost(view: View, index: number): Ghost
 	model.Name = "Ghost"
 	local mesh = view.mesh:Clone()
 	for _, descendant in mesh:GetDescendants() do
-		if descendant:IsA("Light") or descendant:IsA("Sound") then
+		if descendant:IsA("Light") or descendant:IsA("Sound") or descendant:IsA("JointInstance") or descendant:IsA("Constraint") or descendant:IsA("WeldConstraint") then
 			descendant:Destroy()
 		end
 	end
@@ -1162,7 +1156,8 @@ local function updateWarp(view: View, now: number)
 end
 
 local function setLoop(view: View, field: string, name: string, on: boolean): Sound?
-	local current = (view :: any)[field] :: Sound?
+	local slots = view :: any
+	local current = slots[field] :: Sound?
 	if on and not current then
 		local template = findSound(name)
 		if template then
@@ -1172,14 +1167,14 @@ local function setLoop(view: View, field: string, name: string, on: boolean): So
 			sound.TimePosition = rng:NextNumber(0, math.max(sound.TimeLength - 1, 0))
 			sound.Parent = view.mesh
 			sound:Play()
-			;(view :: any)[field] = sound
+			slots[field] = sound
 			return sound
 		end
 	elseif not on and current then
-		;(view :: any)[field] = nil
+		slots[field] = nil
 		current:Destroy()
 	end
-	return (view :: any)[field]
+	return slots[field]
 end
 
 local function updateCrawl(view: View, dt: number)
@@ -1338,18 +1333,13 @@ local function addMonster(model: Instance)
 	end
 	local arms: { Arm } = {}
 	local armByBone: { [string]: Arm } = {}
+	local limbs: { [string]: Arm } = {}
 	for _, layout in ARM_LAYOUT do
 		local arm1 = bones[layout.prefix .. "Arm1"]
 		local arm2 = bones[layout.prefix .. "Arm2"]
 		local arm3 = bones[layout.prefix .. "Arm3"]
 		local hand = bones[layout.prefix .. "Hand"]
 		if arm1 and arm2 and arm3 and hand then
-			local fingers: { [string]: boolean } = {}
-			for index = 1, 6 do
-				if bones[layout.prefix .. "Finger" .. index] then
-					fingers[layout.prefix .. "Finger" .. index] = true
-				end
-			end
 			local arm: Arm = {
 				side = layout.side,
 				upper = layout.upper,
@@ -1358,7 +1348,6 @@ local function addMonster(model: Instance)
 				arm2 = arm2,
 				arm3 = arm3,
 				hand = hand,
-				fingers = fingers,
 				upperLength = (arm2.bind.Position - arm1.bind.Position).Magnitude,
 				foreLength = (hand.bind.Position - arm2.bind.Position).Magnitude,
 				plant = nil,
@@ -1370,6 +1359,13 @@ local function addMonster(model: Instance)
 			}
 			table.insert(arms, arm)
 			armByBone[arm1.name] = arm
+			limbs[hand.name] = arm
+			for index = 1, 6 do
+				local finger = bones[layout.prefix .. "Finger" .. index]
+				if finger then
+					limbs[finger.name] = arm
+				end
+			end
 		end
 	end
 	local lights: { Light } = {}
@@ -1393,6 +1389,7 @@ local function addMonster(model: Instance)
 		rope = {},
 		arms = arms,
 		armByBone = armByBone,
+		limbs = limbs,
 		faceLocal = head.bind.Rotation:VectorToObjectSpace(-Vector3.zAxis),
 		lights = lights,
 		seed = rng:NextNumber(0, 100),

@@ -313,6 +313,13 @@ function SerdesFunctions.WriteEVENT_FlashlightToggle(Value: boolean): ()
 	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value and 1 or 0)
 end
 
+function SerdesFunctions.WriteEVENT_FlashlightLight(Value: boolean): ()
+	-- Allocate BLOCK: 2 bytes
+	local BLOCK_START = Allocate(2)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 15)
+	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value and 1 or 0)
+end
+
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
@@ -359,6 +366,9 @@ if not RunService:IsRunning() then
 		On = NOOP
 	},
 	FlashlightToggle = {
+		Fire = NOOP
+	},
+	FlashlightLight = {
 		Fire = NOOP
 	},
 	})
@@ -615,6 +625,11 @@ local Returns = table.freeze({
 	FlashlightToggle = {
 		Fire = function(Value: boolean): ()
 			SerdesFunctions.WriteEVENT_FlashlightToggle(Value)
+		end
+	},
+	FlashlightLight = {
+		Fire = function(Value: boolean): ()
+			SerdesFunctions.WriteEVENT_FlashlightLight(Value)
 		end
 	},
 })

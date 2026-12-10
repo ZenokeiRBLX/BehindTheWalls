@@ -170,6 +170,7 @@ Queue.Reliable[9] = table.create(256)
 Queue.Reliable[11] = table.create(256)
 Queue.Reliable[12] = table.create(256)
 Queue.Reliable[14] = table.create(256)
+Queue.Reliable[15] = table.create(256)
 export type Difficulty = ("Easy" | "Normal" | "Hard")
 export type PartySettings = { maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean }
 export type PartyStateData = { active: boolean, isHost: boolean, portalId: number, maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean, countdown: number, members: { string } }
@@ -306,6 +307,13 @@ function SerdesFunctions.ReadEVENT_FlashlightToggle(): (boolean)
 	return Value
 end
 
+function SerdesFunctions.ReadEVENT_FlashlightLight(): (boolean)
+	-- Read BLOCK: 1 bytes
+	local BLOCK_START = Read(1)
+	local Value = (buffer.readu8(RecieveBuffer, BLOCK_START + 0) == 1)
+	return Value
+end
+
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
@@ -370,6 +378,9 @@ if not RunService:IsRunning() then
 		FireExcept = NOOP
 	},
 	FlashlightToggle = {
+		On = NOOP
+	},
+	FlashlightLight = {
 		On = NOOP
 	},
 	})
@@ -523,6 +534,16 @@ Reliable.OnServerEvent:Connect(function(Player: Player, Buffer: buffer, Instance
 					warn("[Blink]: Event queue of \"FlashlightToggle\" exceeded 256, did you forget to implement a listener?")
 				end
 				table.insert(Queue.Reliable[14], {Player, Value} :: {any})
+			end
+		elseif Index == 15 then
+			local Value: boolean = SerdesFunctions.ReadEVENT_FlashlightLight()
+			if Events.Reliable[15] ~= nil then
+				task.spawn(Events.Reliable[15], Player, Value)
+			else
+				if #Queue.Reliable[15] > 256 then
+					warn("[Blink]: Event queue of \"FlashlightLight\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[15], {Player, Value} :: {any})
 			end
 		end
 	end
@@ -947,6 +968,20 @@ local Returns = table.freeze({
 			return function (): ()
 				if Events.Reliable[14] == Listener then
 					Events.Reliable[14] = nil
+				end
+			end
+		end
+	},
+	FlashlightLight = {
+		On = function(Listener: (Player: Player, Value: boolean) -> ()): () -> ()
+			Events.Reliable[15] = Listener
+			for Index, Arguments in Queue.Reliable[15] do
+				task.spawn(Listener, table.unpack(Arguments))
+			end
+			Queue.Reliable[15] = {}
+			return function (): ()
+				if Events.Reliable[15] == Listener then
+					Events.Reliable[15] = nil
 				end
 			end
 		end
