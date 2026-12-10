@@ -4,7 +4,7 @@ local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
-local MESH_ID = "138537056475291"
+local MESH_ID = "88357444430006"
 local MODEL_NAME = "FleshCord"
 local PREVIEW_NAME = "FleshCord_Preview"
 local STOVE_MODEL = "Pot_For_Flesh_World"
@@ -53,12 +53,6 @@ local WALL_ROOTS = {
 }
 local WALL_ROOT = { Offset = 1.2, Tip = 0.2, Wiggle = 1, Lift = 0.3 }
 local ROOT_PROUD = 0.35
-local STOVE_ROOTS = {
-	{ angle = 58, length = 1.2, radius = 0.3 },
-	{ angle = 88, length = 2.2, radius = 0.36 },
-	{ angle = 124, length = 1.3, radius = 0.3 },
-}
-local STOVE_ROOT = { Offset = 0.8, Tip = 0.1, Wiggle = 0.34, Lift = 0.1 }
 
 type Knot = { position: Vector3, wall: number }
 type Ring = {
@@ -513,10 +507,6 @@ local function buildGeometry(back: number, wall: number): Geometry
 	local anchor = #geometry.bones
 	for index, spec in WALL_ROOTS do
 		addRoot(geometry, string.format("Root_%02d", index), anchor, socket, WALL_OUT, spec, WALL_ROOT, index)
-	end
-	local stoveCenter = Vector3.new(0, ENTRY_HEIGHT, -(back + 0.03))
-	for index, spec in STOVE_ROOTS do
-		addRoot(geometry, string.format("Root_%02d", #WALL_ROOTS + index), anchor, stoveCenter, -WALL_OUT, spec, STOVE_ROOT, index + 20)
 	end
 	local low = Vector3.new(math.huge, math.huge, math.huge)
 	local high = -low
