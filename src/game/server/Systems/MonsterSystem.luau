@@ -38,6 +38,7 @@ local WALL_NORMAL_LIMIT = 0.3
 local PLANE_TOLERANCE = 1.5
 local MIN_CLIMB_HEIGHT = 4
 local EYE_INSET = 0.5
+local SCREEN_INSET = 1.25
 local GROUND_UP = 0.9
 local GROUND_SLACK = 0.8
 local EPSILON = 0.001
@@ -114,6 +115,7 @@ type Monster = {
 	chaseHopAt: number,
 	nextRepath: number,
 	emergeAt: number,
+	viewWaitUntil: number?,
 	nextHopAt: number,
 	climbAt: number,
 	hopTarget: Player?,
@@ -759,7 +761,33 @@ local function planClimb(monster: Monster): { MonsterPath.Key }?
 	return nil
 end
 
-local function pickSpot(monster: Monster, target: Victim?, near: boolean): Spot?
+local function viewPenalty(monster: Monster, spot: Spot, target: Victim): (number, boolean)
+	local tv = monster.settings.Tv
+	local view = tv.View
+	local screen = spot.glass + spot.normal * SCREEN_INSET
+	local offset = screen - target.head
+	local toward = flat(offset)
+	local facing = flat(target.root.CFrame.LookVector)
+	local yaw = math.deg(math.acos(math.clamp(facing:Dot(toward), -1, 1)))
+	local pitch = math.deg(math.atan2(offset.Y, Vector2.new(offset.X, offset.Z).Magnitude))
+	local penalty = yaw * view.AngleWeight
+	local visible = true
+	if yaw > view.Angle / 2 then
+		penalty += view.BehindPenalty
+		visible = false
+	end
+	if pitch > view.MaxPitch or spot.glass.Y - spot.floorY > view.MaxGlassHeight then
+		penalty += view.AbovePenalty
+		visible = false
+	end
+	if spot.normal:Dot(-toward) < view.FacingDot or blocked(monster, target.head, screen) then
+		penalty += tv.BlockedPenalty
+		visible = false
+	end
+	return penalty, visible
+end
+
+local function pickSpot(monster: Monster, target: Victim?, near: boolean, patient: boolean): Spot?
 	local tv = monster.settings.Tv
 	local spots = monster.spots
 	if #spots == 0 then
@@ -769,20 +797,31 @@ local function pickSpot(monster: Monster, target: Victim?, near: boolean): Spot?
 		local minimum = if near then tv.ChaseMinDistance else tv.MinDistance
 		local maximum = if near then tv.ChaseMaxDistance else tv.MaxDistance
 		local ideal = if near then (minimum + maximum) / 2 else tv.IdealDistance
+		local farthest = math.max(maximum, tv.View.MaxDistance)
 		local best: Spot? = nil
 		local bestScore = math.huge
+		local seen: Spot? = nil
+		local seenScore = math.huge
 		for _, spot in spots do
 			local distance = (spot.stand.Position - target.root.Position).Magnitude
-			if distance >= minimum and distance <= maximum then
-				local score = math.abs(distance - ideal) + monster.rng:NextNumber(0, 12)
-				if blocked(monster, spot.stand.Position + UP * 2, target.head) then
-					score += tv.BlockedPenalty
+			if distance >= minimum and distance <= farthest then
+				local penalty, visible = viewPenalty(monster, spot, target)
+				local score = math.abs(distance - ideal) + monster.rng:NextNumber(0, 12) + penalty
+				if visible and score < seenScore then
+					seen = spot
+					seenScore = score
 				end
-				if score < bestScore then
+				if distance <= maximum and score < bestScore then
 					best = spot
 					bestScore = score
 				end
 			end
+		end
+		if seen then
+			return seen
+		end
+		if patient then
+			return nil
 		end
 		if best then
 			return best
@@ -809,8 +848,8 @@ local function setTv(monster: Monster, spot: Spot)
 	monster.model:SetAttribute(SETTINGS.TvNormalAttribute, spot.normal)
 end
 
-local function emerge(monster: Monster, target: Victim?, near: boolean, chase: boolean): boolean
-	local spot = pickSpot(monster, target, near)
+local function emerge(monster: Monster, target: Victim?, near: boolean, chase: boolean, patient: boolean): boolean
+	local spot = pickSpot(monster, target, near, patient)
 	if not spot then
 		return false
 	end
@@ -848,6 +887,7 @@ local function hide(monster: Monster)
 	setAnchored(monster, true)
 	local duration = if monster.hopTarget then range(monster.rng, timing.ChaseHop) else range(monster.rng, timing.InTv)
 	monster.emergeAt = os.clock() + duration
+	monster.viewWaitUntil = nil
 	setState(monster, HIDDEN, monster.hopTarget)
 end
 
@@ -1051,14 +1091,30 @@ local function thinkHidden(monster: Monster, now: number)
 		return
 	end
 	local lureVictim = if lured then victimOf(monster, monster.lureTarget) else nil
-	monster.lureAt = nil
-	monster.lureTarget = nil
 	local hop = victimOf(monster, monster.hopTarget)
 	local target = hop or lureVictim or list[monster.rng:NextInteger(1, #list)]
-	monster.hopTarget = nil
-	if not emerge(monster, target, hop ~= nil or lureVictim ~= nil, hop ~= nil) then
+	local view = monster.settings.Tv.View
+	local waitUntil = monster.viewWaitUntil
+	if not waitUntil then
+		waitUntil = now + view.WaitSeconds
+		monster.viewWaitUntil = waitUntil
+	end
+	local patient = now < waitUntil
+	if emerge(monster, target, hop ~= nil or lureVictim ~= nil, hop ~= nil, patient) then
+		monster.viewWaitUntil = nil
+	elseif patient then
+		monster.emergeAt = now + view.RetrySeconds
+		if lured then
+			monster.lureAt = monster.emergeAt
+		end
+		return
+	else
+		monster.viewWaitUntil = nil
 		monster.emergeAt = now + 2
 	end
+	monster.lureAt = nil
+	monster.lureTarget = nil
+	monster.hopTarget = nil
 end
 
 local function thinkWander(monster: Monster, now: number)
@@ -1197,6 +1253,7 @@ local function think(monster: Monster, now: number)
 	if #list == 0 then
 		monster.activeSince = nil
 		monster.lureAt = nil
+		monster.viewWaitUntil = nil
 		if state ~= HIDDEN and state ~= CAUGHT then
 			hide(monster)
 		end
@@ -1462,6 +1519,7 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		chaseHopAt = 0,
 		nextRepath = 0,
 		emergeAt = math.huge,
+		viewWaitUntil = nil,
 		nextHopAt = math.huge,
 		climbAt = 0,
 		hopTarget = nil,

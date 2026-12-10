@@ -39,3 +39,13 @@ The level is flooded 1.3 studs deep, so the rats swim. On a dry floor the same c
 - The body is posed through `Bone.Transform`: a swimming wave down the spine, a steadied head, a tail that trails and swings into turns, and paddling legs. Ripple rings (`v15/ripple-ring.png`, `rbxassetid://111198255504110`) spread from a swimming rat, and a dive or surfacing throws a small splash with a `Rat_Splash` sound.
 - Flies gather in swarms: one over every `FleshPot` and one at about every fourth TV, the `MaxSwarms` nearest within `Flies.Radius`. Each swarm has a positional `Fly_Buzz` loop. Flies at a screen land on the glass, crawl in short steps and take off again.
 - Every so often a single fly crosses close past the camera with a `Fly_Pass` sound.
+
+## Wall climbing (December 10, 2026)
+
+The rats were made smaller (`Rats.Scale` 0.4 to 0.7, down from 0.55 to 0.95) and now run up the flesh walls. Nothing in the map changed for this.
+
+- A roaming rat heading at a wall, a fleeing rat, or a follower whose leader climbs, swims to the base of the visible flesh, wraps onto it and climbs head first. It stops below the wall top and below any TV, perches to sniff and look around, then climbs down head first and hops off into the water, or lets go and drops with a splash. A player who gets close can startle it off the wall. `Rats.Climb` in `Config.Vermin` holds every value.
+- The `Collision` boxes sit about 1.5 studs in front of the flesh, and the flesh meshes only have box collision, so a raycast cannot find the visible surface. `wall-relief.luau` measures it instead: it loads each wall mesh used under `FleshWalls` with `AssetService:CreateEditableMeshAsync` and records the depth of both faces on a 1-stud grid with `EditableMesh:RaycastLocal`, plus the bind positions of the nine `Wall_*` bones.
+- `src/client/Modules/FleshWallRelief.luau` is that recipe's output. `src/client/Modules/FleshSurface.luau` reads it by `MeshId` and moves each sample with the wall's posed and animated bones, using the same bilinear smoothstep weights the meshes were skinned with in `v9-meshes.luau`. Many walls have bones moved up to 2 studs from rest, so the raw mesh depth alone would leave rats floating or buried.
+
+To rebuild the data after the wall meshes change, load `wall-relief.luau` as a temporary ModuleScript in the game place's edit mode, check `require(module)("plan")` (it lists each mesh with its depth range and warns about rotated bind poses), then write the string from `require(module)("source")` to `src/client/Modules/FleshWallRelief.luau`. Walls whose `MeshId` is not in the module are simply not climbed.

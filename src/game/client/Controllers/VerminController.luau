@@ -8,12 +8,15 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
+local FleshSurface = require(script.Parent.Parent.Parent:WaitForChild("Modules"):WaitForChild("FleshSurface"))
 
 local VerminController = {}
 
 local SETTINGS = Config.Vermin
 local RATS = SETTINGS.Rats
+local CLIMB = RATS.Climb
 local FLIES = SETTINGS.Flies
+local FLESH_TAG = Config.SignalMaze.FleshTag
 local MONSTERS = Config.Monsters
 local POT = Config.FleshPot
 local SCREEN_TAG = Config.SignalMaze.ScreenTag
@@ -31,21 +34,66 @@ local ROAMING = "Roaming"
 local PAUSED = "Paused"
 local FLEEING = "Fleeing"
 local DIVING = "Diving"
+local CLIMBING = "Climbing"
+
+local APPROACH = "Approach"
+local MOUNT = "Mount"
+local ASCEND = "Ascend"
+local PERCH = "Perch"
+local DESCEND = "Descend"
+local DISMOUNT = "Dismount"
+local FALL = "Fall"
 
 type Habitat = {
 	model: Instance,
 	resolved: boolean,
 	nextResolveAt: number,
 	nextWaterAt: number,
+	nextWallsAt: number,
 	floorY: number,
 	waterY: number,
 	low: Vector2,
 	high: Vector2,
 	rayParams: RaycastParams,
 	overlapParams: OverlapParams,
+	walls: { FleshSurface.Wall },
 }
 
 type Threat = { position: Vector3, radius: number }
+
+type Obstacle = { low: Vector2, high: Vector2 }
+
+type Climb = {
+	wall: FleshSurface.Wall,
+	side: number,
+	phase: string,
+	phaseStart: number,
+	phaseUntil: number,
+	at: Vector2,
+	heading: Vector2,
+	desired: Vector2,
+	start: number,
+	top: number,
+	ceiling: number,
+	target: Vector3,
+	outward: Vector3,
+	up: Vector3,
+	from: CFrame,
+	fromTilt: CFrame,
+	to: CFrame,
+	velocity: Vector3,
+	fall: Vector3,
+	exit: Vector3,
+	spin: number,
+	bounce: number,
+	bounceUntil: number,
+	obstacles: { Obstacle },
+	speed: number,
+	fleeSpeed: number,
+	fleeing: boolean,
+	startled: boolean,
+	seed: number,
+}
 
 type Rat = {
 	part: MeshPart,
@@ -79,6 +127,11 @@ type Rat = {
 	leader: Rat?,
 	slot: Vector2,
 	alive: boolean,
+	climb: Climb?,
+	base: CFrame,
+	tilt: CFrame,
+	nextClimbAt: number,
+	climbOnFlee: boolean,
 }
 
 type Fly = {
@@ -148,6 +201,7 @@ local nextSwarmAt = 0
 local nextPassAt = 0
 local activeModel: Instance? = nil
 local warned: { [string]: boolean } = {}
+local climbingCount = 0
 
 local waterParams = RaycastParams.new()
 waterParams.FilterType = Enum.RaycastFilterType.Include
@@ -188,6 +242,15 @@ end
 
 local function signedAngle(from: Vector3, to: Vector3): number
 	return math.atan2(from:Cross(to).Y, from:Dot(to))
+end
+
+local function planarAngle(from: Vector2, to: Vector2): number
+	return math.atan2(from.X * to.Y - from.Y * to.X, from:Dot(to))
+end
+
+local function rotatePlanar(vector: Vector2, angle: number): Vector2
+	local cos, sin = math.cos(angle), math.sin(angle)
+	return Vector2.new(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos)
 end
 
 local function ease(t: number): number
@@ -276,12 +339,14 @@ local function addHabitat(instance: Instance)
 		resolved = false,
 		nextResolveAt = 0,
 		nextWaterAt = 0,
+		nextWallsAt = 0,
 		floorY = 0,
 		waterY = 0,
 		low = Vector2.zero,
 		high = Vector2.zero,
 		rayParams = rayParams,
 		overlapParams = overlapParams,
+		walls = {},
 	}
 end
 
@@ -424,6 +489,22 @@ local function setState(rat: Rat, state: string, now: number, seconds: number)
 	rat.stateUntil = now + seconds
 end
 
+local function setPhase(climb: Climb, phase: string, now: number, seconds: number)
+	climb.phase = phase
+	climb.phaseStart = now
+	climb.phaseUntil = now + seconds
+end
+
+local function waterline(rat: Rat, habitat: Habitat): (number, boolean)
+	local draft = RATS.Draft * rat.scale
+	local swimming = habitat.waterY - habitat.floorY > draft
+	return if swimming then habitat.waterY - draft else habitat.floorY, swimming
+end
+
+local function advanceGait(rat: Rat, dt: number)
+	rat.phase += dt * TAU * (RATS.Pose.IdleRate + rat.speed / (RATS.Pose.Stride * rat.scale))
+end
+
 local function splash(rat: Rat, eye: Vector3, sound: boolean)
 	rat.ripple:Emit(RATS.Ripple.Burst)
 	rat.splash:Emit(RATS.Splash.Count)
@@ -505,6 +586,11 @@ local function createRat(template: MeshPart, position: Vector3, heading: Vector3
 		leader = nil,
 		slot = Vector2.zero,
 		alive = true,
+		climb = nil,
+		base = CFrame.lookAlong(position, heading),
+		tilt = CFrame.identity,
+		nextClimbAt = now + range(CLIMB.FirstCooldown),
+		climbOnFlee = false,
 	}
 end
 
@@ -641,6 +727,233 @@ local function startDive(rat: Rat, eye: Vector3, now: number)
 	splash(rat, eye, true)
 end
 
+local function refreshWalls(habitat: Habitat, now: number)
+	if now < habitat.nextWallsAt then
+		return
+	end
+	habitat.nextWallsAt = now + CLIMB.ScanSeconds
+	table.clear(habitat.walls)
+	for _, instance in CollectionService:GetTagged(FLESH_TAG) do
+		if instance:IsDescendantOf(habitat.model) then
+			local wall = FleshSurface.get(instance)
+			if wall then
+				table.insert(habitat.walls, wall)
+			end
+		end
+	end
+end
+
+local function findWall(habitat: Habitat, point: Vector3, normal: Vector3): (FleshSurface.Wall?, number)
+	local best: FleshSurface.Wall? = nil
+	local bestSide = 1
+	local bestDepth = math.huge
+	for _, wall in habitat.walls do
+		local part = wall.part
+		if part.Parent then
+			local offset = part.CFrame:PointToObjectSpace(point)
+			local half = part.Size / 2
+			local depth = math.abs(offset.Z) - half.Z
+			if math.abs(offset.X) <= half.X and math.abs(offset.Y) <= half.Y and depth <= CLIMB.WallReach and depth < bestDepth then
+				local side = if offset.Z >= 0 then 1 else -1
+				if FleshSurface.outward(wall, side):Dot(normal) >= CLIMB.NormalDot then
+					best, bestSide, bestDepth = wall, side, depth
+				end
+			end
+		end
+	end
+	return best, bestSide
+end
+
+local function gatherObstacles(wall: FleshSurface.Wall, side: number, now: number): { Obstacle }
+	local obstacles: { Obstacle } = {}
+	local settings = CLIMB.Tv
+	local part = wall.part
+	local frame = part.CFrame
+	local half = part.Size / 2
+	for _, screen in CollectionService:GetTagged(SCREEN_TAG) do
+		if screen:IsA("PVInstance") and screen:IsDescendantOf(Workspace) then
+			local pivot = frame:PointToObjectSpace(screen:GetPivot().Position)
+			if
+				pivot.Z * side > 0
+				and math.abs(pivot.Z) <= half.Z + settings.Depth
+				and math.abs(pivot.X) <= half.X + settings.Search
+				and math.abs(pivot.Y) <= half.Y + settings.Search
+			then
+				local box: CFrame, size: Vector3
+				if screen:IsA("Model") then
+					box, size = screen:GetBoundingBox()
+				elseif screen:IsA("BasePart") then
+					box, size = screen.CFrame, screen.Size
+				else
+					box, size = screen:GetPivot(), Vector3.zero
+				end
+				local rotation = frame.Rotation:ToObjectSpace(box.Rotation)
+				local extentX = (math.abs(rotation.XVector.X) * size.X + math.abs(rotation.YVector.X) * size.Y + math.abs(rotation.ZVector.X) * size.Z) / 2
+				local extentY = (math.abs(rotation.XVector.Y) * size.X + math.abs(rotation.YVector.Y) * size.Y + math.abs(rotation.ZVector.Y) * size.Z) / 2
+				local offset = frame:PointToObjectSpace(box.Position)
+				local center = if math.abs(offset.X) <= half.X and math.abs(offset.Y) <= half.Y
+					then FleshSurface.locate(wall, side, box.Position, now)
+					else Vector2.new(offset.X, offset.Y)
+				local reach = Vector2.new(extentX + settings.Margin, extentY + settings.Margin)
+				table.insert(obstacles, { low = center - reach, high = center + reach })
+			end
+		end
+	end
+	return obstacles
+end
+
+local function obstacleAt(climb: Climb, at: Vector2): Obstacle?
+	for _, obstacle in climb.obstacles do
+		if at.X > obstacle.low.X and at.X < obstacle.high.X and at.Y > obstacle.low.Y and at.Y < obstacle.high.Y then
+			return obstacle
+		end
+	end
+	return nil
+end
+
+local function tryClimb(rat: Rat, habitat: Habitat, direction: Vector3, now: number, fleeing: boolean): boolean
+	if not CLIMB.Enabled or climbingCount >= CLIMB.MaxClimbing then
+		return false
+	end
+	refreshWalls(habitat, now)
+	if #habitat.walls == 0 then
+		return false
+	end
+	local reach = if fleeing then CLIMB.FleeReach else CLIMB.Reach
+	local hit = Workspace:Raycast(probeOrigin(rat, habitat), direction * reach, habitat.rayParams)
+	if not hit or math.abs(hit.Normal.Y) > 0.3 or hit.Normal:Dot(direction) > -CLIMB.FacingDot then
+		return false
+	end
+	local normal = flatUnit(hit.Normal, -direction)
+	local wall, side = findWall(habitat, hit.Position, normal)
+	if not wall then
+		return false
+	end
+	local feet = waterline(rat, habitat)
+	local at = FleshSurface.locate(wall, side, Vector3.new(hit.Position.X, feet, hit.Position.Z), now)
+	local extent = FleshSurface.extent(wall)
+	if math.abs(at.X) > extent.X - CLIMB.EdgeMargin then
+		return false
+	end
+	local start = at.Y + CLIMB.Mount.Rise * rat.scale
+	local ceiling = extent.Y - CLIMB.TopMargin
+	local obstacles = gatherObstacles(wall, side, now)
+	for _, obstacle in obstacles do
+		if at.X > obstacle.low.X and at.X < obstacle.high.X and obstacle.high.Y > at.Y then
+			if obstacle.low.Y <= start then
+				return false
+			end
+			ceiling = math.min(ceiling, obstacle.low.Y)
+		end
+	end
+	local top = math.min(start + range(if fleeing then CLIMB.FleeHeight else CLIMB.Height), ceiling)
+	if top - start < CLIMB.MinHeight then
+		return false
+	end
+	local corner = FleshSurface.evaluate(wall, side, at, Vector2.yAxis, now)
+	local outward = flatUnit(FleshSurface.outward(wall, side), normal)
+	rat.climb = {
+		wall = wall,
+		side = side,
+		phase = APPROACH,
+		phaseStart = now,
+		phaseUntil = now + CLIMB.Approach.Timeout,
+		at = Vector2.new(at.X, start),
+		heading = Vector2.yAxis,
+		desired = Vector2.yAxis,
+		start = start,
+		top = top,
+		ceiling = ceiling,
+		target = Vector3.new(corner.X, feet, corner.Z) + outward * (CLIMB.Approach.Gap * rat.scale),
+		outward = outward,
+		up = outward,
+		from = rat.base,
+		fromTilt = rat.tilt,
+		to = rat.base,
+		velocity = Vector3.zero,
+		fall = Vector3.zero,
+		exit = Vector3.zero,
+		spin = 1,
+		bounce = 0,
+		bounceUntil = 0,
+		obstacles = obstacles,
+		speed = range(CLIMB.Speed),
+		fleeSpeed = range(CLIMB.FleeSpeed),
+		fleeing = fleeing,
+		startled = false,
+		seed = rng:NextNumber(0, 1000),
+	}
+	setState(rat, CLIMBING, now, 0)
+	rat.leader = nil
+	climbingCount += 1
+	return true
+end
+
+local function beginPerch(climb: Climb, now: number)
+	local perch = CLIMB.Perch
+	setPhase(climb, PERCH, now, range(if climb.fleeing then perch.FleeSeconds else perch.Seconds))
+	local turn = math.rad(range(perch.TurnDegrees)) * (if rng:NextNumber() < 0.5 then -1 else 1)
+	climb.desired = rotatePlanar(Vector2.yAxis, turn)
+end
+
+local function beginFall(rat: Rat, climb: Climb, now: number)
+	local drop = CLIMB.Drop
+	local outward = flatUnit(climb.up, climb.outward)
+	setPhase(climb, FALL, now, 0)
+	climb.from = rat.base
+	climb.fromTilt = rat.tilt
+	climb.fall = rat.base.Position
+	climb.velocity = outward * drop.Push + UP * drop.Up
+	climb.to = CFrame.lookAlong(Vector3.zero, rotateY(outward, rng:NextNumber(-0.6, 0.6)))
+	climb.spin = if rng:NextNumber() < 0.5 then -1 else 1
+end
+
+local function reactClimb(rat: Rat, eye: Vector3, now: number, urgency: number)
+	local climb = rat.climb
+	if not climb then
+		return
+	end
+	if now >= rat.nextSqueakAt then
+		rat.nextSqueakAt = now + range(RATS.Audio.SqueakInterval)
+		squeak(rat, eye)
+	end
+	if urgency >= 1 then
+		return
+	end
+	local phase = climb.phase
+	if phase == APPROACH or phase == MOUNT then
+		climb.fleeing = true
+		return
+	elseif phase ~= ASCEND and phase ~= PERCH and phase ~= DESCEND then
+		return
+	end
+	if urgency < CLIMB.Startle.Scale and not climb.startled then
+		climb.startled = true
+		if rng:NextNumber() < CLIMB.Startle.Chance then
+			squeak(rat, eye)
+			beginFall(rat, climb, now)
+			return
+		end
+	end
+	if not climb.fleeing then
+		climb.fleeing = true
+		if rng:NextNumber() < RATS.Flee.SqueakChance then
+			squeak(rat, eye)
+		end
+	end
+	local low = climb.at.Y - climb.start < CLIMB.SafeHeight
+	if low then
+		climb.top = math.min(math.max(climb.top, climb.at.Y + range(CLIMB.FleeRise)), climb.ceiling)
+	end
+	if low and phase ~= ASCEND and climb.top - climb.at.Y > 0.5 then
+		setPhase(climb, ASCEND, now, 0)
+	elseif phase == DESCEND then
+		beginPerch(climb, now)
+	elseif phase == PERCH then
+		climb.phaseUntil = math.max(climb.phaseUntil, now + CLIMB.Perch.HoldSeconds)
+	end
+end
+
 local function think(rat: Rat, habitat: Habitat, eye: Vector3, now: number)
 	local position = rat.position
 	local heading = rat.heading
@@ -658,10 +971,15 @@ local function think(rat: Rat, habitat: Habitat, eye: Vector3, now: number)
 			threat = candidate
 		end
 	end
+	if state == CLIMBING then
+		reactClimb(rat, eye, now, urgency)
+		return
+	end
 	if state ~= FLEEING and urgency < 1 then
 		setState(rat, FLEEING, now, flee.MinSeconds)
 		state = FLEEING
 		rat.leader = nil
+		rat.climbOnFlee = rng:NextNumber() < CLIMB.FleeChance
 		rat.ripple:Emit(RATS.Ripple.Burst)
 		if rng:NextNumber() < flee.SqueakChance then
 			squeak(rat, eye)
@@ -670,6 +988,14 @@ local function think(rat: Rat, habitat: Habitat, eye: Vector3, now: number)
 	local desired = heading
 	if state == ROAMING then
 		local leader = rat.leader
+		local leaderClimb = leader and leader.alive and leader.climb
+		if leaderClimb then
+			rat.leader = nil
+			leader = nil
+			if tryClimb(rat, habitat, flatUnit(leaderClimb.target - position, heading), now, leaderClimb.fleeing) then
+				return
+			end
+		end
 		if leader and leader.alive and (leader.state == ROAMING or leader.state == PAUSED) then
 			local right = Vector3.new(-leader.heading.Z, 0, leader.heading.X)
 			local offset = flat(leader.position - leader.heading * rat.slot.Y + right * rat.slot.X - position)
@@ -691,6 +1017,12 @@ local function think(rat: Rat, habitat: Habitat, eye: Vector3, now: number)
 				rat.targetSpeed = 0
 				rat.desired = rotateY(heading, rng:NextNumber(-1, 1) * math.rad(RATS.Pause.TurnDegrees))
 				return
+			end
+			if now >= rat.nextClimbAt and rat.speed > CLIMB.MinSpeed then
+				rat.nextClimbAt = now + CLIMB.CheckSeconds
+				if rng:NextNumber() < CLIMB.Chance and tryClimb(rat, habitat, heading, now, false) then
+					return
+				end
 			end
 		end
 		if now >= rat.nextSqueakAt then
@@ -716,6 +1048,9 @@ local function think(rat: Rat, habitat: Habitat, eye: Vector3, now: number)
 			end
 		end
 		rat.targetSpeed = rat.fleeSpeed
+		if rat.climbOnFlee and tryClimb(rat, habitat, heading, now, true) then
+			return
+		end
 		local elapsed = now - rat.stateStart
 		if elapsed > flee.MaxSeconds or rat.blocked >= flee.BlockedThinks then
 			startDive(rat, eye, now)
@@ -733,6 +1068,11 @@ local function think(rat: Rat, habitat: Habitat, eye: Vector3, now: number)
 	rat.desired = flatUnit(desired, heading)
 end
 
+local function trackTurn(rat: Rat, turn: number, dt: number)
+	local rate = rat.turnRate + (turn / dt - rat.turnRate) * (1 - math.exp(-RATS.Pose.TurnSmoothing * dt))
+	rat.turnRate = if rate == rate and math.abs(rate) < math.huge then rate else 0
+end
+
 local function moveRat(rat: Rat, habitat: Habitat, dt: number)
 	local speeds = RATS.Speeds
 	local state = rat.state
@@ -740,7 +1080,7 @@ local function moveRat(rat: Rat, habitat: Habitat, dt: number)
 	local angle = signedAngle(rat.heading, rat.desired)
 	local turn = math.clamp(angle, -turnSpeed * dt, turnSpeed * dt)
 	rat.heading = flatUnit(rotateY(rat.heading, turn), rat.heading)
-	rat.turnRate += (turn / dt - rat.turnRate) * (1 - math.exp(-RATS.Pose.TurnSmoothing * dt))
+	trackTurn(rat, turn, dt)
 	local acceleration = if state == FLEEING then speeds.FleeAcceleration else speeds.Acceleration
 	local target = rat.targetSpeed * math.clamp(1 - math.abs(angle) / math.pi * speeds.TurnSlow, 0.25, 1)
 	rat.speed += (target - rat.speed) * (1 - math.exp(-acceleration * dt))
@@ -771,10 +1111,9 @@ local function setBone(rat: Rat, name: string, transform: CFrame)
 	end
 end
 
-local function poseRat(rat: Rat, bodyPitch: number, swimming: boolean, now: number)
-	local state = rat.state
+local function poseRat(rat: Rat, bodyPitch: number, swimming: boolean, resting: boolean, now: number)
 	local drive = math.clamp(rat.speed / RATS.Speeds.Flee[1], 0, 1)
-	local motion = if state == PAUSED then 0.1 else 0.25 + 0.75 * drive
+	local motion = if resting then 0.1 else 0.25 + 0.75 * drive
 	local gait = rat.phase
 	local yaw = math.rad(RATS.Spine.YawDegrees) * motion
 	local pitch = math.rad(RATS.Spine.PitchDegrees) * motion
@@ -790,7 +1129,7 @@ local function poseRat(rat: Rat, bodyPitch: number, swimming: boolean, now: numb
 	local steady = -(rootYaw + spineYaw + chestYaw) * head.Stabilize
 	local lift = if swimming then math.rad(head.SwimPitchDegrees) else 0
 	local scan = 0
-	if state == PAUSED then
+	if resting then
 		lift += math.rad(head.SniffPitchDegrees) + math.rad(head.SniffNodDegrees) * math.sin(now * head.SniffRate + rat.seed)
 		scan = math.rad(head.ScanDegrees) * math.noise(now * head.ScanRate, rat.seed + 9.1) * 2
 	end
@@ -858,29 +1197,247 @@ local function placeRat(rat: Rat, habitat: Habitat, eye: Vector3, now: number, d
 		end
 	end
 	local scale = rat.scale
-	local draft = RATS.Draft * scale
-	local swimming = habitat.waterY - habitat.floorY > draft
-	local feet = if swimming then habitat.waterY - draft else habitat.floorY
-	rat.phase += dt * TAU * (pose.IdleRate + rat.speed / (pose.Stride * scale))
+	local feet, swimming = waterline(rat, habitat)
+	advanceGait(rat, dt)
 	local bob = if swimming then pose.BobSwim * math.sin(2 * rat.phase) else pose.BobRun * math.abs(math.sin(rat.phase))
 	local drive = math.clamp(rat.speed / RATS.Speeds.Flee[1], 0, 1)
 	local bodyPitch = (if swimming then math.rad(pose.SwimPitchDegrees) * (1 + drive) else 0) + extraPitch
 	local bank = math.clamp(-rat.turnRate * math.rad(pose.BankPerTurn), -math.rad(pose.BankDegrees), math.rad(pose.BankDegrees))
 	local position = Vector3.new(rat.position.X, feet + bob * scale - rat.sink * scale, rat.position.Z)
-	local frame = CFrame.lookAlong(position, rat.heading) * CFrame.new(rat.offset) * CFrame.Angles(bodyPitch, 0, bank)
+	local base = CFrame.lookAlong(position, rat.heading)
+	local tilt = CFrame.Angles(bodyPitch, 0, bank)
+	rat.base = base
+	rat.tilt = tilt
 	table.insert(moveParts, rat.part)
-	table.insert(moveCFrames, frame)
+	table.insert(moveCFrames, base * CFrame.new(rat.offset) * tilt)
 	local surface = math.max(habitat.waterY, habitat.floorY) + RATS.Ripple.Lift
 	table.insert(moveParts, rat.fx)
 	table.insert(moveCFrames, CFrame.new(rat.position.X, surface, rat.position.Z) + rat.heading * (0.4 * scale))
 	local ripple = RATS.Ripple
 	local afloat = swimming and rat.sink < 0.35
 	rat.ripple.Rate = if afloat then math.min(ripple.IdleRate + rat.speed * ripple.RatePerSpeed, ripple.MaxRate) else 0
-	poseRat(rat, bodyPitch, swimming, now)
+	poseRat(rat, bodyPitch, swimming, state == PAUSED, now)
 	if (rat.position - eye).Magnitude > RATS.DespawnRadius then
 		return false
 	end
 	return true
+end
+
+local function placeClimber(rat: Rat, habitat: Habitat, base: CFrame, tilt: CFrame, resting: boolean, eye: Vector3, now: number, dt: number): boolean
+	advanceGait(rat, dt)
+	rat.base = base
+	rat.tilt = tilt
+	table.insert(moveParts, rat.part)
+	table.insert(moveCFrames, base * CFrame.new(rat.offset) * tilt)
+	local position = base.Position
+	rat.position = position
+	table.insert(moveParts, rat.fx)
+	table.insert(moveCFrames, CFrame.new(position.X, math.max(habitat.waterY, habitat.floorY) + RATS.Ripple.Lift, position.Z))
+	rat.ripple.Rate = 0
+	local pitch = tilt:ToEulerAnglesXYZ()
+	poseRat(rat, pitch, false, resting, now)
+	return (position - eye).Magnitude <= RATS.DespawnRadius
+end
+
+local function wallFrame(rat: Rat, climb: Climb, now: number, dt: number): CFrame
+	local position, normal, forward = FleshSurface.evaluate(climb.wall, climb.side, climb.at, climb.heading, now)
+	local up = climb.up:Lerp(normal, 1 - math.exp(-CLIMB.NormalSmoothing * dt))
+	up = if up.Magnitude > 1e-3 then up.Unit else normal
+	climb.up = up
+	local ahead = forward - up * forward:Dot(up)
+	if ahead.Magnitude < 1e-3 then
+		ahead = UP - up * UP:Dot(up)
+	end
+	local bob = CLIMB.Bob * math.abs(math.sin(rat.phase)) * math.clamp(rat.speed, 0, 1)
+	return CFrame.lookAlong(position + up * ((CLIMB.Lift + bob) * rat.scale), ahead.Unit, up)
+end
+
+local function moveOnWall(rat: Rat, climb: Climb, now: number, dt: number)
+	local phase = climb.phase
+	local extent = FleshSurface.extent(climb.wall)
+	local wander = math.noise(now * CLIMB.WanderRate, climb.seed) * 2 * math.rad(CLIMB.WanderDegrees)
+	local speed = if climb.fleeing then climb.fleeSpeed else climb.speed
+	local desired = climb.desired
+	local targetSpeed = 0
+	if phase == ASCEND then
+		desired = Vector2.new(math.sin(wander), math.cos(wander))
+		targetSpeed = speed
+	elseif phase == DESCEND then
+		desired = Vector2.new(math.sin(wander * 0.6), -math.cos(wander * 0.6))
+		targetSpeed = speed * CLIMB.DownScale
+	end
+	if targetSpeed > 0 then
+		if now < climb.bounceUntil then
+			desired = Vector2.new(desired.X + climb.bounce, desired.Y).Unit
+		end
+		local margin = CLIMB.EdgeMargin
+		if (climb.at.X > extent.X - margin and desired.X > 0) or (climb.at.X < -extent.X + margin and desired.X < 0) then
+			desired = Vector2.new(-desired.X, desired.Y)
+		end
+	end
+	local angle = planarAngle(climb.heading, desired)
+	local turnRate = if phase == PERCH then CLIMB.PerchTurn elseif climb.fleeing then CLIMB.FleeTurn else CLIMB.Turn
+	local turn = math.clamp(angle, -turnRate * dt, turnRate * dt)
+	climb.heading = rotatePlanar(climb.heading, turn).Unit
+	trackTurn(rat, turn, dt)
+	local slow = math.clamp(1 - math.abs(angle) / math.pi * RATS.Speeds.TurnSlow, 0.2, 1)
+	rat.speed += (targetSpeed * slow - rat.speed) * (1 - math.exp(-CLIMB.Acceleration * dt))
+	if phase == PERCH then
+		return
+	end
+	local step = climb.at + climb.heading * (rat.speed * dt)
+	step = Vector2.new(math.clamp(step.X, -extent.X + 0.5, extent.X - 0.5), math.min(step.Y, climb.ceiling))
+	local obstacle = obstacleAt(climb, step)
+	if obstacle then
+		if phase == ASCEND and climb.heading.Y > 0.3 and obstacle.low.Y >= climb.at.Y - 0.25 then
+			climb.top = climb.at.Y
+			beginPerch(climb, now)
+		else
+			climb.bounce = if climb.at.X >= (obstacle.low.X + obstacle.high.X) / 2 then 1 else -1
+			climb.bounceUntil = now + CLIMB.BounceSeconds
+		end
+		return
+	end
+	climb.at = step
+	if phase == ASCEND and step.Y >= climb.top then
+		beginPerch(climb, now)
+	end
+end
+
+local function beginMount(rat: Rat, habitat: Habitat, climb: Climb, now: number)
+	local mount = CLIMB.Mount
+	setPhase(climb, MOUNT, now, if climb.fleeing then mount.FleeSeconds else mount.Seconds)
+	climb.from = rat.base
+	climb.fromTilt = rat.tilt
+	climb.heading = Vector2.yAxis
+	climb.up = climb.outward
+	local _, swimming = waterline(rat, habitat)
+	if swimming then
+		rat.ripple:Emit(RATS.Ripple.Burst)
+		rat.splash:Emit(mount.Drips)
+	end
+end
+
+local function beginDismount(rat: Rat, habitat: Habitat, climb: Climb, now: number)
+	local dismount = CLIMB.Dismount
+	local outward = flatUnit(climb.up, climb.outward)
+	local start = rat.base.Position
+	local feet = waterline(rat, habitat)
+	local ground = Vector3.new(start.X, feet, start.Z)
+	local reach = dismount.Distance + CLIMB.WallReach + 4
+	local probe = Vector3.new(start.X, math.max(habitat.waterY, habitat.floorY) + RATS.Probe.Height, start.Z) + outward * reach
+	local hit = Workspace:Raycast(probe, -outward * reach, habitat.rayParams)
+	local exit = ground + outward * dismount.Distance
+	if hit then
+		exit = Vector3.new(hit.Position.X, feet, hit.Position.Z) + outward * (RATS.Radius + dismount.Clearance)
+	end
+	setPhase(climb, DISMOUNT, now, if climb.fleeing then dismount.FleeSeconds else dismount.Seconds)
+	climb.from = rat.base
+	climb.fromTilt = rat.tilt
+	climb.exit = exit
+	climb.to = CFrame.lookAlong(exit, rotateY(outward, rng:NextNumber(-1, 1) * math.rad(dismount.ExitDegrees)))
+end
+
+local function finishClimb(rat: Rat, habitat: Habitat, eye: Vector3, now: number, position: Vector3, heading: Vector3)
+	local climb = rat.climb
+	local fleeing = climb ~= nil and climb.fleeing
+	rat.climb = nil
+	rat.position = Vector3.new(position.X, habitat.floorY, position.Z)
+	rat.heading = heading
+	rat.desired = heading
+	rat.turnRate = 0
+	rat.speed = if fleeing then rat.fleeSpeed * 0.6 else rat.roamSpeed * 0.7
+	rat.targetSpeed = rat.speed
+	rat.blocked = 0
+	rat.nextClimbAt = now + range(CLIMB.Cooldown)
+	rat.nextPauseAt = now + range(RATS.Pause.Interval)
+	if fleeing then
+		setState(rat, FLEEING, now, RATS.Flee.MinSeconds)
+		rat.climbOnFlee = false
+	else
+		setState(rat, ROAMING, now, 0)
+	end
+	local _, swimming = waterline(rat, habitat)
+	if swimming then
+		splash(rat, eye, true)
+	end
+end
+
+local function climbRat(rat: Rat, habitat: Habitat, eye: Vector3, now: number, dt: number): boolean
+	local climb = rat.climb
+	if not climb or not climb.wall.part:IsDescendantOf(Workspace) then
+		return false
+	end
+	if climb.phase == APPROACH then
+		local offset = flat(climb.target - rat.position)
+		local distance = offset.Magnitude
+		if distance > 1e-3 then
+			rat.desired = offset.Unit
+		end
+		local speeds = RATS.Speeds
+		local angle = signedAngle(rat.heading, rat.desired)
+		local turn = math.clamp(angle, -speeds.FleeTurn * dt, speeds.FleeTurn * dt)
+		rat.heading = flatUnit(rotateY(rat.heading, turn), rat.heading)
+		trackTurn(rat, turn, dt)
+		local target = if climb.fleeing then rat.fleeSpeed else rat.roamSpeed
+		rat.speed += (target - rat.speed) * (1 - math.exp(-speeds.FleeAcceleration * dt))
+		local step = math.min(rat.speed * dt * math.clamp(rat.heading:Dot(rat.desired), 0, 1), distance)
+		rat.position += rat.heading * step
+		local alive = placeRat(rat, habitat, eye, now, dt)
+		if distance - step <= 0.05 or now >= climb.phaseUntil then
+			beginMount(rat, habitat, climb, now)
+		end
+		return alive
+	end
+	if climb.phase == PERCH and now >= climb.phaseUntil then
+		if rng:NextNumber() < CLIMB.Drop.Chance then
+			beginFall(rat, climb, now)
+		else
+			setPhase(climb, DESCEND, now, 0)
+		end
+	end
+	if climb.phase == DESCEND and climb.at.Y <= climb.start then
+		beginDismount(rat, habitat, climb, now)
+	end
+	if climb.phase == FALL then
+		local drop = CLIMB.Drop
+		climb.velocity -= UP * drop.Gravity * dt
+		climb.fall += climb.velocity * dt
+		rat.speed = RATS.Speeds.Flee[1]
+		local t = ease((now - climb.phaseStart) / drop.FlipSeconds)
+		if climb.fall.Y <= waterline(rat, habitat) then
+			finishClimb(rat, habitat, eye, now, climb.fall, climb.to.LookVector)
+			return placeRat(rat, habitat, eye, now, dt)
+		end
+		local tumble = CFrame.Angles(math.rad(drop.TumbleDegrees) * math.sin(math.pi * t) * climb.spin, 0, 0)
+		local base = (climb.from.Rotation:Lerp(climb.to, t) * tumble) + climb.fall
+		return placeClimber(rat, habitat, base, climb.fromTilt:Lerp(CFrame.identity, t), false, eye, now, dt)
+	end
+	if climb.phase == DISMOUNT then
+		local t = math.clamp((now - climb.phaseStart) / math.max(climb.phaseUntil - climb.phaseStart, 1e-3), 0, 1)
+		if t >= 1 then
+			finishClimb(rat, habitat, eye, now, climb.exit, climb.to.LookVector)
+			return placeRat(rat, habitat, eye, now, dt)
+		end
+		local eased = ease(t)
+		local base = climb.from:Lerp(climb.to, eased) + UP * (CLIMB.Dismount.Hop * rat.scale * math.sin(math.pi * t))
+		return placeClimber(rat, habitat, base, climb.fromTilt:Lerp(CFrame.identity, eased), false, eye, now, dt)
+	end
+	if climb.phase ~= MOUNT then
+		moveOnWall(rat, climb, now, dt)
+	end
+	local base = wallFrame(rat, climb, now, dt)
+	local tilt = CFrame.identity
+	if climb.phase == MOUNT then
+		local t = (now - climb.phaseStart) / math.max(climb.phaseUntil - climb.phaseStart, 1e-3)
+		local eased = ease(t)
+		base = climb.from:Lerp(base, eased)
+		tilt = climb.fromTilt:Lerp(CFrame.identity, eased)
+		if t >= 1 then
+			setPhase(climb, ASCEND, now, 0)
+		end
+	end
+	return placeClimber(rat, habitat, base, tilt, climb.phase == PERCH, eye, now, dt)
 end
 
 local function updateRats(habitat: Habitat, eye: Vector3, now: number, dt: number)
@@ -888,17 +1445,29 @@ local function updateRats(habitat: Habitat, eye: Vector3, now: number, dt: numbe
 		return
 	end
 	spawnRats(habitat, eye, now)
+	climbingCount = 0
+	for _, rat in rats do
+		if rat.state == CLIMBING then
+			climbingCount += 1
+		end
+	end
 	for index = #rats, 1, -1 do
 		local rat = rats[index]
 		if now >= rat.nextThinkAt then
 			rat.nextThinkAt = now + RATS.ThinkSeconds
 			think(rat, habitat, eye, now)
 		end
-		if rat.state == DIVING then
-			rat.targetSpeed = rat.speed
+		local alive: boolean
+		if rat.state == CLIMBING then
+			alive = climbRat(rat, habitat, eye, now, dt)
+		else
+			if rat.state == DIVING then
+				rat.targetSpeed = rat.speed
+			end
+			moveRat(rat, habitat, dt)
+			alive = placeRat(rat, habitat, eye, now, dt)
 		end
-		moveRat(rat, habitat, dt)
-		if not placeRat(rat, habitat, eye, now, dt) then
+		if not alive then
 			destroyRat(rat)
 			table.remove(rats, index)
 		end
@@ -1262,6 +1831,9 @@ local function update(step: number)
 		return
 	end
 	local now = os.clock()
+	if step <= 0 then
+		return
+	end
 	local dt = math.min(step, MAX_STEP)
 	local eye = camera.CFrame.Position
 	local habitat = findHabitat(eye, now)

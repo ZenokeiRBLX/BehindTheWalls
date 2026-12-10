@@ -6,8 +6,8 @@
 | **Session ID** | `1519ed04-9f40-4e69-937f-cca1247ef723` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/10/2026, 1:31:56 PM |
-| **Last Updated** | 12/10/2026, 1:44:21 PM |
-| **Messages** | 153 |
+| **Last Updated** | 12/10/2026, 1:45:33 PM |
+| **Messages** | 193 |
 
 ---
 
@@ -2491,6 +2491,661 @@ The server peer dropped during the first wait. Let me see what happened.
 ```
 
 </details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:34 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:34 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:34 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "Drips = \\{|SubtitleY|Length|MaxLength|DripLength",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\shared\\Modules\\Config.luau",
+  "output_mode": "content",
+  "-A": 0
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:44:34 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+590:			Length = 24,
+908:		WaveLength = 70,
+995:			WaveLength = 21,
+1001:			WaveLength = 34,
+1473:					Length = 110,
+1784:			Drips = {
+1789:				Length = { 0.012, 0.042 },
+1805:		SubtitleY = 0.64,
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:35 PM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\shared\\Modules\\Config.luau",
+  "offset": 1780,
+  "limit": 30
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:44:35 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+1780					Fps = 24,
+1781					Transparency = 0.84,
+1782					Seconds = 0.4,
+1783				},
+1784				Drips = {
+1785					Count = 7,
+1786					Color = Color3.fromRGB(158, 18, 24),
+1787					Inset = 0.1,
+1788					Width = { 2, 4 },
+1789					Length = { 0.012, 0.042 },
+1790					Seconds = { 1.6, 3 },
+1791					Delay = 0.55,
+1792					Stagger = 0.2,
+1793				},
+1794				Audio = {
+1795					HeartbeatName = "Maze_Heartbeat",
+1796					HeartbeatVolume = 0.5,
+1797					SquelchName = "Flesh_Squelch_1",
+1798					SquelchVolumeScale = 0.8,
+1799				},
+1800			},
+1801		},
+1802		Stats = {
+1803			Name = "LevelStats",
+1804			Y = 0.6,
+1805			SubtitleY = 0.64,
+1806			Width = 0.34,
+1807			Height = 0.088,
+1808			Delay = 1.05,
+1809			DividerSeconds = 0.5,
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:43 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:43 PM</sup>
+
+Drips can grow to 4.2% of the card height, which may reach the subtitle line. Let me zoom in on the card screenshot to judge.
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:45 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"C:/Users/donte/AppData/Local/Temp/claude/s/482578376174/scratchpad\" && python -I -c \"\nfrom PIL import Image\nim = Image.open(r'C:\\Users\\donte\\.claude\\projects\\c--Users-donte-Documents-BehindTheWalls\\1519ed04-9f40-4e69-937f-cca1247ef723\\tool-results\\mcp-lumen-blob-1796928261904-iwjxvu.jpg')\nim.crop((330, 200, 630, 300)).resize((1200, 400), Image.LANCZOS).save('card_crop.png')\nprint('ok')\n\"",
+  "description": "Crop and enlarge the level card screenshot"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:44:46 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 2, in <module>
+ModuleNotFoundError: No module named 'PIL'
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:47 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:49 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "drips\\.Length|Drips|settings\\.Subtitle|subtitle\\.Position",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\LevelCardController.luau",
+  "output_mode": "content",
+  "-C": 3
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:44:49 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+462-	end
+463-end
+464-
+465:local function startDrips(current: View, created: ThemeView, settings: any)
+466-	local rule = current.rule
+467-	if not rule or not rule.Parent then
+468-		return
+--
+529-			end
+530-		end)
+531-	end
+532:	local drips = theme.Drips
+533-	if drips then
+534-		later(drips.Delay, played, function()
+535-			if current.theme == created then
+536:				startDrips(current, created, drips)
+537-			end
+538-		end)
+539-	end
+--
+636-		caption = caption,
+637-		title = title,
+638-		rule = rule,
+639:		subtitle = child(root, settings.SubtitleName, "TextLabel"),
+640-		stats = buildStats(root, caption, title),
+641-		captionBase = if caption then caption.Position else UDim2.new(),
+642-		ruleSize = if rule then rule.Size else UDim2.new(),
+--
+764-	end
+765-	local subtitle = current.subtitle
+766-	local subtitleShown = subtitle ~= nil and subtitle.Visible
+767:	stats.frame.Position = UDim2.fromScale(0.5, if subtitleShown then settings.SubtitleY else settings.Y)
+768-	local both = hasDeath and hasRar
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:50 PM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\LevelCardController.luau",
+  "offset": 465,
+  "limit": 45
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:44:50 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+465	local function startDrips(current: View, created: ThemeView, settings: any)
+466		local rule = current.rule
+467		if not rule or not rule.Parent then
+468			return
+469		end
+470		local height = current.gui.AbsoluteSize.Y
+471		for index = 1, settings.Count do
+472			local along = (index - 0.5 + random:NextNumber(-0.35, 0.35)) / settings.Count
+473			local width = random:NextInteger(settings.Width[1], settings.Width[2])
+474			local length = math.floor(random:NextNumber(settings.Length[1], settings.Length[2]) * height)
+475			local seconds = random:NextNumber(settings.Seconds[1], settings.Seconds[2])
+476			local drip = newFrame("Drip", rule, settings.Color, 0)
+477			drip.AnchorPoint = Vector2.new(0.5, 0)
+478			drip.Position = UDim2.fromScale(settings.Inset + (1 - 2 * settings.Inset) * along, 1)
+479			drip.Size = UDim2.fromOffset(width, 0)
+480			drip.ZIndex = rule.ZIndex
+481			newCorner(drip, UDim.new(1, 0))
+482			local bead = newFrame("Bead", drip, settings.Color, 0)
+483			bead.AnchorPoint =
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:55 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:44:55 PM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "C:\\Users\\donte\\.claude\\projects\\c--Users-donte-Documents-BehindTheWalls\\memory\\ui-style-preferences.md"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:44:55 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+1	---
+2	name: ui-style-preferences
+3	description: "User's taste for Behind Every Wall UI — big, bold, plain white Oswald; no ornament, no billboard backgrounds, no cream"
+4	metadata:
+5	  node_type: memory
+6	  type: feedback
+7	  originSessionId: a1f3c6d4-a629-4173-81a0-d44cfe413256
+8	  modified: 2026-12-10T03:58:17.396Z
+9	---
+10	
+11	For any UI in Behind Every Wall (lobby panels, party HUD, portal billboards, game HUD), build it big, bold, and plain.
+12	
+13	What the user said (2026-12-09), after a first overhaul pass that used glass panels, 1 px hairline strokes, keycap chips, diamond pips, fading rules, and 12 px captions: "THE NEW ui MADE IS TRASH SHOULD BE ALOT BIGGER AND SIMPLER LESS AI LOOKING DONT PUT BACKGROUND ON THE BILLBOARD GUI'S". Earlier the same day: "use white I dont like the cream style", and "Dont change ALL the ui UP too much cause we still like it".
+14	
+15	**Why:** small ornamental detail reads as generated to them; they like the game's original chunky look (Oswald Bol
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:00 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:00 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:00 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\shared\\Modules\\Config.luau",
+  "old_string": "\t\t\tSubtitle = \"The Hijacked Broadcast\",",
+  "new_string": "\t\t\tSubtitle = \"\","
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:03 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls\" && for f in CLAUDE.md AGENTS.md; do python -I -c \"\nimport sys\np = sys.argv[1]\nt = open(p, encoding='utf-8', newline='').read()\nold = 'shown as \\\"Channel 228\\\" with the subtitle \\\"The Hijacked Broadcast\\\", after the TV broadcast the Boiled One lives in,'\nnew = 'shown as \\\"Channel 228\\\", after the hijacked TV broadcast the Boiled One lives in,'\nassert t.count(old) == 1, p\nopen(p, 'w', encoding='utf-8', newline='').write(t.replace(old, new))\nprint('updated', p)\n\" \"$f\"; done && diff <(sed 1d CLAUDE.md) <(sed 1d AGENTS.md) && echo MIRROR_OK",
+  "description": "Remove the subtitle mention from both docs"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:45:03 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\src\shared\Modules\Config.luau has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:45:03 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+updated CLAUDE.md
+updated AGENTS.md
+MIRROR_OK
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:05 PM</sup>
+
+Releasing the Studio lease (another session is waiting), then the final checks.
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:05 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "instance_id": "instance:fbt-vvw",
+  "action": "release"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:07 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "& \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json | Out-Null; \"sourcemap exit: $LASTEXITCODE\"; git diff --check -- src/game/client/Controllers/IntroHoleController.luau src/game/server/Systems/IntroHoleSystem.luau src/shared/Modules/Config.luau CLAUDE.md AGENTS.md; \"diff-check exit: $LASTEXITCODE\"; git status --short"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:07 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__check_luau</code></summary>
+
+```json
+{
+  "paths": [
+    "src/game/client/Controllers/IntroHoleController.luau",
+    "src/game/server/Systems/IntroHoleSystem.luau",
+    "src/shared/Modules/Config.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:45:07 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"released":true}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:45:08 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+sourcemap exit: 0
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/shared/Modules/Config.luau', LF will be replaced by CRLF the next time Git touches it
+diff-check exit: 0
+ M .cc-history/2026-12-10_133156_also-make-some-tweaks-when-were-falling_1519ed04.md
+ M .cc-history/2026-12-10_133406_and-for-the-lobby-i-think-we-should-kind_e3294400.md
+ M .cc-history/2026-12-10_134033_make-the-meat-rats-a-bit-smaller-and-mak_585dbae3.md
+ M .cc-history/2026-12-10_134357_The-enemy-is-still-a-bit-too-fast-and-th_217d65d9.md
+ M AGENTS.md
+ M CLAUDE.md
+ M src/shared/Modules/Config.luau
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:45:10 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"checked":["src/game/client/Controllers/IntroHoleController.luau","src/game/server/Systems/IntroHoleSystem.luau","src/shared/Modules/Config.luau"],"errors":0,"warnings":0,"inRequiredModules":{"problems":1,"files":1},"ms":2038}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:12 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:12 PM</sup>
+
+The two controller and system files don't show as modified, so someone may have committed them mid-session. Let me check.
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:13 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "git log --oneline -5; git log -1 --stat --format=\"%h %an %s\" -- src/game/client/Controllers/IntroHoleController.luau; git show HEAD:src/game/client/Controllers/IntroHoleController.luau | Select-String -Pattern \"landingPoint|settings.Impact\" | Select-Object -First 3"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:45:13 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+Exit code 255
+2f3de3c Tweaks
+dc68268 Behind_Tweaks
+d1e6e55 Lengthen the slide and document crouch, slide, stance, settings, and the lobby UI
+dab2cc8 tweaks
+497869d Tweaks
+2f3de3c Zenokei Tweaks
+
+ .../client/Controllers/IntroHoleController.luau    | 80 ++++++++--------------
+ 1 file changed, 29 insertions(+), 51 deletions(-)
+
+local function landingPoint(fall: Fall): Vector3
+	fall.character:PivotTo(CFrame.new(landingPoint(fall)) * CFrame.Angles(0, fall.landingYaw, 0))
+	task.spawn(fadeIn, fall, settings.Impact, LAND_BLUR_NAME)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:16 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:16 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "git diff --stat; git diff -U1 -- src/shared/Modules/Config.luau | Select-Object -First 60"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/10/2026, 1:45:17 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+warning: in the working copy of '.cc-history/2026-12-10_133156_also-make-some-tweaks-when-were-falling_1519ed04.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.cc-history/2026-12-10_133406_and-for-the-lobby-i-think-we-should-kind_e3294400.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.cc-history/2026-12-10_133829_some-areas-of-the-map-the-tvs-are-HUGE-w_08ed9dd0.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.cc-history/2026-12-10_134033_make-the-meat-rats-a-bit-smaller-and-mak_585dbae3.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.cc-history/2026-12-10_134357_The-enemy-is-still-a-bit-too-fast-and-th_217d65d9.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working 
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:30 PM</sup>
+
+
+---
+
+## Assistant <sup>12/10/2026, 1:45:33 PM</sup>
+
+I've made all three changes and tested them in a game-place playtest.
+
+**Faster fall:** the drop down the level shaft now takes about 1.3 s instead of 2.85 s. The speed goes from 50 to 130 studs/s (it was 24 to 58). I also shortened a few things to fit the shorter fall: the screen clears from black in 0.35 s instead of 0.7 s, and the spin is 150° instead of 200°.
+
+**Black on impact:** the fall now ends exactly on the floor. On that frame the screen cuts to black and the splash plays, along with the existing flesh squelch. The screen stays black for 0.8 s, then fades in over 1.4 s with a blur to show the level, and then the HUD slides in. The camera now keeps looking down, so you see the floor rush up before the cut. Before, it levelled out before landing.
+
+**Level name:** the Boiled One level is now **"Channel 228"**. In Doctor Nowhere's *The Boiled One Phenomenon*, he is called PHEN-228 and lives inside a hijacked TV broadcast that he comes out of through televisions. The group that tracks him is Ephrata-228. That fits a maze full of TVs he crawls out of.
+
+**Test results** (checked every 50 ms on the client):
+- The fall went from the shaft top to the floor in about 1.3 s.
+- The screen went fully black and the splash sound appeared in the same sample the body reached the floor.
+- It held black for 0.8 s, faded in over about 1.4 s, then the HUD showed.
+- The level card showed "Channel 228" correctly.
+
+**Changed files:**
+- **[IntroHoleController.luau](src/game/client/Controllers/IntroHoleController.luau):** the new landing. It shares one fade-in with the sewer wake-up.
+- **[IntroHoleSystem.luau](src/game/server/Systems/IntroHoleSystem.luau):** the server's timing for the descent now matches the new end point.
+- **[Config.luau](src/shared/Modules/Config.luau):** `Config.IntroHole.Level` has a new `Impact` block for the black hold, fade and blur, plus `ImpactPitchDegrees`. I removed `ReleaseHeight`, `LandSpeed`, `LookUpStart`, `LandLockSeconds` and `HudDelaySeconds`, which nothing uses any more.
+- **CLAUDE.md and AGENTS.md:** updated to match.
+
+**Subtitle:** I also tried the subtitle "The Hijacked Broadcast" under the name, then took it out. It shows as small grey text, and the blood drips on the card can grow over it. To bring it back, set `Subtitle` on the level in `Config.Maps.Levels.FleshWorld`.
+
+**Git:** your "Tweaks" commit (`2f3de3c`) picked up most of this while I was working, including the subtitle I later removed. Removing the subtitle and the matching docs line are the only parts not committed, and I haven't committed them.
+
+The Index still calls the monster "The Crawler". I can rename that too if you want it to match the lore.
+
+Sources:
+- [TV Tropes: The Boiled One Phenomenon](https://tvtropes.org/pmwiki/pmwiki.php/WebVideo/TheBoiledOnePhenomenon)
+- [Looper: Is The Boiled One Phenomenon Real?](https://www.looper.com/1691478/the-boiled-one-phenomenon-real)
 
 
 ---

@@ -13,6 +13,7 @@ local function lobbyControllers(): { Controller }
 		require(Controllers:WaitForChild("SettingsController")),
 		require(Controllers:WaitForChild("IntroController")),
 		require(Controllers:WaitForChild("MusicController")),
+		require(Controllers:WaitForChild("LobbyMonstersController")),
 		require(Controllers:WaitForChild("FootstepsController")),
 		require(Controllers:WaitForChild("MenuButtonsController")),
 		require(Controllers:WaitForChild("MenuPanelsController")),
