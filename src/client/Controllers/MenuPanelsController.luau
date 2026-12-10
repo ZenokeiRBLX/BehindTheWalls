@@ -16,9 +16,7 @@ local MenuPanelsController = {}
 
 local UI = Config.Lobby.Ui
 local GENERATED_ATTRIBUTE = "Generated"
-local CARD_STROKE = 0.86
-local CARD_HOVER_STROKE = 0.55
-local LOCKED_STROKE = 0.92
+local LOCKED_MEDAL_TRANSPARENCY = 0.6
 
 type IndexEntry = {
 	key: string?,
@@ -72,8 +70,7 @@ local function setText(parent: Instance?, name: string, value: string)
 	end
 end
 
-local function setImage(card: Instance?, holderName: string, image: string?, fallbackName: string?)
-	local holder = child(card, holderName, "GuiObject")
+local function setImage(holder: Instance?, image: string?, fallbackName: string?)
 	local picture = child(holder, "Image", "ImageLabel")
 	local shown = image ~= nil and image ~= ""
 	if picture then
@@ -86,29 +83,15 @@ local function setImage(card: Instance?, holderName: string, image: string?, fal
 			fallback.Visible = not shown
 		end
 	end
+	return shown
 end
 
 local function hex(color: Color3): string
 	return string.format("#%02x%02x%02x", math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5))
 end
 
-local function hoverCard(card: GuiObject, rest: number)
-	local border = LobbyUi.findStroke(card)
-	if not border then
-		return
-	end
-	border.Transparency = rest
-	table.insert(connections, card.MouseEnter:Connect(function()
-		LobbyUi.tween(border, UI.HoverSeconds, { Transparency = math.min(CARD_HOVER_STROKE, rest) })
-	end))
-	table.insert(connections, card.MouseLeave:Connect(function()
-		LobbyUi.tween(border, UI.HoverSeconds, { Transparency = rest })
-	end))
-end
-
 local function buildSlider(row: GuiObject, key: string, definition: SettingsSchema.Definition, content: ScrollingFrame)
 	setText(row, "Label", string.upper(definition.Label))
-	setText(row, "Hint", definition.Hint or "")
 	local value = child(row, "Value", "TextLabel")
 	local track = child(row, "Track", "GuiObject")
 	local fill = child(track, "Fill", "GuiObject")
@@ -150,7 +133,7 @@ local function buildSlider(row: GuiObject, key: string, definition: SettingsSche
 		dragging = true
 		dragInput = if touch then input else nil
 		content.ScrollingEnabled = false
-		LobbyUi.tween(knob, UI.PressSeconds, { Size = UDim2.fromOffset(knobSize.X.Offset + 4, knobSize.Y.Offset + 4) })
+		LobbyUi.tween(knob, UI.PressSeconds, { Size = UDim2.fromOffset(knobSize.X.Offset + 6, knobSize.Y.Offset + 6) })
 		setFromX(input.Position.X)
 	end))
 	table.insert(connections, UserInputService.InputChanged:Connect(function(input)
@@ -169,31 +152,18 @@ local function buildSlider(row: GuiObject, key: string, definition: SettingsSche
 			stop()
 		end
 	end))
-	table.insert(connections, hit.MouseEnter:Connect(function()
-		LobbyUi.tween(track, UI.HoverSeconds, { BackgroundTransparency = 0.7 })
-	end))
-	table.insert(connections, hit.MouseLeave:Connect(function()
-		LobbyUi.tween(track, UI.HoverSeconds, { BackgroundTransparency = 0.82 })
-	end))
 end
 
 local function buildToggle(row: GuiObject, key: string, definition: SettingsSchema.Definition)
 	setText(row, "Label", string.upper(definition.Label))
-	setText(row, "Hint", definition.Hint or "")
-	local value = child(row, "Value", "TextLabel")
 	local switch = child(row, "Switch", "GuiButton")
 	if not switch then
 		return
 	end
 	local first = true
 	table.insert(disconnects, PlayerSettings.observe(key, function(current)
-		local on = current >= 0.5
-		LobbyUi.setSwitch(switch, on, if first then 0 else nil)
+		LobbyUi.setSwitch(switch, current >= 0.5, if first then 0 else nil)
 		first = false
-		if value then
-			value.Text = SettingsSchema.format(key, current)
-			value.TextTransparency = if on then 0 else UI.TertiaryTransparency
-		end
 	end))
 	for _, connection in LobbyUi.bindButton(switch, function()
 		PlayerSettings.set(key, if PlayerSettings.isOn(key) then 0 else 1)
@@ -212,9 +182,6 @@ local function bindSettings(panel: GuiObject)
 	clearGenerated(content)
 	local order = 0
 	for _, section in SettingsSchema.sections() do
-		order += 1
-		local header = clone(templates, "Section", content, order)
-		setText(header, "Label", string.upper(section.Title))
 		for _, key in section.Keys do
 			local definition = SettingsSchema.definition(key)
 			if not definition then
@@ -315,70 +282,57 @@ local function entityEntries(): ({ IndexEntry }, number)
 	return entries, found
 end
 
-local function fillIndexCard(card: GuiObject, entry: IndexEntry?, kind: string, number: number)
+local function fillIndexCard(card: GuiObject, entry: IndexEntry?)
 	local settings = Config.Index
 	local unlocked = entry ~= nil and entry.key ~= nil
 	local label = child(card, "Name", "TextLabel")
 	if label then
 		label.Text = if unlocked and entry then string.upper(entry.name) else settings.LockedName
-		label.TextTransparency = if unlocked then 0 else UI.TertiaryTransparency
+		label.TextTransparency = if unlocked then 0 else UI.DisabledTransparency
 	end
-	setText(card, "Kind", ("%s %02d"):format(string.upper(kind), number))
-	local thumb = child(card, "Thumb", "GuiObject")
-	setText(thumb, "Number", if unlocked then ("%02d"):format(number) else "?")
-	setImage(card, "Thumb", if unlocked and entry then entry.image else nil, nil)
 	local description = child(card, "Description", "TextLabel")
 	if description then
 		description.Text = if unlocked and entry then entry.description else settings.LockedDescription
 	end
-	local lock = child(card, "Lock", "GuiObject")
-	if lock then
-		lock.Visible = not unlocked
+	local shown = setImage(card, if unlocked and entry then entry.image else nil, nil)
+	local inset = if shown then -212 else -56
+	for _, name in { "Name", "Description" } do
+		local sized = child(card, name, "TextLabel")
+		if sized then
+			sized.Size = UDim2.new(1, inset, sized.Size.Y.Scale, sized.Size.Y.Offset)
+		end
 	end
-	local chips = child(card, "Chips", "GuiObject")
-	local rarity = child(chips, "Rarity", "TextLabel")
+	local meta = child(card, "Meta", "GuiObject")
+	if meta then
+		meta.Visible = unlocked
+	end
+	local rarity = child(meta, "Rarity", "TextLabel")
 	local rarityName = if entry then entry.rarity else nil
 	local rarityInfo = if rarityName then (Config.Maps.Rarities :: any)[rarityName] else nil
 	if rarity then
 		rarity.Visible = rarityInfo ~= nil
 		if rarityInfo and rarityName then
-			local color: Color3 = rarityInfo.Color
 			rarity.Text = string.upper(rarityName)
-			rarity.TextColor3 = color
-			rarity.BackgroundColor3 = color
-			rarity.BackgroundTransparency = 0.86
-			local border = LobbyUi.findStroke(rarity)
-			if border then
-				border.Color = color
-				border.Transparency = 0.45
-			end
+			rarity.TextColor3 = rarityInfo.Color
 		end
 	end
-	local stat = child(chips, "Stat", "TextLabel")
+	local stat = child(meta, "Stat", "TextLabel")
 	if stat then
-		local shown = unlocked and entry ~= nil and entry.statLabel ~= nil and entry.statValue ~= nil
-		stat.Visible = shown
-		if shown and entry then
+		local hasStat = unlocked and entry ~= nil and entry.statLabel ~= nil and entry.statValue ~= nil
+		stat.Visible = hasStat
+		if hasStat and entry then
 			stat.RichText = true
-			stat.Text = ('<font transparency="0.45">%s</font>  <font color="%s">%s</font>'):format(
+			stat.Text = ('<font transparency="%s">%s</font> <font color="%s">%s</font>'):format(
+				tostring(UI.SoftTransparency),
 				entry.statLabel :: string,
 				hex(entry.statColor or UI.TextColor),
 				entry.statValue :: string
 			)
 		end
 	end
-	hoverCard(card, if unlocked then CARD_STROKE else LOCKED_STROKE)
 end
 
-local function renderIndexSection(
-	content: Instance,
-	templates: Instance,
-	title: string,
-	kind: string,
-	entries: { IndexEntry },
-	teasers: number,
-	order: number
-): number
+local function renderIndexSection(content: Instance, templates: Instance, title: string, entries: { IndexEntry }, teasers: number, order: number): number
 	table.sort(entries, function(a, b)
 		if a.order ~= b.order then
 			return a.order < b.order
@@ -396,14 +350,14 @@ local function renderIndexSection(
 		count += 1
 		local card = clone(templates, "Card", grid, count)
 		if card then
-			fillIndexCard(card, entry, kind, count)
+			fillIndexCard(card, entry)
 		end
 	end
 	for _ = 1, teasers do
 		count += 1
 		local card = clone(templates, "Card", grid, count)
 		if card then
-			fillIndexCard(card, nil, kind, count)
+			fillIndexCard(card, nil)
 		end
 	end
 	return count
@@ -420,8 +374,8 @@ local function renderIndex()
 	clearGenerated(content)
 	local levels, levelsFound = levelEntries()
 	local entities, entitiesFound = entityEntries()
-	local total = renderIndexSection(content, templates, settings.LevelsTitle, settings.LevelKind, levels, settings.Teasers.Levels, 1)
-	total += renderIndexSection(content, templates, settings.EntitiesTitle, settings.EntityKind, entities, settings.Teasers.Entities, 3)
+	local total = renderIndexSection(content, templates, settings.LevelsTitle, levels, settings.Teasers.Levels, 1)
+	total += renderIndexSection(content, templates, settings.EntitiesTitle, entities, settings.Teasers.Entities, 3)
 	setText(panel, "Status", settings.StatusFormat:format(levelsFound + entitiesFound, total))
 end
 
@@ -451,23 +405,13 @@ local function bindShop(panel: GuiObject)
 			continue
 		end
 		card.Name = item.Key
-		local priced = item.Price > 0
 		setText(card, "Name", string.upper(item.Name))
-		setText(card, "Description", item.Description)
-		setText(child(card, "Price", "GuiObject"), "Amount", if priced then settings.PriceFormat:format(item.Price) else settings.NoPriceText)
-		setImage(card, "Thumb", item.Image, "Gem")
-		local thumb = child(card, "Thumb", "GuiObject")
-		local tag = child(thumb, "Tag", "TextLabel")
-		if tag then
-			tag.Text = settings.TemplateTag
-			tag.Visible = not priced
-		end
+		setImage(child(card, "Thumb", "GuiObject"), item.Image, nil)
 		local buy = child(card, "Buy", "TextButton")
 		if buy then
-			buy.Text = settings.UnavailableText
+			buy.Text = if item.Price > 0 then settings.PriceFormat:format(item.Price) else settings.UnavailableText
 			buy.Active = false
 		end
-		hoverCard(card, CARD_STROKE)
 	end
 	renderBalance()
 end
@@ -475,25 +419,15 @@ end
 local function renderBadgeState(card: GuiObject, badgeId: number)
 	local settings = Config.Badges
 	local state = child(card, "State", "TextLabel")
-	local icon = child(card, "Icon", "GuiObject")
-	local medal = child(icon, "Medal", "ImageLabel")
+	local medal = child(child(card, "Icon", "GuiObject"), "Medal", "ImageLabel")
 	local earned = earnedBadges[badgeId] == true
 	if state then
 		state.Text = if badgeId <= 0 then settings.TemplateText elseif earned then settings.EarnedText else settings.LockedText
 		state.TextColor3 = if earned then UI.SuccessColor else UI.TextColor
-		state.TextTransparency = if earned then 0 else 0.4
-		local border = LobbyUi.findStroke(state)
-		if border then
-			border.Color = if earned then UI.SuccessColor else UI.TextColor
-			border.Transparency = if earned then 0.35 else UI.StrokeTransparency
-		end
+		state.TextTransparency = if earned then 0 else UI.SoftTransparency
 	end
 	if medal then
-		medal.ImageTransparency = if earned then 0 else 0.55
-	end
-	local label = child(card, "Name", "TextLabel")
-	if label then
-		label.TextTransparency = if earned or badgeId <= 0 then 0 else UI.SecondaryTransparency
+		medal.ImageTransparency = if earned then 0 else LOCKED_MEDAL_TRANSPARENCY
 	end
 end
 
@@ -524,9 +458,8 @@ local function bindBadges(panel: GuiObject)
 		card.Name = badge.Key
 		setText(card, "Name", string.upper(badge.Name))
 		setText(card, "Description", badge.Description)
-		setImage(card, "Icon", badge.Image, "Medal")
+		setImage(child(card, "Icon", "GuiObject"), badge.Image, "Medal")
 		renderBadgeState(card, badge.BadgeId)
-		hoverCard(card, CARD_STROKE)
 		if badge.BadgeId > 0 then
 			local list = cards[badge.BadgeId] or {}
 			table.insert(list, card)

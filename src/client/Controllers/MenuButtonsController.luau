@@ -1,4 +1,3 @@
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,23 +15,15 @@ local PANEL_SUFFIXES = { "Frame", "_Frame", "Panel", "_Panel", "Menu", "_Menu", 
 local HOVER_ICON_TILT = 6
 local POP_IN_SPIN = 14
 local POP_IN_BATCH_GAP = 1
-local SELECTED_TINT = 0.16
-local CLOSER_HOVER_TRANSPARENCY = 0.88
 
 type ButtonState = {
 	button: GuiButton,
 	scale: UIScale,
 	icon: GuiObject?,
-	stroke: UIStroke?,
-	title: TextLabel?,
 	baseRotation: number,
 	baseIconRotation: number,
 	tiltDirection: number,
 	baseBackgroundColor: Color3,
-	baseBackgroundTransparency: number,
-	baseStrokeTransparency: number,
-	baseStrokeThickness: number,
-	baseTitleTransparency: number,
 	hovered: boolean,
 	pressed: boolean,
 	idleResumeAt: number,
@@ -125,34 +116,17 @@ local function isSelected(state: ButtonState): boolean
 end
 
 local function applyLook(state: ButtonState, seconds: number)
-	local button = state.button
 	local hovered = state.hovered
-	local selected = isSelected(state)
-	local lit = hovered or selected
 	local scale = if state.pressed then MENU.PressScale elseif hovered then MENU.HoverScale else 1
 	LobbyUi.tween(state.scale, seconds, { Scale = scale })
 	if state.isCloser then
-		LobbyUi.tween(button, seconds, { BackgroundTransparency = if hovered then CLOSER_HOVER_TRANSPARENCY else state.baseBackgroundTransparency })
-	else
-		LobbyUi.tween(button, seconds, {
-			BackgroundColor3 = if selected then state.baseBackgroundColor:Lerp(UI.TextColor, SELECTED_TINT) else state.baseBackgroundColor,
-			BackgroundTransparency = if lit then math.max(state.baseBackgroundTransparency - 0.18, 0) else state.baseBackgroundTransparency,
-		})
+		return
 	end
-	local border = state.stroke
-	if border then
-		LobbyUi.tween(border, seconds, {
-			Transparency = if selected
-				then UI.SelectedStrokeTransparency
-				elseif hovered then math.min(UI.HoverStrokeTransparency, state.baseStrokeTransparency)
-				else state.baseStrokeTransparency,
-			Thickness = if selected then state.baseStrokeThickness + 0.5 else state.baseStrokeThickness,
-		})
-	end
-	local title = state.title
-	if title then
-		LobbyUi.tween(title, seconds, { TextTransparency = if lit then 0 else state.baseTitleTransparency })
-	end
+	LobbyUi.tween(state.button, seconds, {
+		BackgroundColor3 = if isSelected(state)
+			then state.baseBackgroundColor:Lerp(UI.TextColor, MENU.SelectedTint)
+			else state.baseBackgroundColor,
+	})
 	local icon = state.icon
 	if icon then
 		LobbyUi.tween(icon, seconds, {
@@ -323,23 +297,14 @@ local function bind(button: GuiButton, keyword: string?, isCloser: boolean)
 	end
 
 	local icon = if isCloser then nil else findIcon(button)
-	local border = LobbyUi.findStroke(button)
-	local title = button:FindFirstChild("Title")
-	local titleLabel = if title and title:IsA("TextLabel") then title else nil
 	local state: ButtonState = {
 		button = button,
 		scale = ensureScale(button),
 		icon = icon,
-		stroke = border,
-		title = titleLabel,
 		baseRotation = button.Rotation,
 		baseIconRotation = if icon then icon.Rotation else 0,
 		tiltDirection = if wobbleIndex % 2 == 0 then 1 else -1,
 		baseBackgroundColor = button.BackgroundColor3,
-		baseBackgroundTransparency = button.BackgroundTransparency,
-		baseStrokeTransparency = if border then border.Transparency else 1,
-		baseStrokeThickness = if border then border.Thickness else 1,
-		baseTitleTransparency = if titleLabel then titleLabel.TextTransparency else 0,
 		hovered = false,
 		pressed = false,
 		idleResumeAt = 0,
@@ -387,9 +352,8 @@ local function bind(button: GuiButton, keyword: string?, isCloser: boolean)
 end
 
 local function openerAt(position: Vector3): ButtonState?
-	local inset = GuiService:GetGuiInset()
-	local x = position.X - inset.X
-	local y = position.Y - inset.Y
+	local x = position.X
+	local y = position.Y
 	for _, state in bound do
 		if state.isCloser or not state.button.Visible then
 			continue

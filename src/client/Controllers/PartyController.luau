@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
 local Blink = require(ReplicatedStorage:WaitForChild("Blink"):WaitForChild("Client"))
@@ -13,13 +14,10 @@ local PARTY = Config.Lobby.Party
 local GUI_NAME = "PartyGui"
 local HUD_GUI_NAME = "ScreenGui"
 local HUD_LEAVE_BUTTON_NAME = "LeaveQueue"
+local PORTAL_FOLDER_NAME = "Portal"
 local DIFFICULTIES = { "Easy", "Normal", "Hard" }
 local GENERATED_ATTRIBUTE = "Generated"
-local DISABLED_TEXT_TRANSPARENCY = 0.55
-local TOAST_BACKGROUND = 0.12
-local TOAST_STROKE = 0.7
-local OPEN_SLOT_STROKE = 0.9
-local TOAST_REFERENCE = Vector2.new(900, 600)
+local TOAST_REFERENCE = Vector2.new(1100, 720)
 
 type PartyState = Blink.PartyStateData
 
@@ -39,14 +37,13 @@ local toastBase = UDim2.new()
 local sizeButtons: { [number]: TextButton } = {}
 local difficultyButtons: { [string]: TextButton } = {}
 local friendsToggle: GuiButton?
-local friendsValue: TextLabel?
-local roleLabel: TextLabel?
 local membersLabel: TextLabel?
 local memberList: GuiObject?
 local memberTemplate: TextLabel?
 local startButton: TextButton?
 local waitingLabel: TextLabel?
 local hudLeaveButton: GuiButton?
+local hiddenBillboard: BillboardGui?
 
 local function showToast(text: string)
 	local holder = toast
@@ -56,19 +53,15 @@ local function showToast(text: string)
 	end
 	toastToken += 1
 	local token = toastToken
-	local border = LobbyUi.findStroke(holder)
-	local bullet = holder:FindFirstChild("Bullet", true)
+	local border = LobbyUi.findStroke(label, "Outline")
 	local seconds = PARTY.ToastSeconds
 	LobbyUi.fitScale(holder).Scale = LobbyUi.fit(TOAST_REFERENCE)
 	label.Text = string.upper(text)
 	holder.Position = toastBase - UDim2.fromOffset(0, PARTY.ToastSlide)
-	LobbyUi.tween(holder, seconds, { Position = toastBase, BackgroundTransparency = TOAST_BACKGROUND })
+	LobbyUi.tween(holder, seconds, { Position = toastBase })
 	LobbyUi.tween(label, seconds, { TextTransparency = 0 })
 	if border then
-		LobbyUi.tween(border, seconds, { Transparency = TOAST_STROKE })
-	end
-	if bullet and bullet:IsA("GuiObject") then
-		LobbyUi.tween(bullet, seconds, { BackgroundTransparency = 0 })
+		LobbyUi.tween(border, seconds, { Transparency = 0 })
 	end
 	task.delay(PARTY.ToastHoldSeconds, function()
 		if token ~= toastToken or not holder.Parent then
@@ -76,36 +69,23 @@ local function showToast(text: string)
 		end
 		local style = Enum.EasingStyle.Quad
 		local direction = Enum.EasingDirection.In
-		LobbyUi.tween(holder, seconds, { Position = toastBase - UDim2.fromOffset(0, PARTY.ToastSlide), BackgroundTransparency = 1 }, style, direction)
+		LobbyUi.tween(holder, seconds, { Position = toastBase - UDim2.fromOffset(0, PARTY.ToastSlide) }, style, direction)
 		LobbyUi.tween(label, seconds, { TextTransparency = 1 }, style, direction)
 		if border then
 			LobbyUi.tween(border, seconds, { Transparency = 1 }, style, direction)
 		end
-		if bullet and bullet:IsA("GuiObject") then
-			LobbyUi.tween(bullet, seconds, { BackgroundTransparency = 1 }, style, direction)
-		end
 	end)
 end
 
-local function setSelected(button: TextButton?, selected: boolean)
+local function setSelected(button: TextButton?, selected: boolean, enabled: boolean)
 	if not button then
 		return
-	end
-	local selectedStroke = button:FindFirstChild("Selected")
-	if selectedStroke and selectedStroke:IsA("UIStroke") then
-		LobbyUi.tween(selectedStroke, UI.HoverSeconds, { Transparency = if selected then UI.SelectedStrokeTransparency else 1 })
 	end
 	LobbyUi.tween(button, UI.HoverSeconds, {
-		BackgroundTransparency = if selected then 0 else 1,
-		TextColor3 = if selected then UI.GlassColor else UI.TextColor,
+		BackgroundColor3 = if selected then UI.TextColor else UI.TileColor,
+		TextColor3 = if selected then UI.PanelColor else UI.TextColor,
+		TextTransparency = if selected or enabled then 0 else UI.DisabledTransparency,
 	})
-end
-
-local function setEnabledLook(button: TextButton?, enabled: boolean)
-	if not button then
-		return
-	end
-	LobbyUi.tween(button, UI.HoverSeconds, { TextTransparency = if enabled then 0 else DISABLED_TEXT_TRANSPARENCY })
 end
 
 local function wire(button: GuiButton, onActivated: () -> (), options: LobbyUi.ButtonOptions?)
@@ -149,34 +129,16 @@ local function renderMembers(state: PartyState)
 			existing:Destroy()
 		end
 	end
-	local slots = math.max(state.maxSize, #state.members)
-	for index = 1, slots do
-		local name = state.members[index]
+	for index, name in state.members do
+		local host = index == 1
 		local chip = template:Clone()
 		chip.Name = "Member_" .. index
 		chip.LayoutOrder = index
+		chip.Text = string.upper(name)
+		chip.TextColor3 = if host then UI.PanelColor else UI.TextColor
+		chip.BackgroundColor3 = if host then UI.TextColor else UI.TileColor
 		chip.Visible = true
 		chip:SetAttribute(GENERATED_ATTRIBUTE, true)
-		local border = LobbyUi.findStroke(chip)
-		if name then
-			local host = index == 1
-			chip.Text = string.upper(name)
-			chip.TextColor3 = if host then UI.GlassColor else UI.TextColor
-			chip.TextTransparency = 0
-			chip.BackgroundColor3 = UI.TextColor
-			chip.BackgroundTransparency = if host then 0 else 0.9
-			if border then
-				border.Transparency = if host then UI.SelectedStrokeTransparency else UI.StrokeTransparency
-			end
-		else
-			chip.Text = PARTY.OpenSlotText
-			chip.TextColor3 = UI.TextColor
-			chip.TextTransparency = UI.TertiaryTransparency
-			chip.BackgroundTransparency = 1
-			if border then
-				border.Transparency = OPEN_SLOT_STROKE
-			end
-		end
 		chip.Parent = list
 	end
 end
@@ -190,22 +152,13 @@ local function applyState(state: PartyState)
 	}
 
 	for index, button in sizeButtons do
-		setSelected(button, state.active and index == state.maxSize)
-		setEnabledLook(button, state.isHost)
+		setSelected(button, state.active and index == state.maxSize, state.isHost)
 	end
 	for name, button in difficultyButtons do
-		setSelected(button, state.active and name == state.difficulty)
-		setEnabledLook(button, state.isHost)
+		setSelected(button, state.active and name == state.difficulty, state.isHost)
 	end
 	if friendsToggle then
 		LobbyUi.setSwitch(friendsToggle, state.active and state.friendsOnly)
-	end
-	if friendsValue then
-		friendsValue.Text = if state.friendsOnly then "ON" else "OFF"
-		friendsValue.TextTransparency = if state.friendsOnly then 0 else UI.TertiaryTransparency
-	end
-	if roleLabel then
-		roleLabel.Text = if state.isHost then PARTY.HostText else PARTY.GuestText
 	end
 	if membersLabel then
 		membersLabel.Text = PARTY.MembersFormat:format(#state.members, state.maxSize)
@@ -261,9 +214,36 @@ local function refit()
 	end
 end
 
+local function findBillboard(portalId: number): BillboardGui?
+	local folder = Workspace:FindFirstChild(PORTAL_FOLDER_NAME)
+	if not folder then
+		return nil
+	end
+	for _, model in folder:GetChildren() do
+		if tonumber(string.match(model.Name, "%d+")) == portalId then
+			return model:FindFirstChildWhichIsA("BillboardGui", true)
+		end
+	end
+	return nil
+end
+
+local function hideBillboard(portalId: number?)
+	local target = if portalId then findBillboard(portalId) else nil
+	local previous = hiddenBillboard
+	if previous and previous ~= target then
+		previous.Enabled = true
+	end
+	if target then
+		target.Enabled = false
+	end
+	hiddenBillboard = target
+end
+
 local function refreshPanel()
 	local state = currentState
-	setPanelVisible(state ~= nil and state.active and state.countdown == 0 and MenuButtonsController.getOpenPanel() == nil)
+	local inParty = state ~= nil and state.active and state.countdown == 0
+	setPanelVisible(inParty and MenuButtonsController.getOpenPanel() == nil)
+	hideBillboard(if inParty and state then state.portalId else nil)
 end
 
 local function onPartyState(state: PartyState)
@@ -322,7 +302,7 @@ local function bindGui(gui: ScreenGui)
 				end
 				pendingSettings.maxSize = index
 				sendSettings()
-			end, { stroke = LobbyUi.findStroke(button, "Stroke") })
+			end)
 		end
 	end
 
@@ -337,7 +317,7 @@ local function bindGui(gui: ScreenGui)
 				end
 				pendingSettings.difficulty = name
 				sendSettings()
-			end, { stroke = LobbyUi.findStroke(button, "Stroke") })
+			end)
 		end
 	end
 
@@ -353,11 +333,7 @@ local function bindGui(gui: ScreenGui)
 			sendSettings()
 		end, { scale = false })
 	end
-	local value = friendsRow and friendsRow:FindFirstChild("Value")
-	friendsValue = if value and value:IsA("TextLabel") then value else nil
 
-	local role = found:FindFirstChild("Role")
-	roleLabel = if role and role:IsA("TextLabel") then role else nil
 	local members = found:FindFirstChild("MembersLabel")
 	membersLabel = if members and members:IsA("TextLabel") then members else nil
 	local list = found:FindFirstChild("MemberList")
@@ -383,13 +359,6 @@ local function bindGui(gui: ScreenGui)
 	local leave = found:FindFirstChild("LeaveButton")
 	if leave and leave:IsA("TextButton") then
 		wire(leave, function()
-			Blink.PartyLeave.Fire()
-		end)
-	end
-
-	local exit = found:FindFirstChild("ExitButton")
-	if exit and exit:IsA("GuiButton") then
-		wire(exit, function()
 			Blink.PartyLeave.Fire()
 		end)
 	end
@@ -453,6 +422,7 @@ function PartyController.stop()
 	table.clear(disconnects)
 	table.clear(sizeButtons)
 	table.clear(difficultyButtons)
+	hideBillboard(nil)
 	currentState = nil
 	pendingSettings = nil
 	hudLeaveButton = nil

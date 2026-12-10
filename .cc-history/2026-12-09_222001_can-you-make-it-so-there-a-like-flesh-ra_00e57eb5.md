@@ -6,8 +6,8 @@
 | **Session ID** | `00e57eb5-2805-4c46-bae4-8953eae7e89f` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/9/2026, 10:20:01 PM |
-| **Last Updated** | 12/9/2026, 10:51:42 PM |
-| **Messages** | 352 |
+| **Last Updated** | 12/9/2026, 10:52:46 PM |
+| **Messages** | 375 |
 
 ---
 
@@ -6260,6 +6260,370 @@ CLAUDE.md:55:FleshPotController`, `
 ```
 
 </details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:51:59 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:00 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\CLAUDE.md",
+  "old_string": "`Controllers.Game.FleshPotController`, and `Controllers.Game.MonsterController`",
+  "new_string": "`Controllers.Game.FleshPotController`, `Controllers.Game.VerminController`, and `Controllers.Game.MonsterController`"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:01 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\CLAUDE.md",
+  "old_string": "`FleshPotController`, `MonsterController`), mounted at",
+  "new_string": "`FleshPotController`, `VerminController`, `MonsterController`), mounted at"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:09 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\CLAUDE.md",
+  "old_string": "while `Boiling` is false the pumping eases down to `IdleScale` and `IdleSpeed`.\n",
+  "new_string": "while `Boiling` is false the pumping eases down to `IdleScale` and `IdleSpeed`.\n- The Flesh World vermin are `src/game/client/Controllers/VerminController.luau`, tuned by `Config.Vermin`: client-only flesh rats and flies around the camera in any map tagged `VerminHabitat` (`HabitatTag`), with nothing replicated and no collision; every part is anchored in a local `Workspace.VerminLocal` folder and moved on `Heartbeat` with `Workspace:BulkMoveTo`. The edit-mode recipe `assets/signal-maze/vermin-v15.luau` (described in `VERMIN-V15.md`) tags `ServerStorage.Maps.SignalMaze`, builds the Studio-owned `ReplicatedStorage.Assets.Vermin.FleshRat` template (one skinned `MeshPart` with 19 nested bones: `Root`, `Spine`, `Chest`, `Neck`, `Head`, `Tail1..6`, and two per leg, a `CenterOffset` attribute, and a tinted `FleshSkin` copy), creates the `SoundService` templates (`Rat_Squeak_1..4`, `Rat_Splash_1..3`, `Fly_Buzz`, `Fly_Pass_1..3`), and replaces each `MoodFX` `Motes` emitter with a sparse `Flakes` emitter that plays an 8 by 8 flipbook of a tumbling skin flake (the `GroundMist` volumes were moved out to `ServerStorage.SignalMaze_MistBackup`). The controller reads the habitat's floor from its `Floor` child and measures the terrain water level with a ray at the camera every `WaterSeconds`: when the water is deeper than `Rats.Draft` the rats swim at the surface, otherwise they run on the floor. Up to `Rats.Count` rats surface `SpawnRadius` from the camera (sometimes as a `Pack` with followers), wander and pause to sniff, steer with a centre ray and two whisker rays against the map's collidable parts, squeak and bolt at `Speeds.Flee` from a player within `Flee.PlayerRadius` or a `Monster`-tagged model that is not `Hidden` within `Flee.MonsterRadius`, and dive under wh
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:11 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\AGENTS.md",
+  "old_string": "`Controllers.Game.FleshPotController`, and `Controllers.Game.MonsterController`",
+  "new_string": "`Controllers.Game.FleshPotController`, `Controllers.Game.VerminController`, and `Controllers.Game.MonsterController`"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:12 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\AGENTS.md",
+  "old_string": "`FleshPotController`, `MonsterController`), mounted at",
+  "new_string": "`FleshPotController`, `VerminController`, `MonsterController`), mounted at"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:20 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\AGENTS.md",
+  "old_string": "while `Boiling` is false the pumping eases down to `IdleScale` and `IdleSpeed`.\n",
+  "new_string": "while `Boiling` is false the pumping eases down to `IdleScale` and `IdleSpeed`.\n- The Flesh World vermin are `src/game/client/Controllers/VerminController.luau`, tuned by `Config.Vermin`: client-only flesh rats and flies around the camera in any map tagged `VerminHabitat` (`HabitatTag`), with nothing replicated and no collision; every part is anchored in a local `Workspace.VerminLocal` folder and moved on `Heartbeat` with `Workspace:BulkMoveTo`. The edit-mode recipe `assets/signal-maze/vermin-v15.luau` (described in `VERMIN-V15.md`) tags `ServerStorage.Maps.SignalMaze`, builds the Studio-owned `ReplicatedStorage.Assets.Vermin.FleshRat` template (one skinned `MeshPart` with 19 nested bones: `Root`, `Spine`, `Chest`, `Neck`, `Head`, `Tail1..6`, and two per leg, a `CenterOffset` attribute, and a tinted `FleshSkin` copy), creates the `SoundService` templates (`Rat_Squeak_1..4`, `Rat_Splash_1..3`, `Fly_Buzz`, `Fly_Pass_1..3`), and replaces each `MoodFX` `Motes` emitter with a sparse `Flakes` emitter that plays an 8 by 8 flipbook of a tumbling skin flake (the `GroundMist` volumes were moved out to `ServerStorage.SignalMaze_MistBackup`). The controller reads the habitat's floor from its `Floor` child and measures the terrain water level with a ray at the camera every `WaterSeconds`: when the water is deeper than `Rats.Draft` the rats swim at the surface, otherwise they run on the floor. Up to `Rats.Count` rats surface `SpawnRadius` from the camera (sometimes as a `Pack` with followers), wander and pause to sniff, steer with a centre ray and two whisker rays against the map's collidable parts, squeak and bolt at `Speeds.Flee` from a player within `Flee.PlayerRadius` or a `Monster`-tagged model that is not `Hidden` within `Flee.MonsterRadius`, and dive under wh
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:20 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\CLAUDE.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:20 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\CLAUDE.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:20 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\CLAUDE.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:21 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\AGENTS.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:21 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\AGENTS.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:21 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\AGENTS.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:22 PM</sup>
+
+Docs are updated in both mirrors; running the final repo checks now.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:24 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "& \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json | Out-Null; \"sourcemap exit: $LASTEXITCODE\"; git diff --check; \"diff-check exit: $LASTEXITCODE\"; git status --short; $a = Get-Content CLAUDE.md | Select-Object -Skip 1; $b = Get-Content AGENTS.md | Select-Object -Skip 1; \"mirror differences: \" + @(Compare-Object $a $b).Count",
+  "description": "Validate the Rojo tree, check whitespace, list the worktree, and confirm the two guidance files still mirror each other"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:25 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+sourcemap exit: 0
+warning: in the working copy of '.cc-history/2026-11-18_165517_Okay-now-make-it-so-the-main-game-the-cu_a1f3c6d4.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.cc-history/2026-12-09_222001_can-you-make-it-so-there-a-like-flesh-ra_00e57eb5.md', LF will be replaced by CRLF the next time Git touches it
+diff-check exit: 0
+ M .cc-history/2026-11-18_165517_Okay-now-make-it-so-the-main-game-the-cu_a1f3c6d4.md
+ M .cc-history/2026-12-09_222001_can-you-make-it-so-there-a-like-flesh-ra_00e57eb5.md
+ M AGENTS.md
+ M CLAUDE.md
+mirror differences: 0
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:26 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:28 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git log --oneline -4 && git show --stat --format=\"%h %s\" HEAD | head -30 && git ls-files assets/signal-maze/VERMIN-V15.md src/game/client/Controllers/VerminController.luau && git branch --show-current",
+  "description": "See which recent commit picked up the vermin files"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:28 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+0fa3fec Tweaks
+4af8e85 test
+097b8ee Tweaks
+0fc8d2d Bring the monster documentation up to date with the crawl, climb, and hearing code
+0fa3fec Tweaks
+
+ ...now-make-it-so-the-main-game-the-cu_a1f3c6d4.md | 989 ++++++++++++++++++++-
+ ...ou-give-the-monster-a-way-better-te_5962aa9f.md | 180 +++-
+ ...ou-make-it-so-there-a-like-flesh-ra_00e57eb5.md | 777 +++++++++++++++-
+ assets/monster/boiled-one-v2/GeometryA.luau        |   2 +-
+ assets/monster/boiled-one-v2/GeometryB.luau        |   2 +-
+ assets/monster/boiled-one-v2/GeometryC.luau        |   2 +-
+ assets/monster/boiled-one-v2/GeometryD.luau        |   2 +-
+ assets/signal-maze/README.md                       |   2 +-
+ assets/signal-maze/VERMIN-V15.md                   |  41 +
+ src/client/Controllers/MenuButtonsController.luau  |  27 +-
+ src/client/Controllers/PartyController.luau        |  16 +-
+ 11 files changed, 2024 insertions(+), 16 deletions(-)
+assets/signal-maze/VERMIN-V15.md
+src/game/client/Controllers/VerminController.luau
+feature
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:35 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:38 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\donte\\.claude\\projects\\c--Users-donte-Documents-BehindTheWalls\\memory\\game-place-playtest-workflow.md",
+  "old_string": "**Why:** a first playtest silently ran old code until the staged changes were deployed.",
+  "new_string": "Straight into the Flesh World (2026-12-09): after the skip vote and wake-up, run on the server with `vm: game`: `MapSystem.activate(\"FleshWorld\")` if `getActive().key` differs (the level is rolled by rarity), `MapSystem.setPlayerMap(player, key)`, then `character:PivotTo(active.entry + Vector3.new(0, 4, 0))`; `pcall(MonsterSystem.stop)` first keeps the Boiled One from killing a parked test character. The awake character's `Ragdolled` attribute is `false`, not nil, so wait on `~= true`.\n\n**Why:** a first playtest silently ran old code until the staged changes were deployed."
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:52:38 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\memory\game-place-playtest-workflow.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:52:46 PM</sup>
+
+The Flesh World now has flesh rats and flies, the floating dust is a flipbook of tumbling skin flakes, and the smoke is gone. A final playtest ran with no script errors.
+
+- **Rats:** up to nine live around you at a time. The level is flooded about 1.3 studs deep, so they swim at the surface rather than run; on a dry floor the same code makes them run. They wander, stop to sniff, travel in small packs, and squeak and bolt when you or the monster get close. In the test a rat went from idle to about 15 studs a second when I stood next to it, then settled back to wandering.
+- **Flies:** dark swarms buzz over the boiling pot (ten circling it in the test) and at roughly every fourth TV, where they land and crawl on the glass. A lone fly is also meant to whip past your face now and then with a buzz; I did not see that one fire in the test.
+- **Debris:** each of the 85 dust emitters is now a sparse flipbook flake emitter (64 frames of a ragged flake turning over). They are lit by the scene, so they only show up in a screen's glow or your flashlight, and there are a quarter as many as before.
+- **Smoke:** I first turned the ground mist well down, then your other session removed it outright at your request. The 169 mist volumes are kept in `ServerStorage.SignalMaze_MistBackup` if you want the subtle version back.
+
+Both rats and flies are client-only, with no collision. The Studio side (rat mesh, sounds, flake emitters) is already applied in the game place.
+
+Your recent "Tweaks" commits already picked up the controller, config, recipe and its doc. The only uncommitted changes of mine are the matching notes in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
+
+I left the flashlight beam's own dust motes alone, since they belong to the flashlight rather than the map.
+
+Tuning is under `Config.Vermin` in [Config.luau](src/shared/Modules/Config.luau), and the build is described in [VERMIN-V15.md](assets/signal-maze/VERMIN-V15.md).
 
 
 ---

@@ -8,7 +8,7 @@ local GeometryB = require(script.GeometryB)
 local GeometryC = require(script.GeometryC)
 local GeometryD = require(script.GeometryD)
 
-local MESH_ID = ""
+local MESH_ID = "135502941116660"
 local BUILD_VERSION = 2
 local MODEL_NAME = "Boiled_One"
 local MESH_NAME = "The Boiled One"
@@ -320,12 +320,14 @@ return function(mode: "preview" | "upload" | "apply", options: { [string]: any }
 	}
 	if mode == "upload" then
 		local mesh = toEditable(bindFrames(sourceMesh))
+		local creatorId = if type(opts.creatorId) == "number" then opts.creatorId else game.CreatorId
+		local isGroup = if type(opts.creatorType) == "string"
+			then opts.creatorType == "Group"
+			else game.CreatorType == Enum.CreatorType.Group
 		local ok, result, assetId = pcall(function()
 			return AssetService:CreateAssetAsync(mesh, Enum.AssetType.Mesh, {
-				CreatorId = game.CreatorId,
-				CreatorType = if game.CreatorType == Enum.CreatorType.Group
-					then Enum.AssetCreatorType.Group
-					else Enum.AssetCreatorType.User,
+				CreatorId = creatorId,
+				CreatorType = if isGroup then Enum.AssetCreatorType.Group else Enum.AssetCreatorType.User,
 				Name = "BoiledOne_V2",
 				Description = "Boiled One monster mesh with the version 2 UV atlas and the original 49 bone skin.",
 			})

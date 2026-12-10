@@ -17,6 +17,9 @@ local EPSILON = 0.001
 local NOISE_SEED_PITCH = 17.3
 local NOISE_SEED_YAW = 41.9
 local NOISE_SEED_ROLL = 73.1
+local NOISE_SEED_RUMBLE = 211.7
+local FOOTFALL_MEAN = 2 / math.pi
+local FOOTFALL_GAIN = 1.8
 local TWO_PI = math.pi * 2
 local SENSITIVITY_SETTING = "LookSensitivity"
 local FOV_SETTING = "FieldOfView"
@@ -34,6 +37,7 @@ local connections: { RBXScriptConnection } = {}
 local characterConnections: { RBXScriptConnection } = {}
 local hiddenParts: { BasePart } = {}
 local visibleParts: { BasePart } = {}
+local slideParts: { BasePart } = {}
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
 castParams.RespectCanCollide = true
@@ -64,6 +68,9 @@ local breathPhase = 0
 local exertion = 0
 local shakeAmount = 0
 local shakeFade = 0
+local slideActive = false
+local slideBlend = 0
+local sprintLean = 0
 
 local function damp(current: number, target: number, speed: number, dt: number): number
 	return current + (target - current) * (1 - math.exp(-speed * dt))
@@ -100,12 +107,21 @@ local function isVisiblePart(part: BasePart): boolean
 	return table.find(Config.Camera.VisibleParts, part.Name) ~= nil
 end
 
+local function isSlidePart(part: BasePart): boolean
+	if part:FindFirstAncestorOfClass("Accessory") then
+		return false
+	end
+	return table.find(Config.Camera.Slide.VisibleParts, part.Name) ~= nil
+end
+
 local function trackPart(descendant: Instance)
 	if not descendant:IsA("BasePart") or descendant.Name == "HumanoidRootPart" then
 		return
 	end
 	if isVisiblePart(descendant) then
 		table.insert(visibleParts, descendant)
+	elseif isSlidePart(descendant) then
+		table.insert(slideParts, descendant)
 	else
 		table.insert(hiddenParts, descendant)
 	end
@@ -118,6 +134,7 @@ local function watchCharacter(character: Model?)
 	table.clear(characterConnections)
 	table.clear(hiddenParts)
 	table.clear(visibleParts)
+	table.clear(slideParts)
 	castParams.FilterDescendantsInstances = if character then { character } else {}
 	if not character then
 		return
@@ -140,6 +157,10 @@ local function watchCharacter(character: Model?)
 		if visibleIndex then
 			table.remove(visibleParts, visibleIndex)
 		end
+		local slideIndex = table.find(slideParts, descendant)
+		if slideIndex then
+			table.remove(slideParts, slideIndex)
+		end
 	end))
 end
 
@@ -149,6 +170,10 @@ local function setBodyVisibility(hidden: boolean)
 	end
 	for _, part in visibleParts do
 		part.LocalTransparencyModifier = 0
+	end
+	local slideHidden = if hidden then 1 - slideBlend else 0
+	for _, part in slideParts do
+		part.LocalTransparencyModifier = slideHidden
 	end
 end
 
@@ -358,22 +383,33 @@ local function update(dt: number)
 	end
 	stepSpring(impact, settings.Impact.Stiffness, settings.Impact.Damping, dt)
 
-	local sprintBob = settings.Bob.Sprint
+	local bob = settings.Bob
+	local sprintBob = bob.Sprint
+	local slideSettings = settings.Slide
 	local sprintBlend = math.clamp((planarSpeed - walkSpeed) / math.max(Config.Movement.SprintSpeed - walkSpeed, 1), 0, 1)
-	local bobScale = 1 + (sprintBob.Scale - 1) * sprintBlend
-	local stride = settings.Bob.StrideStuds + (sprintBob.StrideStuds - settings.Bob.StrideStuds) * sprintBlend
-	local moveRatio = if grounded then math.clamp(planarSpeed / walkSpeed, 0, 1) * bobScale else 0
-	bobWeight = damp(bobWeight, moveRatio, settings.Bob.Smoothing, dt)
+	slideBlend = damp(slideBlend, if slideActive then 1 else 0, slideSettings.Smoothing, dt)
+	sprintLean = damp(sprintLean, if grounded then sprintBlend * (1 - slideBlend) else 0, sprintBob.LeanSmoothing, dt)
+	local stride = bob.StrideStuds + (sprintBob.StrideStuds - bob.StrideStuds) * sprintBlend
+	local moveRatio = if grounded then math.clamp(planarSpeed / walkSpeed, 0, 1) * (1 - slideBlend) else 0
+	bobWeight = damp(bobWeight, moveRatio, bob.Smoothing, dt)
 	bobPhase = (bobPhase + planarSpeed * dt * math.pi / math.max(stride, 0.1)) % (TWO_PI * 2)
 	local motion = PlayerSettings.get(MOTION_SETTING)
 	local bobAmount = bobWeight * motion
+	local softWave = math.sin(bobPhase * 2)
+	local hardWave = (math.abs(math.sin(bobPhase)) - FOOTFALL_MEAN) * FOOTFALL_GAIN
+	local stepWave = softWave + (hardWave - softWave) * sprintBlend * sprintBob.Snap
+	local swayWave = math.cos(bobPhase)
+	local bobHeight = bob.Height + (sprintBob.Height - bob.Height) * sprintBlend
+	local bobSway = bob.Sway + (sprintBob.Sway - bob.Sway) * sprintBlend
+	local bobPitchDegrees = bob.PitchDegrees + (sprintBob.PitchDegrees - bob.PitchDegrees) * sprintBlend
+	local bobRollDegrees = bob.RollDegrees + (sprintBob.RollDegrees - bob.RollDegrees) * sprintBlend
 	local bobOffset = Vector3.new(
-		math.cos(bobPhase) * settings.Bob.Sway * bobAmount,
-		(math.sin(bobPhase * 2) * settings.Bob.Height * bobAmount) + impact.position * motion,
+		swayWave * bobSway * bobAmount,
+		(stepWave * bobHeight * bobAmount) + impact.position * motion,
 		0
 	)
-	local bobPitch = math.sin(bobPhase * 2) * math.rad(settings.Bob.PitchDegrees) * bobAmount
-	local bobRoll = math.cos(bobPhase) * math.rad(settings.Bob.RollDegrees) * bobAmount
+	local bobPitch = stepWave * math.rad(bobPitchDegrees) * bobAmount - math.rad(sprintBob.LeanDegrees) * sprintLean * motion
+	local bobRoll = swayWave * math.rad(bobRollDegrees) * bobAmount + math.rad(slideSettings.RollDegrees) * slideBlend * motion
 
 	local yawRotation = CFrame.Angles(0, yaw, 0)
 	local localVelocity = yawRotation:VectorToObjectSpace(velocity)
@@ -398,9 +434,11 @@ local function update(dt: number)
 	shakeAmount = math.max(shakeAmount - shakeFade * dt, 0)
 	local shakeTime = elapsed * settings.Shake.Speed
 	local shakeStrength = if PlayerSettings.isOn(SHAKE_SETTING) then shakeAmount else 0
+	local rumbleTime = elapsed * slideSettings.RumbleSpeed
+	local rumble = if PlayerSettings.isOn(SHAKE_SETTING) then math.rad(slideSettings.RumbleDegrees) * slideBlend else 0
 	local shake = CFrame.Angles(
-		math.noise(shakeTime, NOISE_SEED_PITCH) * shakeStrength,
-		math.noise(shakeTime, NOISE_SEED_YAW) * shakeStrength,
+		math.noise(shakeTime, NOISE_SEED_PITCH) * shakeStrength + math.noise(rumbleTime, NOISE_SEED_RUMBLE) * rumble,
+		math.noise(shakeTime, NOISE_SEED_YAW) * shakeStrength + math.noise(rumbleTime, NOISE_SEED_RUMBLE + NOISE_SEED_YAW) * rumble * 0.5,
 		math.noise(shakeTime, NOISE_SEED_ROLL) * shakeStrength * settings.Shake.RollScale
 	)
 
@@ -413,8 +451,10 @@ local function update(dt: number)
 		* shake
 	camera.Focus = CFrame.new(eye)
 
-	local speedBoost = math.clamp((planarSpeed - walkSpeed) / walkSpeed, 0, 1) * settings.SpeedFovBoost
-	fieldOfView = damp(fieldOfView, PlayerSettings.get(FOV_SETTING) + speedBoost, settings.FovSmoothing, dt)
+	local sprintFov = settings.SprintFov
+	local fovTarget = PlayerSettings.get(FOV_SETTING) + (sprintFov.Boost * sprintBlend + slideSettings.FovBoost * slideBlend) * motion
+	local fovSpeed = if fovTarget > fieldOfView then sprintFov.RiseSmoothing else sprintFov.FallSmoothing
+	fieldOfView = damp(fieldOfView, fovTarget, fovSpeed, dt)
 	camera.FieldOfView = fieldOfView
 
 	local faceCamera = alive and not (humanoid :: Humanoid).Sit
@@ -472,6 +512,12 @@ function FirstPersonCameraController.snap()
 	impact.position = 0
 	impact.velocity = 0
 	shakeAmount = 0
+	slideBlend = 0
+	sprintLean = 0
+end
+
+function FirstPersonCameraController.setSlide(active: boolean)
+	slideActive = active
 end
 
 function FirstPersonCameraController.setExertion(value: number)

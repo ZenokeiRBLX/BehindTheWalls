@@ -4,9 +4,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
+
 local FootstepsController = {}
 
 local STRIDE_LENGTH = 4.4
+local STRIDE_REFERENCE_SPEED = 16
+local STANCE_CROUCH = "Crouch"
+local STANCE_SLIDE = "Slide"
 local MIN_MOVE_SPEED = 1
 local STEP_PITCH_MIN = 0.965
 local STEP_PITCH_JITTER = 0.1
@@ -197,7 +202,15 @@ local function stepMaterial(entry: TrackedCharacter): Enum.Material
 end
 
 local function playStep(entry: TrackedCharacter)
-	FootstepsController.playStepAt(entry.rootPart, stepMaterial(entry))
+	local crouched = entry.character:GetAttribute(Config.Stance.Attribute) == STANCE_CROUCH
+	local volumeScale = if crouched then Config.Stance.Footsteps.CrouchVolume else nil
+	FootstepsController.playStepAt(entry.rootPart, stepMaterial(entry), volumeScale)
+end
+
+local function strideLength(rootPart: BasePart): number
+	local velocity = rootPart.AssemblyLinearVelocity
+	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+	return STRIDE_LENGTH * math.clamp(speed / STRIDE_REFERENCE_SPEED, 1, Config.Stance.Footsteps.SprintStrideScale)
 end
 
 local function playLanding(entry: TrackedCharacter)
@@ -284,14 +297,16 @@ local function onHeartbeat()
 		local delta = position - entry.lastPosition
 		entry.lastPosition = position
 
-		if not isWalking(entry.humanoid, rootPart) then
+		local sliding = entry.character:GetAttribute(Config.Stance.Attribute) == STANCE_SLIDE
+		if sliding or not isWalking(entry.humanoid, rootPart) then
 			entry.distanceSinceStep = 0
 			continue
 		end
 
 		entry.distanceSinceStep += Vector3.new(delta.X, 0, delta.Z).Magnitude
-		if entry.distanceSinceStep >= STRIDE_LENGTH then
-			entry.distanceSinceStep -= STRIDE_LENGTH
+		local stride = strideLength(rootPart)
+		if entry.distanceSinceStep >= stride then
+			entry.distanceSinceStep -= stride
 			playStep(entry)
 		end
 	end

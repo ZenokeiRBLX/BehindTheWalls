@@ -172,6 +172,7 @@ Queue.Reliable[12] = table.create(256)
 Queue.Reliable[14] = table.create(256)
 Queue.Reliable[15] = table.create(256)
 Queue.Reliable[16] = table.create(256)
+Queue.Reliable[17] = table.create(256)
 export type Difficulty = ("Easy" | "Normal" | "Hard")
 export type PartySettings = { maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean }
 export type PartyStateData = { active: boolean, isHost: boolean, portalId: number, maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean, countdown: number, members: { string } }
@@ -328,6 +329,13 @@ function SerdesFunctions.ReadEVENT_SettingChange(): ({ key: string, value: numbe
 	return Value
 end
 
+function SerdesFunctions.ReadEVENT_StanceChange(): (number)
+	-- Read BLOCK: 1 bytes
+	local BLOCK_START = Read(1)
+	local Value = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	return Value
+end
+
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
@@ -398,6 +406,9 @@ if not RunService:IsRunning() then
 		On = NOOP
 	},
 	SettingChange = {
+		On = NOOP
+	},
+	StanceChange = {
 		On = NOOP
 	},
 	})
@@ -571,6 +582,16 @@ Reliable.OnServerEvent:Connect(function(Player: Player, Buffer: buffer, Instance
 					warn("[Blink]: Event queue of \"SettingChange\" exceeded 256, did you forget to implement a listener?")
 				end
 				table.insert(Queue.Reliable[16], {Player, Value} :: {any})
+			end
+		elseif Index == 17 then
+			local Value: number = SerdesFunctions.ReadEVENT_StanceChange()
+			if Events.Reliable[17] ~= nil then
+				task.spawn(Events.Reliable[17], Player, Value)
+			else
+				if #Queue.Reliable[17] > 256 then
+					warn("[Blink]: Event queue of \"StanceChange\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[17], {Player, Value} :: {any})
 			end
 		end
 	end
@@ -1023,6 +1044,20 @@ local Returns = table.freeze({
 			return function (): ()
 				if Events.Reliable[16] == Listener then
 					Events.Reliable[16] = nil
+				end
+			end
+		end
+	},
+	StanceChange = {
+		On = function(Listener: (Player: Player, Value: number) -> ()): () -> ()
+			Events.Reliable[17] = Listener
+			for Index, Arguments in Queue.Reliable[17] do
+				task.spawn(Listener, table.unpack(Arguments))
+			end
+			Queue.Reliable[17] = {}
+			return function (): ()
+				if Events.Reliable[17] == Listener then
+					Events.Reliable[17] = nil
 				end
 			end
 		end

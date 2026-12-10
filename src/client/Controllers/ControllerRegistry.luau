@@ -30,6 +30,7 @@ local function gameControllers(): { Controller }
 		require(Controllers:WaitForChild("TeleportHudController")),
 		require(Game:WaitForChild("FirstPersonCameraController")),
 		require(Game:WaitForChild("SprintController")),
+		require(Game:WaitForChild("StanceController")),
 		require(Game:WaitForChild("CutsceneController")),
 		require(Game:WaitForChild("FlashlightController")),
 		require(Game:WaitForChild("HudController")),

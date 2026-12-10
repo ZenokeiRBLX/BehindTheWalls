@@ -13,8 +13,6 @@ local HOVER_SOUND = "UI_HIGHLIGHT"
 local CLICK_SOUND = "UI_CLICK"
 
 export type ButtonOptions = {
-	stroke: UIStroke?,
-	hoverStroke: number?,
 	scale: boolean?,
 	silent: boolean?,
 	enabled: (() -> boolean)?,
@@ -105,9 +103,6 @@ end
 
 function LobbyUi.bindButton(button: GuiButton, onActivated: (() -> ())?, options: ButtonOptions?): { RBXScriptConnection }
 	local settings: ButtonOptions = options or {}
-	local border = settings.stroke or LobbyUi.findStroke(button)
-	local baseTransparency = if border then border.Transparency else 1
-	local hoverTransparency = settings.hoverStroke or UI.HoverStrokeTransparency
 	local scale: UIScale? = nil
 	if settings.scale ~= false then
 		local existing = button:FindFirstChild("Press")
@@ -120,37 +115,40 @@ function LobbyUi.bindButton(button: GuiButton, onActivated: (() -> ())?, options
 			scale = created
 		end
 	end
+	local hovered = false
 	local function isEnabled(): boolean
 		return settings.enabled == nil or settings.enabled()
 	end
+	local function rest(): number
+		return if hovered and isEnabled() then UI.HoverScale else 1
+	end
 	local connections: { RBXScriptConnection } = {}
 	table.insert(connections, button.MouseEnter:Connect(function()
+		hovered = true
 		if not isEnabled() then
 			return
 		end
 		if not settings.silent then
 			LobbyUi.playSound(HOVER_SOUND)
 		end
-		if border then
-			LobbyUi.tween(border, UI.HoverSeconds, { Transparency = math.min(hoverTransparency, border.Transparency) })
+		if scale then
+			LobbyUi.tween(scale, UI.HoverSeconds, { Scale = UI.HoverScale })
 		end
 	end))
 	table.insert(connections, button.MouseLeave:Connect(function()
-		if border then
-			LobbyUi.tween(border, UI.HoverSeconds, { Transparency = baseTransparency })
-		end
+		hovered = false
 		if scale then
 			LobbyUi.tween(scale, UI.HoverSeconds, { Scale = 1 })
 		end
 	end))
 	table.insert(connections, button.MouseButton1Down:Connect(function()
 		if scale and isEnabled() then
-			LobbyUi.tween(scale, UI.PressSeconds, { Scale = 0.96 }, Enum.EasingStyle.Quad)
+			LobbyUi.tween(scale, UI.PressSeconds, { Scale = UI.PressScale }, Enum.EasingStyle.Quad)
 		end
 	end))
 	table.insert(connections, button.MouseButton1Up:Connect(function()
 		if scale then
-			LobbyUi.tween(scale, UI.HoverSeconds, { Scale = 1 })
+			LobbyUi.tween(scale, UI.HoverSeconds, { Scale = rest() })
 		end
 	end))
 	table.insert(connections, button.Activated:Connect(function()
@@ -169,17 +167,13 @@ end
 
 function LobbyUi.setSwitch(switch: GuiButton, on: boolean, seconds: number?)
 	local duration = seconds or UI.HoverSeconds
+	LobbyUi.tween(switch, duration, { BackgroundColor3 = if on then UI.TextColor else UI.TrackColor })
 	local knob = switch:FindFirstChild("Knob")
-	LobbyUi.tween(switch, duration, { BackgroundTransparency = if on then 0 else 1 })
-	local border = LobbyUi.findStroke(switch)
-	if border then
-		LobbyUi.tween(border, duration, { Transparency = if on then 0 else 0.55 })
-	end
 	if knob and knob:IsA("GuiObject") then
+		local inset = (switch.Size.Y.Offset - knob.Size.Y.Offset) / 2
 		LobbyUi.tween(knob, duration, {
-			Position = if on then UDim2.new(1, -knob.Size.X.Offset - 5, 0.5, 0) else UDim2.new(0, 5, 0.5, 0),
-			BackgroundColor3 = if on then UI.GlassColor else UI.TextColor,
-			BackgroundTransparency = if on then 0 else 0.4,
+			Position = if on then UDim2.new(1, -knob.Size.X.Offset - inset, 0.5, 0) else UDim2.new(0, inset, 0.5, 0),
+			BackgroundColor3 = if on then UI.PanelColor else UI.TextColor,
 		})
 	end
 end

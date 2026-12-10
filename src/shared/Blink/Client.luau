@@ -332,6 +332,13 @@ function SerdesFunctions.WriteEVENT_SettingChange(Value: { key: string, value: n
 	buffer.writef32(SendBuffer, BLOCK_START + 2, Value.value)
 end
 
+function SerdesFunctions.WriteEVENT_StanceChange(Value: number): ()
+	-- Allocate BLOCK: 2 bytes
+	local BLOCK_START = Allocate(2)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 17)
+	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value)
+end
+
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
@@ -384,6 +391,9 @@ if not RunService:IsRunning() then
 		Fire = NOOP
 	},
 	SettingChange = {
+		Fire = NOOP
+	},
+	StanceChange = {
 		Fire = NOOP
 	},
 	})
@@ -650,6 +660,11 @@ local Returns = table.freeze({
 	SettingChange = {
 		Fire = function(Value: { key: string, value: number }): ()
 			SerdesFunctions.WriteEVENT_SettingChange(Value)
+		end
+	},
+	StanceChange = {
+		Fire = function(Value: number): ()
+			SerdesFunctions.WriteEVENT_StanceChange(Value)
 		end
 	},
 })

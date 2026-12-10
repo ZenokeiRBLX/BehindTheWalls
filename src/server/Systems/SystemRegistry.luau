@@ -26,6 +26,7 @@ local function gameSystems(): { System }
 		require(Game:WaitForChild("LivesSystem")),
 		require(Game:WaitForChild("GameSpawnSystem")),
 		require(Game:WaitForChild("FlashlightSystem")),
+		require(Game:WaitForChild("StanceSystem")),
 		require(Game:WaitForChild("MapSystem")),
 		require(Game:WaitForChild("IntroHoleSystem")),
 		require(Game:WaitForChild("MonsterSystem")),
