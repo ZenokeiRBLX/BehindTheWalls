@@ -44,8 +44,24 @@ type StatsPlan = {
 	rarity: boolean,
 }
 
+type ThemeView = {
+	settings: any,
+	nodes: { Instance },
+	backdrop: CanvasGroup?,
+	flash: Frame?,
+	static: ImageLabel?,
+	drips: { Frame },
+	heartbeat: Sound?,
+}
+
 type View = {
 	gui: ScreenGui,
+	root: Instance,
+	theme: ThemeView?,
+	titleGradient: UIGradient?,
+	titleGradientColor: ColorSequence,
+	titleStroke: UIStroke?,
+	titleStrokeColor: Color3,
 	icon: ImageLabel?,
 	caption: TextLabel?,
 	title: TextLabel?,
@@ -56,6 +72,13 @@ type View = {
 	ruleSize: UDim2,
 	faded: { Faded },
 	pulses: { Tween },
+}
+
+local VIGNETTE_EDGES = {
+	{ anchor = Vector2.new(0.5, 0), vertical = true, near = true },
+	{ anchor = Vector2.new(0.5, 1), vertical = true, near = false },
+	{ anchor = Vector2.new(0, 0.5), vertical = false, near = true },
+	{ anchor = Vector2.new(1, 0.5), vertical = false, near = false },
 }
 
 local isStarted = false
@@ -178,7 +201,7 @@ local function buildStats(root: Instance, caption: TextLabel?, title: TextLabel?
 	if existing then
 		existing:Destroy()
 	end
-	local accent = if caption then caption.TextColor3 else Config.Hud.AccentColor
+	local accent = Config.Hud.AccentColor
 	local captionFont = if caption then caption.FontFace else Font.new(FALLBACK_FONT, Enum.FontWeight.SemiBold)
 	local valueFont = Font.new(if title then title.FontFace.Family else FALLBACK_FONT, Enum.FontWeight.Bold)
 
@@ -296,6 +319,242 @@ local function buildStats(root: Instance, caption: TextLabel?, title: TextLabel?
 	}
 end
 
+local function themeFor(level: any): any
+	local settings = Config.LevelCard
+	local themes = settings.Themes :: any
+	return themes[level.CardTheme or settings.DefaultTheme] or themes[settings.DefaultTheme]
+end
+
+local function clearTheme(current: View)
+	local theme = current.theme
+	if not theme then
+		return
+	end
+	current.theme = nil
+	for _, node in theme.nodes do
+		node:Destroy()
+	end
+end
+
+local function applyThemeColors(current: View, theme: any)
+	local accent = theme.Accent or Config.Hud.AccentColor
+	if current.caption then
+		current.caption.TextColor3 = accent
+	end
+	if current.rule then
+		current.rule.BackgroundColor3 = theme.RuleColor or accent
+	end
+	local gradient = current.titleGradient
+	if gradient then
+		local colors = theme.TitleColors
+		gradient.Color = if colors then ColorSequence.new(colors[1], colors[2]) else current.titleGradientColor
+	end
+	local stroke = current.titleStroke
+	if stroke then
+		stroke.Color = theme.TitleStroke or current.titleStrokeColor
+	end
+	local stats = current.stats
+	if stats then
+		stats.divider.BackgroundColor3 = accent
+		stats.deathCaption.TextColor3 = accent
+		stats.rarityCaption.TextColor3 = accent
+	end
+end
+
+local function buildBackdrop(current: View, created: ThemeView, settings: any, played: number)
+	local group = Instance.new("CanvasGroup")
+	group.Name = "ThemeBackdrop"
+	group.Size = UDim2.fromScale(1, 1)
+	group.BackgroundTransparency = 1
+	group.GroupTransparency = 1
+	group.ZIndex = -3
+	local image = Instance.new("ImageLabel")
+	image.Name = "Texture"
+	image.AnchorPoint = Vector2.new(0.5, 0.5)
+	image.Position = UDim2.fromScale(0.5, 0.5)
+	image.Size = UDim2.fromScale(settings.Scale[1], settings.Scale[1])
+	image.BackgroundTransparency = 1
+	image.Image = settings.Image
+	image.ImageColor3 = settings.Color
+	image.ImageTransparency = settings.Transparency
+	image.ScaleType = Enum.ScaleType.Crop
+	image.Parent = group
+	for _, edge in VIGNETTE_EDGES do
+		local depth = settings.VignetteDepth[if edge.vertical then 2 else 1]
+		local shade = newFrame("Vignette", group, settings.VignetteColor, 0)
+		shade.AnchorPoint = edge.anchor
+		shade.Position = UDim2.fromScale(edge.anchor.X, edge.anchor.Y)
+		shade.Size = if edge.vertical then UDim2.fromScale(1, depth) else UDim2.fromScale(depth, 1)
+		shade.ZIndex = 2
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = if edge.vertical then 90 else 0
+		fade.Transparency = fadeSequence(
+			if edge.near then { { 0, 0 }, { 0.5, 0.45 }, { 1, 1 } } else { { 0, 1 }, { 0.5, 0.45 }, { 1, 0 } }
+		)
+		fade.Parent = shade
+	end
+	group.Parent = current.root
+	created.backdrop = group
+	table.insert(created.nodes, group)
+	local card = Config.LevelCard
+	tween(group, settings.FadeSeconds, { GroupTransparency = 0 }, Enum.EasingStyle.Quad)
+	tween(image, card.HoldSeconds + card.FadeSeconds, {
+		Size = UDim2.fromScale(settings.Scale[2], settings.Scale[2]),
+	}, Enum.EasingStyle.Linear)
+	task.spawn(function()
+		local beat = settings.PulseSeconds
+		local strong = settings.Transparency - settings.PulseAmount
+		local soft = settings.Transparency - settings.PulseAmount * 0.55
+		while token == played and image.Parent do
+			tween(image, beat * 0.1, { ImageTransparency = strong }, Enum.EasingStyle.Quad)
+			task.wait(beat * 0.1)
+			tween(image, beat * 0.2, { ImageTransparency = settings.Transparency }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.wait(beat * 0.2)
+			tween(image, beat * 0.1, { ImageTransparency = soft }, Enum.EasingStyle.Quad)
+			task.wait(beat * 0.1)
+			tween(image, beat * 0.4, { ImageTransparency = settings.Transparency }, Enum.EasingStyle.Sine)
+			task.wait(beat * 0.6)
+		end
+	end)
+end
+
+local function buildTheme(current: View, theme: any, played: number)
+	local created: ThemeView = { settings = theme, nodes = {}, drips = {} }
+	current.theme = created
+	if theme.Backdrop then
+		buildBackdrop(current, created, theme.Backdrop, played)
+	end
+	local static = theme.Static
+	if static then
+		local image = Instance.new("ImageLabel")
+		image.Name = "ThemeStatic"
+		image.Size = UDim2.fromScale(1, 1)
+		image.BackgroundTransparency = 1
+		image.Image = static.Image
+		image.ImageRectSize = Vector2.new(static.Frame, static.Frame)
+		image.ImageTransparency = 1
+		image.ScaleType = Enum.ScaleType.Stretch
+		image.ZIndex = -2
+		image.Parent = current.root
+		created.static = image
+		table.insert(created.nodes, image)
+	end
+	local flash = theme.Flash
+	if flash then
+		local frame = newFrame("ThemeFlash", current.root, flash.Color, 1)
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.ZIndex = -1
+		created.flash = frame
+		table.insert(created.nodes, frame)
+	end
+	local audio = theme.Audio
+	local template = if audio and audio.HeartbeatName then SoundService:FindFirstChild(audio.HeartbeatName) else nil
+	if template and template:IsA("Sound") then
+		local sound = template:Clone()
+		sound.Name = "LevelCardHeartbeat"
+		sound.Looped = true
+		sound.Volume = 0
+		sound.Parent = SoundService
+		sound:Play()
+		tween(sound, 0.8, { Volume = audio.HeartbeatVolume }, Enum.EasingStyle.Quad)
+		created.heartbeat = sound
+		table.insert(created.nodes, sound)
+	end
+end
+
+local function startDrips(current: View, created: ThemeView, settings: any)
+	local rule = current.rule
+	if not rule or not rule.Parent then
+		return
+	end
+	local height = current.gui.AbsoluteSize.Y
+	for index = 1, settings.Count do
+		local along = (index - 0.5 + random:NextNumber(-0.35, 0.35)) / settings.Count
+		local width = random:NextInteger(settings.Width[1], settings.Width[2])
+		local length = math.floor(random:NextNumber(settings.Length[1], settings.Length[2]) * height)
+		local seconds = random:NextNumber(settings.Seconds[1], settings.Seconds[2])
+		local drip = newFrame("Drip", rule, settings.Color, 0)
+		drip.AnchorPoint = Vector2.new(0.5, 0)
+		drip.Position = UDim2.fromScale(settings.Inset + (1 - 2 * settings.Inset) * along, 1)
+		drip.Size = UDim2.fromOffset(width, 0)
+		drip.ZIndex = rule.ZIndex
+		newCorner(drip, UDim.new(1, 0))
+		local bead = newFrame("Bead", drip, settings.Color, 0)
+		bead.AnchorPoint = Vector2.new(0.5, 1)
+		bead.Position = UDim2.new(0.5, 0, 1, 1)
+		bead.Size = UDim2.fromOffset(width + 2, 0)
+		bead.ZIndex = rule.ZIndex
+		newCorner(bead, UDim.new(1, 0))
+		table.insert(created.drips, drip)
+		table.insert(created.drips, bead)
+		table.insert(created.nodes, drip)
+		local delay = (index - 1) * settings.Stagger * random:NextNumber(0.4, 1)
+		task.delay(delay, function()
+			if drip.Parent then
+				tween(drip, seconds, { Size = UDim2.fromOffset(width, length) }, Enum.EasingStyle.Quad)
+				tween(bead, seconds * 0.5, { Size = UDim2.fromOffset(width + 2, width + 4) }, Enum.EasingStyle.Quad)
+			end
+		end)
+	end
+end
+
+local function hitTheme(current: View, played: number)
+	local created = current.theme
+	if not created then
+		return
+	end
+	local theme = created.settings
+	local flash = created.flash
+	if flash and theme.Flash then
+		flash.BackgroundTransparency = theme.Flash.Transparency
+		tween(flash, theme.Flash.Seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+	end
+	local static = created.static
+	local burst = theme.Static
+	if static and burst then
+		task.spawn(function()
+			local started = os.clock()
+			while token == played and static.Parent do
+				local alpha = (os.clock() - started) / math.max(burst.Seconds, 0.01)
+				if alpha >= 1 then
+					break
+				end
+				local frame = random:NextInteger(0, burst.Grid * burst.Grid - 1)
+				static.ImageRectOffset = Vector2.new(frame % burst.Grid, frame // burst.Grid) * burst.Frame
+				static.ImageTransparency = burst.Transparency + (1 - burst.Transparency) * alpha
+				task.wait(1 / burst.Fps)
+			end
+			if static.Parent then
+				static.ImageTransparency = 1
+			end
+		end)
+	end
+	local drips = theme.Drips
+	if drips then
+		later(drips.Delay, played, function()
+			if current.theme == created then
+				startDrips(current, created, drips)
+			end
+		end)
+	end
+end
+
+local function fadeTheme(current: View, seconds: number)
+	local created = current.theme
+	if not created then
+		return
+	end
+	if created.backdrop then
+		tween(created.backdrop, seconds, { GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	end
+	for _, drip in created.drips do
+		tween(drip, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	end
+	if created.heartbeat then
+		tween(created.heartbeat, seconds, { Volume = 0 }, Enum.EasingStyle.Quad)
+	end
+end
+
 local function trackStats(faded: { Faded }, stats: Stats)
 	track(faded, stats.divider, "BackgroundTransparency")
 	track(faded, stats.deathCaption, "TextTransparency")
@@ -328,6 +587,7 @@ local function concealStats(current: View)
 end
 
 local function conceal(current: View)
+	clearTheme(current)
 	for _, entry in current.faded do
 		(entry.instance :: any)[entry.property] = 1
 	end
@@ -363,8 +623,15 @@ local function bind(): View?
 	local caption = child(root, settings.CaptionName, "TextLabel")
 	local title = child(root, settings.TitleName, "TextLabel")
 	local rule = child(root, settings.RuleName, "GuiObject")
+	local titleGradient = if title then title:FindFirstChildOfClass("UIGradient") else nil
+	local titleStroke = if title then title:FindFirstChildOfClass("UIStroke") else nil
 	local created: View = {
 		gui = gui,
+		root = root,
+		titleGradient = titleGradient,
+		titleGradientColor = if titleGradient then titleGradient.Color else ColorSequence.new(Color3.new(1, 1, 1)),
+		titleStroke = titleStroke,
+		titleStrokeColor = if titleStroke then titleStroke.Color else Color3.new(0, 0, 0),
 		icon = child(root, settings.IconName, "ImageLabel"),
 		caption = caption,
 		title = title,
@@ -390,8 +657,8 @@ local function bind(): View?
 	return created
 end
 
-local function playHit(volumeScale: number)
-	local template = SoundService:FindFirstChild(Config.LevelCard.HitName)
+local function playNamed(name: string, volumeScale: number)
+	local template = SoundService:FindFirstChild(name)
 	if not template or not template:IsA("Sound") then
 		return
 	end
@@ -402,6 +669,10 @@ local function playHit(volumeScale: number)
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
+end
+
+local function playHit(volumeScale: number)
+	playNamed(Config.LevelCard.HitName, volumeScale)
 end
 
 local function flickerTitle(current: View, played: number)
@@ -449,6 +720,12 @@ local function typeTitle(current: View, played: number)
 	end)
 	playHit(settings.HitVolumeScale)
 	flickerTitle(current, played)
+	hitTheme(current, played)
+	local theme = current.theme
+	local audio = if theme then theme.settings.Audio else nil
+	if audio and audio.SquelchName then
+		playNamed(audio.SquelchName, audio.SquelchVolumeScale)
+	end
 end
 
 local function deathRange(level: any): (number?, number?)
@@ -603,6 +880,7 @@ local function revealStats(current: View, plan: StatsPlan, played: number)
 end
 
 local function fadeOut(current: View, seconds: number, played: number)
+	fadeTheme(current, seconds)
 	for _, entry in current.faded do
 		tween(entry.instance, seconds, { [entry.property] = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	end
@@ -636,8 +914,11 @@ function LevelCardController.play(mapKey: string): number
 		current.subtitle.Visible = (level.Subtitle or "") ~= ""
 	end
 	local plan = prepareStats(current, level)
+	local theme = themeFor(level)
+	applyThemeColors(current, theme)
 	conceal(current)
 	current.gui.Enabled = true
+	buildTheme(current, theme, played)
 
 	fadeIn(current, current.icon, settings.IconSeconds)
 	later(settings.CaptionDelay, played, function()

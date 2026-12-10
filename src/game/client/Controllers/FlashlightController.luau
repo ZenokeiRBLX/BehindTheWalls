@@ -54,24 +54,17 @@ type View = {
 	shining: boolean,
 	level: number,
 	near: number,
-	raise: number,
+	aim: CFrame?,
 	stowing: boolean,
+	stow: number,
 	litToken: number,
 	dipUntil: number,
 	bobPhase: number,
 	clock: number,
-	reach: number,
-	tuck: number,
-	equipQueued: boolean,
-	armParts: { BasePart },
-	armShown: number,
-	settled: boolean,
-	settledAt: number,
 }
 
 type ArmJoint = {
 	target: Instance,
-	part0: BasePart,
 	original: CFrame,
 }
 
@@ -80,8 +73,7 @@ local connections: { RBXScriptConnection } = {}
 local characterConnections: { RBXScriptConnection } = {}
 local hiddenHandleParts: { BasePart } = {}
 local view: View? = nil
-local armJoint: ArmJoint? = nil
-local offArmJoint: ArmJoint? = nil
+local armJoints: { ArmJoint } = {}
 local playerConnections: { [Player]: { RBXScriptConnection } } = {}
 local heldCharacters: { [Model]: { RBXScriptConnection } } = {}
 local snapTokens: { [Model]: number } = {}
@@ -126,11 +118,6 @@ local function approach(current: number, target: number, seconds: number, dt: nu
 		return math.min(current + step, target)
 	end
 	return math.max(current - step, target)
-end
-
-local function easeOut(alpha: number): number
-	local inverse = 1 - math.clamp(alpha, 0, 1)
-	return 1 - inverse * inverse * inverse
 end
 
 local function isHeldState(state: any): boolean
@@ -368,7 +355,7 @@ local function buildRig(): (BasePart, { Layer }, PointLight?, number)
 	if lensSettings.Brightness > 0 then
 		local back = Instance.new("Attachment")
 		back.Name = "LensLight"
-		back.CFrame = CFrame.new(0, 0, settings.LensLead + lensSettings.Back)
+		back.CFrame = CFrame.new(toVector(lensSettings.Offset))
 		back.Parent = rig
 		local light = Instance.new("PointLight")
 		light.Name = "Light"
@@ -511,98 +498,50 @@ local function handGrip(current: View): Vector3?
 	return hand.Position
 end
 
-local function restoreJoint(joint: ArmJoint?)
-	if not joint then
-		return
-	end
-	local target = joint.target
-	if target:IsA("Motor6D") then
-		target.C0 = joint.original
-	elseif target:IsA("Attachment") then
-		target.CFrame = joint.original
-	end
-end
-
-local function restoreArm()
-	local joint = armJoint
-	local offJoint = offArmJoint
-	armJoint = nil
-	offArmJoint = nil
-	restoreJoint(joint)
-	restoreJoint(offJoint)
-end
-
-local function findJoint(character: Model, name: string): ArmJoint?
-	local joint = character:FindFirstChild(name, true)
-	if joint and joint:IsA("Motor6D") and joint.Part0 then
-		return { target = joint, part0 = joint.Part0, original = joint.C0 }
-	elseif joint and joint:IsA("AnimationConstraint") then
-		local attachment = joint.Attachment0
-		local parent = if attachment then attachment.Parent else nil
-		if attachment and parent and parent:IsA("BasePart") then
-			return { target = attachment, part0 = parent, original = attachment.CFrame }
-		end
-	end
-	return nil
-end
-
-local function collectArm(character: Model, current: View)
-	restoreArm()
-	local settings = Config.Flashlight.Local.View
-	armJoint = findJoint(character, settings.ArmJointName)
-	local offJoint = findJoint(character, settings.OffArm.JointName)
-	if offJoint then
-		offArmJoint = offJoint
-		local lowered = offJoint.original * CFrame.new(toVector(settings.OffArm.Offset))
-		local target = offJoint.target
+local function restoreArms()
+	for _, joint in armJoints do
+		local target = joint.target
 		if target:IsA("Motor6D") then
-			target.C0 = lowered
+			target.C0 = joint.original
 		elseif target:IsA("Attachment") then
-			target.CFrame = lowered
+			target.CFrame = joint.original
 		end
 	end
-	table.clear(current.armParts)
-	for _, name in settings.ArmParts do
-		local part = character:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			table.insert(current.armParts, part)
+	table.clear(armJoints)
+end
+
+local function offsetArms(character: Model)
+	restoreArms()
+	local settings = Config.Flashlight.Local
+	local offset = CFrame.new(toVector(settings.ArmOffset))
+	for _, name in settings.ArmJointNames do
+		local joint = character:FindFirstChild(name, true)
+		if joint and joint:IsA("Motor6D") then
+			table.insert(armJoints, { target = joint, original = joint.C0 })
+			joint.C0 = joint.C0 * offset
+		elseif joint and joint:IsA("AnimationConstraint") then
+			local attachment = joint.Attachment0
+			if attachment then
+				table.insert(armJoints, { target = attachment, original = attachment.CFrame })
+				attachment.CFrame = attachment.CFrame * offset
+			end
 		end
 	end
 end
 
-local function lockArm(current: View, camera: Camera, gripTarget: Vector3)
-	local joint = armJoint
-	if not joint or not joint.target.Parent or not joint.part0.Parent then
-		return
+local function clampPitch(direction: Vector3, fallback: Vector3): Vector3
+	local settings = Config.Flashlight.Local
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	if flat.Magnitude < 0.001 then
+		flat = Vector3.new(fallback.X, 0, fallback.Z)
+		if flat.Magnitude < 0.001 then
+			flat = -Vector3.zAxis
+		end
 	end
-	local held = handGrip(current)
-	if not held then
-		return
-	end
-	local part0 = joint.part0
-	local target = joint.target
-	local now = if target:IsA("Motor6D") then part0.CFrame * target.C0 else (target :: Attachment).WorldCFrame
-	local relative = now:PointToObjectSpace(held)
-	local look = camera.CFrame.LookVector
-	local pitch = math.asin(math.clamp(look.Y, -1, 1)) * Config.Flashlight.Local.View.PitchFollow
-	local rotated = CFrame.fromAxisAngle(camera.CFrame.RightVector, pitch) * (part0.CFrame * joint.original).Rotation
-	local placed = rotated + (gripTarget - rotated:PointToWorldSpace(relative))
-	local frame = part0.CFrame:ToObjectSpace(placed)
-	if target:IsA("Motor6D") then
-		target.C0 = frame
-	else
-		(target :: Attachment).CFrame = frame
-	end
-end
-
-local function limitAim(look: Vector3, direction: Vector3): Vector3
-	local limit = math.rad(Config.Flashlight.Local.View.MaxAimDegrees)
-	local angle = math.acos(math.clamp(look:Dot(direction), -1, 1))
-	if angle <= limit or angle < 0.0001 then
-		return direction
-	end
-	local blended = look:Lerp(direction, limit / angle)
-	return if blended.Magnitude > 0.001 then blended.Unit else look
+	flat = flat.Unit
+	local pitch = math.asin(math.clamp(direction.Y, -1, 1))
+	pitch = math.clamp(pitch, math.rad(settings.PitchMinDegrees), math.rad(settings.PitchMaxDegrees))
+	return flat * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 end
 
 local function flickerScale(current: View, dt: number): number
@@ -664,66 +603,29 @@ local function updateView(dt: number)
 	current.clock += dt
 	local settings = Config.Flashlight.Local
 
-	local viewSettings = settings.View
-	local raiseSeconds = if current.stowing then viewSettings.StowSeconds else viewSettings.RaiseSeconds
-	current.raise = approach(current.raise, if current.stowing then 0 else 1, raiseSeconds, dt)
-	local raised = easeOut(current.raise)
-	local lowered = 1 - raised
-
 	local origin = camera.CFrame.Position
 	local cameraLook = camera.CFrame.LookVector
 	local look = beamLook(current, camera, dt)
 	local hit = castVisible(origin, look * settings.AimDistance)
 	local target = if hit then hit.Position else origin + look * settings.AimDistance
 
-	local lag = camera.CFrame:VectorToObjectSpace(look)
-	local bobShift = viewSettings.BobShift
-	local pace = math.clamp(planarSpeed() / math.max(Config.Movement.WalkSpeed, 1), 0, settings.Sway.BobSprintScale)
-	local baseGrip = toVector(viewSettings.Grip)
-	local tuckSettings = viewSettings.Tuck
-	local tuckLength = current.reach - baseGrip.Z + tuckSettings.Margin
-	local tuckOrigin = camera.CFrame:PointToWorldSpace(Vector3.new(baseGrip.X, baseGrip.Y, 0))
-	local tuckWanted = 0
-	if castVisible(origin, tuckOrigin - origin) then
-		tuckWanted = tuckSettings.Max
-	else
-		local ahead = castVisible(tuckOrigin, cameraLook * tuckLength)
-		if ahead then
-			tuckWanted = math.min(tuckLength - ahead.Distance, tuckSettings.Max)
-		end
-	end
-	current.tuck += (tuckWanted - current.tuck) * (1 - math.exp(-tuckSettings.Smoothing * dt))
-	local gripLocal = baseGrip
-		+ toVector(viewSettings.Lowered) * lowered
-		+ Vector3.new(0, -tuckSettings.Drop, 1) * current.tuck
-		+ Vector3.new(lag.X, lag.Y, 0) * viewSettings.SwayShift
-		+ Vector3.new(math.sin(current.bobPhase) * bobShift[1], math.abs(math.cos(current.bobPhase)) * bobShift[2], 0) * pace
-	local grip = camera.CFrame:PointToWorldSpace(gripLocal)
-	local toTarget = target - grip
-	local aimDirection = limitAim(cameraLook, if toTarget.Magnitude > 0.05 then toTarget.Unit else look)
-	local itemAim = CFrame.lookAt(grip, grip + aimDirection, camera.CFrame.UpVector)
-		* CFrame.Angles(-math.rad(viewSettings.LoweredPitchDegrees) * lowered, 0, 0)
+	local anchor = handGrip(current) or origin
+	local toTarget = target - anchor
+	local direction = if toTarget.Magnitude > 0.05 then toTarget.Unit else cameraLook
+	local wanted = CFrame.lookAt(anchor, anchor + clampPitch(direction, cameraLook))
+	local previous = current.aim
+	local aim = if previous and settings.AimSmoothing > 0
+		then previous.Rotation:Lerp(wanted.Rotation, 1 - math.exp(-settings.AimSmoothing * dt)) + anchor
+		else wanted
+	current.aim = aim
+	current.stow = if current.stowing then approach(current.stow, 1, settings.StowSeconds, dt) else 0
 
-	local character = Players.LocalPlayer.Character
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local lead = if root and root:IsA("BasePart") then root.AssemblyLinearVelocity * dt else Vector3.zero
-	lockArm(current, camera, grip + camera.CFrame:VectorToWorldSpace(toVector(viewSettings.HandOffset)) - lead)
-	if current.stowing or not current.settled then
-		current.armShown = 0
-	elseif current.clock - current.settledAt >= viewSettings.ArmShowDelay then
-		current.armShown = approach(current.armShown, 1, viewSettings.ArmShowSeconds, dt)
-	end
-	for _, part in current.armParts do
-		part.LocalTransparencyModifier = 1 - current.armShown
-	end
-
-	local lensPosition = grip
+	local lensPosition = anchor
 	local item = current.item
 	if item and item.Parent then
-		item:PivotTo(itemAim * toAngles(settings.ItemRotationDegrees))
-		local fade = if current.stowing then lowered else 0
+		item:PivotTo(aim * CFrame.new(toVector(settings.ItemOffset)) * toAngles(settings.ItemRotationDegrees))
 		for _, part in current.itemParts do
-			part.LocalTransparencyModifier = fade
+			part.LocalTransparencyModifier = current.stow
 		end
 		local lens = current.lens
 		if lens and lens.Parent then
@@ -766,7 +668,7 @@ local function updateView(dt: number)
 	local glowTransparency = 1 - current.level * (1 - settings.LensTransparency)
 	for _, part in current.glowParts do
 		part.Transparency = glowTransparency
-		part.LocalTransparencyModifier = 0
+		part.LocalTransparencyModifier = current.stow
 	end
 	updateHitLight(current, camera, hit, power * current.near, dt)
 
@@ -955,23 +857,17 @@ local function showView(): View?
 		shining = false,
 		level = 0,
 		near = 1,
-		raise = 0,
+		aim = nil,
 		stowing = false,
+		stow = 0,
 		litToken = 0,
 		dipUntil = 0,
 		bobPhase = 0,
 		clock = 0,
-		reach = if item and lens then (lens.WorldPosition - item:GetPivot().Position).Magnitude else 0,
-		tuck = 0,
-		equipQueued = false,
-		armParts = {},
-		armShown = 0,
-		settled = false,
-		settledAt = 0,
 	}
 	view = current
 	if character then
-		collectArm(character, current)
+		offsetArms(character)
 	end
 	if item then
 		item.Parent = camera
@@ -1026,7 +922,7 @@ local function hideView()
 	if current.lit then
 		tweenHud(false)
 	end
-	restoreArm()
+	restoreArms()
 	current.rig:Destroy()
 	current.hitPart:Destroy()
 	if current.dustPart then
@@ -1078,21 +974,6 @@ local function hideServerHandle(handle: Instance)
 	bindRender()
 end
 
-local function queueEquipLight(character: Model, current: View)
-	if current.lit or current.equipQueued or not Config.Flashlight.LightOnEquip then
-		return
-	end
-	current.equipQueued = true
-	local settings = Config.Flashlight.Local.View
-	task.delay(settings.RaiseSeconds * settings.LightAtRaise, function()
-		current.equipQueued = false
-		if view ~= current or current.stowing or character:GetAttribute(stateAttribute()) ~= STATE_EQUIPPING then
-			return
-		end
-		setLit(true)
-	end)
-end
-
 local function resolveLit(state: any): boolean
 	local serverLit = state == STATE_ON
 	if predictedLit == nil then
@@ -1134,27 +1015,14 @@ local function refreshState(character: Model)
 		local current = showView()
 		if current then
 			current.stowing = false
-			local settled = state ~= STATE_EQUIPPING
-			if settled and not current.settled then
-				current.settledAt = current.clock
-			end
-			current.settled = settled
 		end
 		setLightBound(isStarted)
-		if state == STATE_EQUIPPING then
-			predictedLit = nil
-			if current then
-				queueEquipLight(character, current)
-			end
-		else
-			setLit(resolveLit(state))
-		end
+		setLit(resolveLit(state))
 	elseif state == STATE_UNEQUIPPING and view then
 		predictedLit = nil
 		setLightBound(false)
 		setLit(false)
 		view.stowing = true
-		view.settled = false
 	else
 		predictedLit = nil
 		setLightBound(false)
@@ -1172,8 +1040,7 @@ local function watchCharacter(character: Model?)
 	predictedLit = nil
 	setLightBound(false)
 	hideView()
-	armJoint = nil
-	offArmJoint = nil
+	table.clear(armJoints)
 	if not character then
 		releaseRenderIfIdle()
 		return

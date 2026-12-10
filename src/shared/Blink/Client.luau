@@ -171,6 +171,7 @@ export type PartySettings = { maxSize: number, difficulty: ("Easy" | "Normal" | 
 export type PartyStateData = { active: boolean, isHost: boolean, portalId: number, maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean, countdown: number, members: { string } }
 export type ArrivalStateData = { arrived: number, expected: number, complete: boolean }
 export type CutsceneSkipData = { votes: number, total: number, complete: boolean }
+export type SettingChangeData = { key: string, value: number }
 function SerdesFunctions.WriteEVENT_RequestSpawn(Value: nil): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
@@ -320,6 +321,17 @@ function SerdesFunctions.WriteEVENT_FlashlightLight(Value: boolean): ()
 	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value and 1 or 0)
 end
 
+function SerdesFunctions.WriteEVENT_SettingChange(Value: { key: string, value: number }): ()
+	-- Allocate BLOCK: 6 bytes
+	local BLOCK_START = Allocate(6)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 16)
+	local Length = #Value.key
+	buffer.writeu8(SendBuffer, BLOCK_START + 1, Length)
+	Allocate(Length)
+	buffer.writestring(SendBuffer, SendOffset, Value.key, Length)
+	buffer.writef32(SendBuffer, BLOCK_START + 2, Value.value)
+end
+
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
@@ -369,6 +381,9 @@ if not RunService:IsRunning() then
 		Fire = NOOP
 	},
 	FlashlightLight = {
+		Fire = NOOP
+	},
+	SettingChange = {
 		Fire = NOOP
 	},
 	})
@@ -630,6 +645,11 @@ local Returns = table.freeze({
 	FlashlightLight = {
 		Fire = function(Value: boolean): ()
 			SerdesFunctions.WriteEVENT_FlashlightLight(Value)
+		end
+	},
+	SettingChange = {
+		Fire = function(Value: { key: string, value: number }): ()
+			SerdesFunctions.WriteEVENT_SettingChange(Value)
 		end
 	},
 })

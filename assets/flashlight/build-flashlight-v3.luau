@@ -3,14 +3,11 @@ local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local VERSION = 2
+local VERSION = 3
 local FOLDER_PATH = { "Assets", "Items", "Flashlight" }
 local BACKUP_NAME = "Flashlight_V1Backup"
-local MESH_ID = "rbxassetid://11330926980"
-local COLOR_MAP = "rbxassetid://11330932710"
-local NORMAL_MAP = "rbxassetid://11330932665"
-local METALNESS_MAP = "rbxassetid://11330932531"
-local ROUGHNESS_MAP = "rbxassetid://11330932636"
+local MESH_ID = "rbxassetid://186494905"
+local TEXTURE_ID = "rbxassetid://186494927"
 local CLICK_SOUND_ID = "rbxassetid://9120091950"
 local CLICK_NAME = "ON"
 local ITEM_NAME = "Flashlight"
@@ -20,10 +17,12 @@ local LENS_NAME = "Lens"
 local GLOW_NAME = "LensGlow"
 local GLOW_ATTRIBUTE = "FlashlightLens"
 local MOTOR_NAME = "Motor6d"
-local BASE_SIZE = Vector3.new(0.3226, 0.3226, 1.6613)
-local SCALE = 0.85
-local LENS_INSET = 0.035
-local GLOW_DIAMETER = 0.72
+local BASE_SIZE = Vector3.new(0.5221, 0.5221, 2.2)
+local HANDLE_SCALE = 1
+local BODY_SCALE = 1
+local BODY_COLOR = Color3.fromRGB(163, 162, 165)
+local LENS_INSET = 0.05
+local GLOW_DIAMETER = 0.78
 local GLOW_THICKNESS = 0.012
 local GLOW_COLOR = Color3.fromRGB(255, 244, 222)
 
@@ -32,7 +31,7 @@ local function findFolder(): Instance
 	for _, name in FOLDER_PATH do
 		local child = current:FindFirstChild(name)
 		if not child then
-			error(("flashlight v2: %s has no %s"):format(current:GetFullName(), name))
+			error(("flashlight v3: %s has no %s"):format(current:GetFullName(), name))
 		end
 		current = child
 	end
@@ -50,28 +49,22 @@ local function ensureFolder(parent: Instance, name: string): Instance
 	return folder
 end
 
-local function buildBody(name: string): MeshPart
+local function buildBody(name: string, scale: number): MeshPart
 	local body = AssetService:CreateMeshPartAsync(Content.fromUri(MESH_ID), {
 		CollisionFidelity = Enum.CollisionFidelity.Box,
 		RenderFidelity = Enum.RenderFidelity.Precise,
 	})
 	body.Name = name
-	body.Size = BASE_SIZE * SCALE
+	body.Size = BASE_SIZE * scale
+	body.TextureID = TEXTURE_ID
 	body.Material = Enum.Material.SmoothPlastic
-	body.Color = Color3.fromRGB(163, 162, 165)
+	body.Color = BODY_COLOR
 	body.Anchored = false
 	body.CanCollide = false
 	body.CanQuery = false
 	body.CanTouch = false
 	body.Massless = true
 	body.CFrame = CFrame.identity
-
-	local appearance = Instance.new("SurfaceAppearance")
-	appearance.ColorMap = COLOR_MAP
-	appearance.NormalMap = NORMAL_MAP
-	appearance.MetalnessMap = METALNESS_MAP
-	appearance.RoughnessMap = ROUGHNESS_MAP
-	appearance.Parent = body
 
 	local lens = Instance.new("Attachment")
 	lens.Name = LENS_NAME
@@ -80,7 +73,7 @@ local function buildBody(name: string): MeshPart
 	return body
 end
 
-local function buildGlow(body: MeshPart): Part
+local function buildGlow(body: MeshPart, scale: number): Part
 	local diameter = body.Size.X * GLOW_DIAMETER
 	local glow = Instance.new("Part")
 	glow.Name = GLOW_NAME
@@ -95,7 +88,7 @@ local function buildGlow(body: MeshPart): Part
 	glow.CanTouch = false
 	glow.Massless = true
 	glow.CastShadow = false
-	glow.CFrame = body.CFrame * CFrame.new(0, 0, -body.Size.Z / 2 + LENS_INSET * SCALE) * CFrame.Angles(0, math.rad(90), 0)
+	glow.CFrame = body.CFrame * CFrame.new(0, 0, -body.Size.Z / 2 + LENS_INSET * scale) * CFrame.Angles(0, math.rad(90), 0)
 	glow:SetAttribute(GLOW_ATTRIBUTE, true)
 
 	local weld = Instance.new("Weld")
@@ -107,12 +100,12 @@ local function buildGlow(body: MeshPart): Part
 	return glow
 end
 
-local function buildModel(bodyName: string): (Model, MeshPart)
+local function buildModel(bodyName: string, scale: number): (Model, MeshPart)
 	local model = Instance.new("Model")
 	model.Name = ITEM_NAME
-	local body = buildBody(bodyName)
+	local body = buildBody(bodyName, scale)
 	body.Parent = model
-	buildGlow(body).Parent = model
+	buildGlow(body, scale).Parent = model
 	model.PrimaryPart = body
 	model:SetAttribute("BuildVersion", VERSION)
 	return model, body
@@ -122,7 +115,7 @@ return function()
 	local folder = findFolder()
 	local server = ensureFolder(folder, "Server")
 	local client = ensureFolder(folder, "Client")
-	ChangeHistoryService:SetWaypoint("Before flashlight v2")
+	ChangeHistoryService:SetWaypoint("Before flashlight v3")
 
 	local backup = ServerStorage:FindFirstChild(BACKUP_NAME)
 	if not backup then
@@ -155,26 +148,26 @@ return function()
 	server:ClearAllChildren()
 	client:ClearAllChildren()
 
-	local handleModel, handle = buildModel(HANDLE_NAME)
+	local handleModel, handle = buildModel(HANDLE_NAME, HANDLE_SCALE)
 	local motor = Instance.new("Motor6D")
 	motor.Name = MOTOR_NAME
 	motor.C0 = c0
-	motor.C1 = c1
+	motor.C1 = c1 * CFrame.new(0, 0, c1.Position.Z * (HANDLE_SCALE - 1))
 	motor.Part1 = handle
 	motor.Parent = handle
 	handleModel.Parent = server
 
-	local viewModel, body = buildModel(BODY_NAME)
+	local viewModel, body = buildModel(BODY_NAME, BODY_SCALE)
 	viewModel.Parent = client
 
 	folder:SetAttribute("BuildVersion", VERSION)
-	ChangeHistoryService:SetWaypoint("After flashlight v2")
+	ChangeHistoryService:SetWaypoint("After flashlight v3")
 	return {
 		version = VERSION,
 		handleSize = handle.Size,
 		bodySize = body.Size,
 		motorC0 = c0,
-		motorC1 = c1,
+		motorC1 = motor.C1,
 		click = click:GetFullName(),
 		backup = backup:GetFullName(),
 	}

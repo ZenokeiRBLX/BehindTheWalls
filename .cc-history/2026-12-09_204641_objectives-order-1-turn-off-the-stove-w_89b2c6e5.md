@@ -6,8 +6,8 @@
 | **Session ID** | `89b2c6e5-7213-467b-9785-e6a206e585e1` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/9/2026, 8:46:41 PM |
-| **Last Updated** | 12/9/2026, 10:06:10 PM |
-| **Messages** | 772 |
+| **Last Updated** | 12/9/2026, 10:16:45 PM |
+| **Messages** | 811 |
 
 ---
 
@@ -12466,6 +12466,580 @@ Docs are updated and the CLAUDE/AGENTS mirrors still match. For a final in-game 
 ```
 
 </details>
+
+
+---
+
+## User <sup>12/9/2026, 10:11:10 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"expires_in_ms":499522,"kind":"lease","purpose":"Flesh cord and monster playtest (cord animation, tail settle, wall climb)","by":"BehindTheWalls [af1f51]"},"waiting":1,"message":"BehindTheWalls [af1f51] holds Studio for Flesh cord and monster playtest (cord animation, tail settle, wall climb) for 8m more.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:15 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:15 PM</sup>
+
+The cord session now holds the lease for about 8 minutes, and its playtest includes my stove. I'll grab a screenshot of their client without moving its camera, in case it's looking at the stove.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:15 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__capture_screenshot</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "target": "client-1",
+  "max_width": 1100
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:11:17 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\89b2c6e5-7213-467b-9785-e6a206e585e1\tool-results\mcp-lumen-blob-1796872277803-ny6ki4.jpg]
+{"shows":"client-1","playtest":{"started_by":"other_session","session":"BehindTheWalls [af1f51]","started_at":"2026-12-10T03:09:47.620Z"},"width":1100,"height":549,"originalWidth":2094,"originalHeight":1045,"scale":{"x":1.9036,"y":1.9035},"format":"jpeg","mimeType":"image/jpeg","quality":92,"message":"For simulate_mouse_input, multiply x read off this image by 1.9036 and y by 1.9035. Captured from the Studio window through the host OS because 5 of Roblox's own billboards (chat bubbles or proximity prompts) were on screen, which CaptureService leaves out.","source":"host-window"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:19 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:19 PM</sup>
+
+Their client is looking at the cord, not the stove. I'll wait for the lease, and run the repo checks in the meantime.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:21 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "& \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json --output sourcemap.json; git diff --check -- src/game/client/Controllers/FleshPotController.luau src/shared/Modules/Config.luau assets/signal-maze/flesh-pot-v13.luau assets/signal-maze/README.md assets/signal-maze/FLESH-POT-V13.md CLAUDE.md AGENTS.md; git status --short",
+  "description": "Regenerate sourcemap, check whitespace, show status"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:11:22 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+Created sourcemap at sourcemap.json
+warning: in the working copy of 'src/shared/Modules/Config.luau', LF will be replaced by CRLF the next time Git touches it
+ M .cc-history/2026-11-18_165517_Okay-now-make-it-so-the-main-game-the-cu_a1f3c6d4.md
+ M .cc-history/2026-12-09_204610_make-it-so-you-can-click-to-turn-the-fla_a65bf872.md
+ M .cc-history/2026-12-09_204641_objectives-order-1-turn-off-the-stove-w_89b2c6e5.md
+ M src/shared/Modules/Config.luau
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:23 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:24 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls\" && git log --oneline -3 && git show --stat --format=\"%h %an %s\" HEAD | head -25 && git diff HEAD -- src/shared/Modules/Config.luau | head -30",
+  "description": "See latest commit and remaining Config diff"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:11:24 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+358b93e Tweaks
+4045b0f Settle the monster's tail onto the surface and strengthen its slither
+d43fcec Tweaks
+358b93e Zenokei Tweaks
+
+ ...now-make-it-so-the-main-game-the-cu_a1f3c6d4.md | 3253 +++++++++++++-
+ ...it-so-you-can-click-to-turn-the-fla_a65bf872.md | 4447 +++++++++++++++++++-
+ ...ctives-order-1-turn-off-the-stove-w_89b2c6e5.md | 3216 +++++++++++++-
+ AGENTS.md                                          |    9 +-
+ CLAUDE.md                                          |    9 +-
+ assets/flashlight/README.md                        |   33 +
+ assets/flashlight/build-flashlight-v2.luau         |  181 +
+ assets/signal-maze/FLESH-POT-V13.md                |   47 +
+ assets/signal-maze/README.md                       |    2 +-
+ assets/signal-maze/flesh-cord-v14.luau             |  775 ++++
+ assets/signal-maze/flesh-pot-v13.luau              |   73 +-
+ .../client/Controllers/FlashlightController.luau   | 1071 +++--
+ .../client/Controllers/FleshPotController.luau     |   17 +
+ .../client/Control
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:26 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:26 PM</sup>
+
+The user's latest "Tweaks" commit (358b93e) already includes all of my current changes. The remaining Config diff is the cord session's tuning. Confirming HEAD has my last Config line.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:28 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls\" && git show HEAD:src/shared/Modules/Config.luau | grep -n \"HeatIdle\" && git show HEAD:src/game/client/Controllers/FleshPotController.luau | grep -c \"heatBrightness\" && git show HEAD:assets/signal-maze/flesh-pot-v13.luau | grep -n \"HeatLight\\|MESH_ID = \" | head",
+  "description": "Confirm latest pot changes are in HEAD"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:11:28 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+968:		HeatIdle = 0.35,
+5
+9:local MESH_ID = "136591987042793"
+903:	heatLight.Name = "HeatLight"
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:29 PM</sup>
+
+Everything of mine is in HEAD. Waiting for the lease for the final in-game look.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:11:30 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "wait",
+  "instance_id": "instance:sf8-7cl",
+  "purpose": "Flesh pot final check (heat light, eye glint)",
+  "ttl_s": 300,
+  "wait_s": 300
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:15:24 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":true,"lease":{"held_by":"BehindTheWalls [e897e4]","purpose":"Flesh pot final check (heat light, eye glint)","expires_in_s":300,"yours":true},"you":"BehindTheWalls [e897e4]","waited_s":234}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:15:32 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__playtest_scenario</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "datastores": "allow",
+  "keep_running": true,
+  "ready": "game.Players.LocalPlayer and game.Players.LocalPlayer:GetAttribute(\"ArrivalComplete\") == true",
+  "ready_timeout_s": 90,
+  "steps": [
+    {
+      "run": "require(game:GetService('ReplicatedStorage').Blink.Client).CutsceneSkipVote.Fire() return 'voted'",
+      "peer": "client-1",
+      "vm": "game",
+      "label": "skip cutscene"
+    },
+    {
+      "wait": 2
+    },
+    {
+      "wait_for": "local c = game.Players.LocalPlayer.Character return c and c:FindFirstChild('HumanoidRootPart') and not c:GetAttribute('Ragdolled') and c.Humanoid.Health > 0",
+      "peer": "client-1",
+      "timeout_s": 40,
+      "label": "awake"
+    },
+    {
+      "wait": 3
+    },
+    {
+      "run": "local Config = require(game.ReplicatedStorage.Shared.Modules.Config) local function walk(t) for k, v in t do if k == 'FirstDelay' and type(v) == 'number' then t[k] = 1e6 elseif type(v) == 'table' then walk(v) end end end walk(Config.Monsters) local MapSystem = require(game.ServerScriptService.Server.Systems.Game.MapSystem) local p = game.Players:GetPlayers()[1] MapSystem.setPlayerMap(p, 'FleshWorld') return p:GetAttribute('CurrentMap')",
+      "peer": "server",
+      "vm": "game",
+      "label": "enter level"
+    },
+    {
+      "run": "local p = game.Players.LocalPlayer local root = p.Character.HumanoidRootPart p:RequestStreamAroundAsync(Vector3.new(147, 3, 2462)) root.CFrame = CFrame.lookAt(Vector3.new(147, 3.2, 2463), Vector3.new(147, 3.2, 2454)) local fp = require(p.PlayerScripts.Client.Controllers.Game.FirstPersonCameraController) if fp.snap then fp.snap() end return tostring(root.Position)",
+      "peer": "client-1",
+      "vm": "game",
+      "label": "go to stove"
+    },
+    {
+      "wait": 4
+    },
+    {
+      "run": "local pot = game:GetService('CollectionService'):GetTagged('FleshPot')[1] if not pot then return 'no pot' end local heat = pot.Fx.Anchor.HeatLight.Heat local glint = pot.Contents
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:16:09 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\89b2c6e5-7213-467b-9785-e6a206e585e1\tool-results\mcp-lumen-blob-1796872569023-fb1ada.jpg]
+{"ok":true,"steps":[{"index":1,"kind":"run","label":"skip cutscene","ok":true,"ms_offset":22379,"duration_ms":105,"value":"voted"},{"index":2,"kind":"wait","ok":true,"ms_offset":22484,"duration_ms":2007},{"index":3,"kind":"wait_for","label":"awake","ok":true,"ms_offset":24511,"duration_ms":1496,"value":{"peer":"client-1","vm":"plugin","elapsed_s":1.458,"polls":15,"value":true,"met":true}},{"index":4,"kind":"wait","ok":true,"ms_offset":26035,"duration_ms":3004},{"index":5,"kind":"run","label":"enter level","ok":true,"ms_offset":29104,"duration_ms":16,"value":"FleshWorld"},{"index":6,"kind":"run","label":"go to stove","ok":true,"ms_offset":29120,"duration_ms":450,"value":"147, 3.200000047683716, 2463"},{"index":7,"kind":"wait","ok":true,"ms_offset":29571,"duration_ms":4012},{"index":8,"kind":"run","label":"light
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:13 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:13 PM</sup>
+
+In the player's view the flesh mound, the green-irised eye and the bones all read. Their flashlight is on and blows out the stove front. One closer shot to finish.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:14 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__capture_views</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "clients": [
+    "client-1"
+  ],
+  "hide_gui": true,
+  "views": [
+    {
+      "camera_position": [
+        147.6,
+        7.2,
+        2459.2
+      ],
+      "look_at": [
+        147,
+        6.6,
+        2454.4
+      ],
+      "label": "close"
+    }
+  ],
+  "size": [
+    960,
+    640
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:16:17 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\89b2c6e5-7213-467b-9785-e6a206e585e1\tool-results\mcp-lumen-blob-1796872577255-juhpfb.jpg]
+{"images":[{"image":1,"label":"close","client":"client-1","instance_id":"instance:sf8-7cl","width":960,"height":640,"originalWidth":1809,"originalHeight":1045,"scale":{"x":1.6333,"y":1.6328},"offset":{"x":120,"y":0},"format":"jpeg","mimeType":"image/jpeg","quality":92,"message":"The middle of the viewport, cut to size. For simulate_mouse_input, a viewport pixel is offset plus the image pixel times scale. Captured from the Studio window through the host OS because 4 of Roblox's own billboards (chat bubbles or proximity prompts) were on screen, which CaptureService leaves out.","source":"host-window"}],"message":"Image blocks follow in the order of images[].image. Mouse input takes original viewport pixels of the client in instance_id, so multiply image coordinates by scale when it is present.","look":[{"peer":"
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:20 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:20 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:20 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__get_errors</code></summary>
+
+```json
+{
+  "instance_id": "instance:sf8-7cl",
+  "level": "both",
+  "limit": 20
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:16:20 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"from":"start","cursor":"eyJ2IjoxLCJwZWVycyI6eyJwZWVyOjJ6by1panAiOjI3MiwicGVlcjpvZ3UtMnJjIjoxOSwicGVlcjptazMtYzl1IjoyMX19","peers":["edit","server","client-1"],"totals":{"errors":0,"warnings":1},"groups":[{"level":"warning","message":"MatchSystem: 57 loose parts in the cutscene map are not inside a Model and cannot be pinned","count":1,"peers":["server"],"firstTs":1796872534.06,"lastTs":1796872534.06}],"noise":{"hidden":302,"kinds":{"asset_load":241,"asset_permission":33,"plugin_icon":28}}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:21 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "action": "stop",
+  "instance_id": "instance:sf8-7cl"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:21 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "release",
+  "instance_id": "instance:sf8-7cl"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:16:24 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"stop","message":"Playtest stopped."}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:16:24 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"released":true}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:28 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:28 PM</sup>
+
+No errors, and the only warning is the existing MatchSystem one. Saving one workflow note to memory: use the Studio lease when sessions share the game place.
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:30 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\donte\\.claude\\projects\\c--Users-donte-Documents-BehindTheWalls\\memory\\game-place-playtest-workflow.md",
+  "old_string": "**Why:** a first playtest silently ran old code",
+  "new_string": "Sharing the game Studio (2026-12-09): sessions coordinate with lumen `studio_lease` (acquire/wait/release); while another session's playtest runs, `capture_views` lands on their client and moves their camera, so wait for the lease instead. Edit-mode recipe runs and `ServerStorage` edits are fine meanwhile. `capture_screenshot target=client-1` peeks at their view without moving the camera.\n\n**Why:** a first playtest silently ran old code"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/9/2026, 10:16:30 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\memory\game-place-playtest-workflow.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:43 PM</sup>
+
+
+---
+
+## Assistant <sup>12/9/2026, 10:16:45 PM</sup>
+
+The stove is now in the middle of the Flesh World map, and the pot boils with animated flesh, particles and sounds. I tested it in a playtest: the animation, sounds and particles all ran, with no errors.
+
+**Where it is:** `Pot_For_Flesh_World` now lives inside the stored map (`ServerStorage.Maps.SignalMaze`), at the map centre with the oven door facing +Z. That's (147, 0, 2454) in game. I scaled it up: the stove is about 5.6 studs tall and the pot is about 2.6× wider than before. The copy in Workspace was removed; an untouched backup is in `ServerStorage.FleshPot_Original`. These are Studio edits to the game place, so they need saving or publishing in Studio like any other map change.
+
+**What's in the pot:**
+- A wet, lumpy mound of flesh spilling over the rim, with tongues of flesh dripping down the pot sides and blood dripping off them.
+- An eyeball with fleshy lids, a half-sunk jawbone with teeth showing, a femur sticking out, globs of fat, and two intestines hanging over the edge.
+
+**How it moves** (new `FleshPotController`, settings under `Config.FleshPot`):
+- The flesh heaves, bubbles, squirms and slowly churns.
+- Every few seconds the middle surges up and bursts with a spray of blood, a puff of steam and a splat sound.
+- Blisters swell on the surface and pop with spatter and popping sounds.
+- The eye follows the player and blinks. Every 15–25 seconds it sinks into the flesh and comes back up wherever faces the player best.
+- The guts sway, and bulges travel along them.
+
+**Particles and sounds:**
+- Burner flames around the base of the pot, an orange glow, steam, and blood drips.
+- Looping boil, bubbling, burner hiss and flesh squirm sounds.
+
+**Two things to know:**
+- **Lighting:** I added a warm light above the pot and a small one on the eye. Without them, the map is dark enough that the whole stove was just a black silhouette.
+- **Height:** the pot rim sits above a player's eyes. From the floor you see the flesh heaving over the rim and the eye peering down, and you need to jump or stand back to see into the pot. If you'd rather look straight in, I can scale the stove down; the pot would end up roughly chest height.
+
+The stove has an on/off switch built in for your first objective: setting its `Boiling` attribute to false fades out the flames, steam and sounds, and leaves the flesh squirming slowly in a quiet pot. There's still no way for players to turn it off, and no hammer or TV-breaking yet. I can build those next.
+
+Your "Tweaks" commits already include all of my files. The only uncommitted `Config.luau` change is the cord session's tuning, not mine.
 
 
 ---

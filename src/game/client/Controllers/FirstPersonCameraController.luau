@@ -5,6 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
+local PlayerSettings = require(script.Parent.Parent.Parent:WaitForChild("Modules"):WaitForChild("PlayerSettings"))
 
 local FirstPersonCameraController = {}
 
@@ -17,6 +18,10 @@ local NOISE_SEED_PITCH = 17.3
 local NOISE_SEED_YAW = 41.9
 local NOISE_SEED_ROLL = 73.1
 local TWO_PI = math.pi * 2
+local SENSITIVITY_SETTING = "LookSensitivity"
+local FOV_SETTING = "FieldOfView"
+local MOTION_SETTING = "CameraMotion"
+local SHAKE_SETTING = "CameraShake"
 
 type Spring = {
 	position: number,
@@ -242,6 +247,7 @@ local function readLook(dt: number)
 		mouseDelta += UserInputService:GetMouseDelta()
 	end
 	local look = pixelLook(mouseDelta, settings.Look.Mouse) + pixelLook(touchDelta, settings.Look.Touch) + gamepadLook(dt)
+	look *= PlayerSettings.get(SENSITIVITY_SETTING)
 	mouseDelta = Vector2.zero
 	touchDelta = Vector2.zero
 	local limit = settings.Look.MaxDegreesPerFrame
@@ -326,7 +332,7 @@ local function update(dt: number)
 		local view = ragdollCFrame(character, root, dt)
 		camera.CFrame = view
 		camera.Focus = view
-		fieldOfView = damp(fieldOfView, settings.FieldOfView, settings.FovSmoothing, dt)
+		fieldOfView = damp(fieldOfView, PlayerSettings.get(FOV_SETTING), settings.FovSmoothing, dt)
 		camera.FieldOfView = fieldOfView
 		airSpeed = 0
 		bobWeight = 0
@@ -359,13 +365,15 @@ local function update(dt: number)
 	local moveRatio = if grounded then math.clamp(planarSpeed / walkSpeed, 0, 1) * bobScale else 0
 	bobWeight = damp(bobWeight, moveRatio, settings.Bob.Smoothing, dt)
 	bobPhase = (bobPhase + planarSpeed * dt * math.pi / math.max(stride, 0.1)) % (TWO_PI * 2)
+	local motion = PlayerSettings.get(MOTION_SETTING)
+	local bobAmount = bobWeight * motion
 	local bobOffset = Vector3.new(
-		math.cos(bobPhase) * settings.Bob.Sway * bobWeight,
-		(math.sin(bobPhase * 2) * settings.Bob.Height * bobWeight) + impact.position,
+		math.cos(bobPhase) * settings.Bob.Sway * bobAmount,
+		(math.sin(bobPhase * 2) * settings.Bob.Height * bobAmount) + impact.position * motion,
 		0
 	)
-	local bobPitch = math.sin(bobPhase * 2) * math.rad(settings.Bob.PitchDegrees) * bobWeight
-	local bobRoll = math.cos(bobPhase) * math.rad(settings.Bob.RollDegrees) * bobWeight
+	local bobPitch = math.sin(bobPhase * 2) * math.rad(settings.Bob.PitchDegrees) * bobAmount
+	local bobRoll = math.cos(bobPhase) * math.rad(settings.Bob.RollDegrees) * bobAmount
 
 	local yawRotation = CFrame.Angles(0, yaw, 0)
 	local localVelocity = yawRotation:VectorToObjectSpace(velocity)
@@ -376,23 +384,24 @@ local function update(dt: number)
 	local exhausted = breathing.Exhausted
 	local heaviness = 1 + (exhausted.Scale - 1) * exertion
 	breathPhase = (breathPhase + dt * breathing.Rate * (1 + (exhausted.RateScale - 1) * exertion)) % TWO_PI
-	local breathAmount = math.rad(breathing.Degrees) * heaviness * (1 - breathing.MovingReduction * math.min(bobWeight, 1))
+	local breathAmount = math.rad(breathing.Degrees) * heaviness * (1 - breathing.MovingReduction * math.min(bobWeight, 1)) * motion
 	local breathCycle = math.sin(breathPhase)
 	local noiseTime = elapsed * breathing.NoiseSpeed
 	local driftTime = elapsed * breathing.DriftSpeed
-	local drift = math.rad(breathing.DriftDegrees)
+	local drift = math.rad(breathing.DriftDegrees) * motion
 	local breathPitch = (breathCycle * 0.7 + math.noise(noiseTime, NOISE_SEED_PITCH) * 0.3) * breathAmount
 		+ math.noise(driftTime, NOISE_SEED_PITCH) * drift
 	local breathYaw = math.noise(noiseTime, NOISE_SEED_YAW) * breathAmount * 0.4 + math.noise(driftTime, NOISE_SEED_YAW) * drift
 	local breathRoll = math.noise(noiseTime, NOISE_SEED_ROLL) * breathAmount * 0.35
-	local breathRise = breathCycle * breathing.RiseStuds * heaviness
-	local impactPitch = math.rad(impact.position * settings.Impact.PitchDegreesPerStud)
+	local breathRise = breathCycle * breathing.RiseStuds * heaviness * motion
+	local impactPitch = math.rad(impact.position * settings.Impact.PitchDegreesPerStud) * motion
 	shakeAmount = math.max(shakeAmount - shakeFade * dt, 0)
 	local shakeTime = elapsed * settings.Shake.Speed
+	local shakeStrength = if PlayerSettings.isOn(SHAKE_SETTING) then shakeAmount else 0
 	local shake = CFrame.Angles(
-		math.noise(shakeTime, NOISE_SEED_PITCH) * shakeAmount,
-		math.noise(shakeTime, NOISE_SEED_YAW) * shakeAmount,
-		math.noise(shakeTime, NOISE_SEED_ROLL) * shakeAmount * settings.Shake.RollScale
+		math.noise(shakeTime, NOISE_SEED_PITCH) * shakeStrength,
+		math.noise(shakeTime, NOISE_SEED_YAW) * shakeStrength,
+		math.noise(shakeTime, NOISE_SEED_ROLL) * shakeStrength * settings.Shake.RollScale
 	)
 
 	local eye = eyePosition(character, root, dt)
@@ -400,12 +409,12 @@ local function update(dt: number)
 	camera.CFrame = CFrame.new(eye + Vector3.yAxis * breathRise)
 		* rotation
 		* CFrame.new(bobOffset)
-		* CFrame.Angles(breathPitch + impactPitch + bobPitch, breathYaw, bobRoll + strafeRoll + turnRoll + breathRoll)
+		* CFrame.Angles(breathPitch + impactPitch + bobPitch, breathYaw, bobRoll + (strafeRoll + turnRoll) * motion + breathRoll)
 		* shake
 	camera.Focus = CFrame.new(eye)
 
 	local speedBoost = math.clamp((planarSpeed - walkSpeed) / walkSpeed, 0, 1) * settings.SpeedFovBoost
-	fieldOfView = damp(fieldOfView, settings.FieldOfView + speedBoost, settings.FovSmoothing, dt)
+	fieldOfView = damp(fieldOfView, PlayerSettings.get(FOV_SETTING) + speedBoost, settings.FovSmoothing, dt)
 	camera.FieldOfView = fieldOfView
 
 	local faceCamera = alive and not (humanoid :: Humanoid).Sit

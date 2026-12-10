@@ -171,11 +171,13 @@ Queue.Reliable[11] = table.create(256)
 Queue.Reliable[12] = table.create(256)
 Queue.Reliable[14] = table.create(256)
 Queue.Reliable[15] = table.create(256)
+Queue.Reliable[16] = table.create(256)
 export type Difficulty = ("Easy" | "Normal" | "Hard")
 export type PartySettings = { maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean }
 export type PartyStateData = { active: boolean, isHost: boolean, portalId: number, maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean, countdown: number, members: { string } }
 export type ArrivalStateData = { arrived: number, expected: number, complete: boolean }
 export type CutsceneSkipData = { votes: number, total: number, complete: boolean }
+export type SettingChangeData = { key: string, value: number }
 function SerdesFunctions.ReadEVENT_RequestSpawn(): (nil)
 	return nil
 end
@@ -314,6 +316,18 @@ function SerdesFunctions.ReadEVENT_FlashlightLight(): (boolean)
 	return Value
 end
 
+function SerdesFunctions.ReadEVENT_SettingChange(): ({ key: string, value: number })
+	-- Read BLOCK: 5 bytes
+	local BLOCK_START = Read(5)
+	local Value = {} :: any
+	local Length = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	Value.key = buffer.readstring(RecieveBuffer, Read(Length), Length)
+	if #Value.key < 1 then error(`Expected length of "Value.key" to be larger than 1, got {#Value.key} instead.`) end
+	if #Value.key > 32 then error(`Expected length of "Value.key" to be smaller than 32, got {#Value.key} instead.`) end
+	Value.value = buffer.readf32(RecieveBuffer, BLOCK_START + 1)
+	return Value
+end
+
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
@@ -381,6 +395,9 @@ if not RunService:IsRunning() then
 		On = NOOP
 	},
 	FlashlightLight = {
+		On = NOOP
+	},
+	SettingChange = {
 		On = NOOP
 	},
 	})
@@ -544,6 +561,16 @@ Reliable.OnServerEvent:Connect(function(Player: Player, Buffer: buffer, Instance
 					warn("[Blink]: Event queue of \"FlashlightLight\" exceeded 256, did you forget to implement a listener?")
 				end
 				table.insert(Queue.Reliable[15], {Player, Value} :: {any})
+			end
+		elseif Index == 16 then
+			local Value: { key: string, value: number } = SerdesFunctions.ReadEVENT_SettingChange()
+			if Events.Reliable[16] ~= nil then
+				task.spawn(Events.Reliable[16], Player, Value)
+			else
+				if #Queue.Reliable[16] > 256 then
+					warn("[Blink]: Event queue of \"SettingChange\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[16], {Player, Value} :: {any})
 			end
 		end
 	end
@@ -982,6 +1009,20 @@ local Returns = table.freeze({
 			return function (): ()
 				if Events.Reliable[15] == Listener then
 					Events.Reliable[15] = nil
+				end
+			end
+		end
+	},
+	SettingChange = {
+		On = function(Listener: (Player: Player, Value: { key: string, value: number }) -> ()): () -> ()
+			Events.Reliable[16] = Listener
+			for Index, Arguments in Queue.Reliable[16] do
+				task.spawn(Listener, table.unpack(Arguments))
+			end
+			Queue.Reliable[16] = {}
+			return function (): ()
+				if Events.Reliable[16] == Listener then
+					Events.Reliable[16] = nil
 				end
 			end
 		end

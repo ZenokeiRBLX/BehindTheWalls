@@ -136,3 +136,15 @@ event FlashlightLight {
     Call: SingleAsync,
     Data: boolean
 }
+
+struct SettingChangeData {
+    key: string(1..32),
+    value: f32
+}
+
+event SettingChange {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: SettingChangeData
+}

@@ -11,6 +11,7 @@ type System = { start: (() -> ())?, stop: (() -> ())? }
 local function lobbySystems(): { System }
 	return {
 		DataSystem,
+		require(Systems:WaitForChild("SettingsSystem")),
 		require(Systems:WaitForChild("SpawnSystem")),
 		require(Systems:WaitForChild("PartySystem")),
 	}
@@ -20,6 +21,7 @@ local function gameSystems(): { System }
 	local Game = Systems:WaitForChild("Game")
 	return {
 		DataSystem,
+		require(Systems:WaitForChild("SettingsSystem")),
 		require(Game:WaitForChild("MatchSystem")),
 		require(Game:WaitForChild("LivesSystem")),
 		require(Game:WaitForChild("GameSpawnSystem")),
@@ -27,6 +29,7 @@ local function gameSystems(): { System }
 		require(Game:WaitForChild("MapSystem")),
 		require(Game:WaitForChild("IntroHoleSystem")),
 		require(Game:WaitForChild("MonsterSystem")),
+		require(Game:WaitForChild("DiscoverySystem")),
 	}
 end
 

@@ -6,7 +6,8 @@ export type PlayerData = {
 	Donated: number,
 	PlayTime: number,
 	LastLogoutTime: number,
-	Settings: { [string]: boolean },
+	Settings: { [string]: number },
+	Discovered: { [string]: boolean },
 }
 
 local ProfileTemplate: PlayerData = {
@@ -16,6 +17,7 @@ local ProfileTemplate: PlayerData = {
 	PlayTime = 0,
 	LastLogoutTime = 0,
 	Settings = {},
+	Discovered = {},
 }
 
 return ProfileTemplate

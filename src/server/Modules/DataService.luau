@@ -1,6 +1,7 @@
 -- ServerScriptService/Server/Modules/DataService.luau
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -9,6 +10,7 @@ local DataConfig = require(Modules:WaitForChild("DataConfig"))
 local ProfileStore = require(Modules:WaitForChild("ProfileStore"))
 local ProfileTemplate = require(Modules:WaitForChild("ProfileTemplate"))
 local Replica = require(ServerScriptService:WaitForChild("ReplicaServer"))
+local SettingsSchema = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("SettingsSchema"))
 
 export type PlayerData = ProfileTemplate.PlayerData
 
@@ -127,10 +129,17 @@ local function setReplicaPlayTime(player: Player, playTime: number)
 	end
 end
 
-local function setReplicaSetting(player: Player, settingName: string, enabled: boolean)
+local function setReplicaSetting(player: Player, settingName: string, value: number)
 	local replica = playerReplicas[player]
-	if replica and replica:IsActive() and replica.Data.Settings[settingName] ~= enabled then
-		replica:Set({ "Settings", settingName }, enabled)
+	if replica and replica:IsActive() and replica.Data.Settings[settingName] ~= value then
+		replica:Set({ "Settings", settingName }, value)
+	end
+end
+
+local function setReplicaDiscovered(player: Player, key: string)
+	local replica = playerReplicas[player]
+	if replica and replica:IsActive() and replica.Data.Discovered[key] ~= true then
+		replica:Set({ "Discovered", key }, true)
 	end
 end
 
@@ -158,7 +167,8 @@ local function createPlayerReplica(player: Player, profile: PlayerProfile)
 			Wins = profile.Data.Wins,
 			Donated = profile.Data.Donated,
 			PlayTime = profile.Data.PlayTime,
-			Settings = profile.Data.Settings,
+			Settings = table.clone(profile.Data.Settings),
+			Discovered = table.clone(profile.Data.Discovered),
 		},
 	})
 
@@ -204,7 +214,8 @@ local function onPlayerAdded(player: Player)
 	profile.Data.Donated = sanitizeCount(profile.Data.Donated)
 	profile.Data.PlayTime = sanitizePlayTime(profile.Data.PlayTime)
 	profile.Data.LastLogoutTime = sanitizeTimestamp(profile.Data.LastLogoutTime)
-	profile.Data.Settings = sanitizeBooleanMap(profile.Data.Settings)
+	profile.Data.Settings = SettingsSchema.sanitizeAll(profile.Data.Settings)
+	profile.Data.Discovered = sanitizeBooleanMap(profile.Data.Discovered)
 
 	profile.OnSessionEnd:Connect(function()
 		cleanupPlayer(player)
@@ -421,23 +432,42 @@ function DataService.addPlayTime(player: Player, amount: number): boolean
 	return DataService.setPlayTime(player, playTime + math.max(0, amount))
 end
 
-function DataService.getSetting(player: Player, settingName: string): boolean
+function DataService.getSetting(player: Player, settingName: string): number
 	local data = DataService.getData(player)
-	return data ~= nil and data.Settings[settingName] == true
+	local stored = if data then data.Settings[settingName] else nil
+	return if stored ~= nil then stored else SettingsSchema.default(settingName)
 end
 
-function DataService.setSetting(player: Player, settingName: string, enabled: boolean): boolean
+function DataService.setSetting(player: Player, settingName: string, value: number): boolean
 	local profile = profiles[player]
 	if profile == nil or not profile:IsActive() then
 		return false
 	end
 
-	if enabled then
-		profile.Data.Settings[settingName] = true
-	else
-		profile.Data.Settings[settingName] = nil
+	local sanitized = SettingsSchema.sanitize(settingName, value)
+	if sanitized == nil then
+		return false
 	end
-	setReplicaSetting(player, settingName, enabled)
+
+	profile.Data.Settings[settingName] = sanitized
+	setReplicaSetting(player, settingName, sanitized)
+
+	return true
+end
+
+function DataService.hasDiscovered(player: Player, key: string): boolean
+	local data = DataService.getData(player)
+	return data ~= nil and data.Discovered[key] == true
+end
+
+function DataService.setDiscovered(player: Player, key: string): boolean
+	local profile = profiles[player]
+	if profile == nil or not profile:IsActive() then
+		return false
+	end
+
+	profile.Data.Discovered[key] = true
+	setReplicaDiscovered(player, key)
 
 	return true
 end
