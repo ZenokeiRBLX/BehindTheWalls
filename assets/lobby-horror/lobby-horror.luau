@@ -11,52 +11,34 @@ local SPOT_SUFFIX = "Spot"
 local SPAWN_POSITION = Vector3.new(-2, 0, 40)
 
 local LIGHTING: { [string]: any } = {
-	ClockTime = 12,
+	ClockTime = 23.75,
 	GeographicLatitude = -49,
-	Brightness = 1.2,
-	Ambient = Color3.fromRGB(75, 30, 30),
-	OutdoorAmbient = Color3.fromRGB(100, 28, 28),
-	ColorShift_Top = Color3.fromRGB(255, 40, 30),
-	ExposureCompensation = -0.85,
-	EnvironmentDiffuseScale = 0.4,
+	Ambient = Color3.fromRGB(150, 118, 135),
+	ColorShift_Top = Color3.fromRGB(255, 60, 70),
 }
 
 local SKY: { [string]: any } = {
-	SkyboxBk = "rbxassetid://12564292220",
-	SkyboxFt = "rbxassetid://12564268509",
-	SkyboxUp = "rbxassetid://12564267408",
-	SkyboxDn = "rbxassetid://12564296337",
-	SkyboxLf = "rbxassetid://12564297179",
-	SkyboxRt = "rbxassetid://12564294478",
-	SkyboxOrientation = Vector3.new(0, 180, 0),
-	SunTextureId = "rbxassetid://4002695278",
-	SunAngularSize = 24,
-	MoonTextureId = "",
-	MoonAngularSize = 0,
-	StarCount = 0,
+	SkyboxBk = "rbxassetid://2118763079",
+	SkyboxFt = "rbxassetid://2118765204",
+	SkyboxUp = "rbxassetid://2118766003",
+	SkyboxDn = "rbxassetid://2118766919",
+	SkyboxLf = "rbxassetid://2118764070",
+	SkyboxRt = "rbxassetid://2118761853",
+	SkyboxOrientation = Vector3.zero,
+	MoonTextureId = "rbxassetid://5386005817",
+	MoonAngularSize = 22,
+	StarCount = 5000,
 	CelestialBodiesShown = true,
 }
 
 local ATMOSPHERE: { [string]: any } = {
-	Density = 0.42,
-	Offset = 0.1,
-	Color = Color3.fromRGB(125, 18, 16),
-	Decay = Color3.fromRGB(45, 4, 4),
-	Glare = 0.2,
-	Haze = 1.6,
-}
-
-local SUN_RAYS: { [string]: any } = {
-	Enabled = true,
-	Intensity = 0.04,
-	Spread = 0.5,
+	Color = Color3.fromRGB(200, 135, 150),
+	Decay = Color3.fromRGB(170, 55, 75),
 }
 
 local COLOR_CORRECTION: { [string]: any } = {
-	Brightness = -0.1,
-	Contrast = 0.3,
-	Saturation = -0.05,
-	TintColor = Color3.fromRGB(255, 185, 185),
+	Saturation = -0.3,
+	TintColor = Color3.fromRGB(255, 222, 222),
 }
 
 type MonsterSpec = {
@@ -67,9 +49,9 @@ type MonsterSpec = {
 }
 
 local MONSTERS: { [string]: MonsterSpec } = {
-	FatherFester = { scale = 1.7, spot = Vector3.new(1.6, 60, -168), facesAway = true, pitch = -40 },
-	BoiledOne = { scale = 1.6, spot = Vector3.new(-56, 50, -150), facesAway = false, pitch = 0 },
-	Locust = { scale = 1, spot = Vector3.new(54, 46, -139), facesAway = false, pitch = 0 },
+	FatherFester = { scale = 1.7, spot = Vector3.new(2, 40, -212), facesAway = true, pitch = -40 },
+	BoiledOne = { scale = 1.6, spot = Vector3.new(-58, 33, -203), facesAway = false, pitch = 0 },
+	Locust = { scale = 1, spot = Vector3.new(52, 30, -188), facesAway = false, pitch = 0 },
 }
 
 local SPOTS: { [string]: Vector3 } = {
@@ -121,7 +103,6 @@ local function targets(): { { instance: Instance, values: { [string]: any }, key
 		{ instance = Lighting, values = LIGHTING, key = "Lighting" },
 		{ instance = ensure("Sky", "Sky"), values = SKY, key = "Sky" },
 		{ instance = ensure("Atmosphere", "Atmosphere"), values = ATMOSPHERE, key = "Atmosphere" },
-		{ instance = ensure("SunRaysEffect", "SunRays"), values = SUN_RAYS, key = "SunRays" },
 		{ instance = ensure("ColorCorrectionEffect", "ColorCorrection"), values = COLOR_CORRECTION, key = "ColorCorrection" },
 	}
 end
@@ -139,7 +120,20 @@ local function snapshot(): { [string]: { [string]: any } }
 end
 
 local function applyLighting()
-	if Lighting:GetAttribute(PREVIOUS_ATTRIBUTE) == nil then
+	local saved = Lighting:GetAttribute(PREVIOUS_ATTRIBUTE)
+	if type(saved) == "string" then
+		local previous = HttpService:JSONDecode(saved)
+		for key, values in snapshot() do
+			local existing = previous[key] or {}
+			for property, value in values do
+				if existing[property] == nil then
+					existing[property] = value
+				end
+			end
+			previous[key] = existing
+		end
+		Lighting:SetAttribute(PREVIOUS_ATTRIBUTE, HttpService:JSONEncode(previous))
+	else
 		Lighting:SetAttribute(PREVIOUS_ATTRIBUTE, HttpService:JSONEncode(snapshot()))
 	end
 	for _, target in targets() do

@@ -20,6 +20,21 @@ type Joint = {
 	motor: Motor6D?,
 	degrees: number,
 	seed: number,
+	bind: CFrame?,
+	pose: CFrame,
+}
+
+type LookLink = {
+	joint: Joint,
+	weight: number,
+}
+
+type PoseEntry = {
+	name: string,
+	weight: number,
+	blend: number,
+	hold: Range,
+	rotations: { [Joint]: CFrame },
 }
 
 type ClipEntry = {
@@ -67,9 +82,12 @@ type Settings = {
 	twitch: any,
 	spasm: any,
 	stutter: any,
+	peek: any,
 	glow: any,
 	joints: { any },
 	skin: any,
+	poses: any,
+	look: any,
 }
 
 type Monster = {
@@ -105,6 +123,17 @@ type Monster = {
 	vanished: boolean,
 	lurch: Envelope?,
 	nextLurchAt: number,
+	peek: Envelope?,
+	nextPeekAt: number,
+	poses: { PoseEntry },
+	posesByName: { [string]: PoseEntry },
+	pose: PoseEntry?,
+	poseBlend: number,
+	nextPoseAt: number,
+	lookChain: { LookLink },
+	lookMesh: BasePart?,
+	lookHead: Joint?,
+	lookDirection: Vector3?,
 	yaw: number,
 	accumulator: number,
 	light: PointLight?,
@@ -181,10 +210,35 @@ local function resolveSettings(model: Model): Settings
 		twitch = merged(SETTINGS.Twitch, entry.Twitch),
 		spasm = merged(SETTINGS.Spasm, entry.Spasm),
 		stutter = merged(SETTINGS.Stutter, entry.Stutter),
+		peek = merged(SETTINGS.Peek, entry.Peek),
 		glow = merged(SETTINGS.Glow, entry.Glow),
 		joints = entry.Joints or {},
 		skin = entry.Skin,
+		poses = entry.Poses,
+		look = entry.Look,
 	}
+end
+
+local function minRotation(from: Vector3, to: Vector3): CFrame
+	local axis = from:Cross(to)
+	local sine = axis.Magnitude
+	local cosine = from:Dot(to)
+	if sine < 1e-5 then
+		if cosine > 0 then
+			return CFrame.identity
+		end
+		local reference = if math.abs(from.X) < 0.9 then Vector3.new(1, 0, 0) else Vector3.new(0, 1, 0)
+		return CFrame.fromAxisAngle(reference:Cross(from).Unit, math.pi)
+	end
+	return CFrame.fromAxisAngle(axis / sine, math.atan2(sine, cosine))
+end
+
+local function bindFrame(bone: Bone): CFrame?
+	local mesh = bone:FindFirstAncestorWhichIsA("BasePart")
+	if not mesh then
+		return nil
+	end
+	return mesh.CFrame:ToObjectSpace(bone.WorldCFrame)
 end
 
 local function jointDegrees(name: string, settings: Settings): number
@@ -217,6 +271,8 @@ local function collectJoints(monster: Monster)
 				motor = nil,
 				degrees = jointDegrees(descendant.Name, settings),
 				seed = rng:NextNumber(0, 1000),
+				bind = bindFrame(descendant),
+				pose = CFrame.identity,
 			}
 		elseif descendant:IsA("Motor6D") and descendant.Part1 then
 			local name = (descendant.Part1 :: BasePart).Name
@@ -226,6 +282,8 @@ local function collectJoints(monster: Monster)
 				motor = descendant,
 				degrees = jointDegrees(name, settings),
 				seed = rng:NextNumber(0, 1000),
+				bind = nil,
+				pose = CFrame.identity,
 			}
 		end
 		if joint then
@@ -288,27 +346,157 @@ local function collectFollowers(monster: Monster)
 	end
 end
 
-local function pickClip(monster: Monster, avoid: ClipEntry?): ClipEntry?
-	local clips = monster.clips
-	if #clips == 0 then
+local function collectPoses(monster: Monster)
+	local spec = monster.settings.poses
+	if not spec then
+		return
+	end
+	local byName: { [string]: Joint } = {}
+	for _, joint in monster.joints do
+		if joint.bone then
+			byName[joint.name] = joint
+		end
+	end
+	local tips = spec.Tips or {}
+	for _, poseSpec in spec.List do
+		local rotations: { [Joint]: CFrame } = {}
+		for _, joint in monster.joints do
+			local bind = joint.bind
+			if not bind then
+				continue
+			end
+			local rotation = CFrame.identity
+			local changed = false
+			local aim = poseSpec.Aim and poseSpec.Aim[joint.name]
+			local tip = byName[tips[joint.name] or ""]
+			if aim and tip and tip.bind then
+				local rest = (tip.bind :: CFrame).Position - bind.Position
+				if rest.Magnitude > 1e-3 and aim.Magnitude > 1e-3 then
+					rotation = minRotation(rest.Unit, aim.Unit)
+					changed = true
+				end
+			end
+			for _, turn in poseSpec.Turn or {} do
+				if string.find(joint.name, turn.Pattern) then
+					local degrees = turn.Degrees
+					rotation = CFrame.Angles(math.rad(degrees.X), math.rad(degrees.Y), math.rad(degrees.Z)) * rotation
+					changed = true
+				end
+			end
+			if changed then
+				local frame = bind.Rotation
+				rotations[joint] = frame:Inverse() * rotation * frame
+			end
+		end
+		local entry: PoseEntry = {
+			name = poseSpec.Name,
+			weight = poseSpec.Weight or 1,
+			blend = poseSpec.Blend or spec.Blend or 2,
+			hold = poseSpec.Hold or spec.Hold or { 3, 5 },
+			rotations = rotations,
+		}
+		table.insert(monster.poses, entry)
+		monster.posesByName[entry.name] = entry
+	end
+end
+
+local function collectLook(monster: Monster)
+	local spec = monster.settings.look
+	if not spec then
+		return
+	end
+	local byName: { [string]: Joint } = {}
+	for _, joint in monster.joints do
+		if joint.bone and joint.bind then
+			byName[joint.name] = joint
+		end
+	end
+	for _, link in spec.Chain do
+		local joint = byName[link.Name]
+		if joint then
+			table.insert(monster.lookChain, { joint = joint, weight = link.Weight })
+		end
+	end
+	local last = monster.lookChain[#monster.lookChain]
+	if last and last.joint.bone then
+		monster.lookHead = last.joint
+		monster.lookMesh = (last.joint.bone :: Bone):FindFirstAncestorWhichIsA("BasePart")
+	end
+end
+
+local function lookRotations(monster: Monster, dt: number, cameraPosition: Vector3): { [Joint]: CFrame }
+	local rotations: { [Joint]: CFrame } = {}
+	local spec = monster.settings.look
+	local mesh = monster.lookMesh
+	local head = monster.lookHead
+	if not (spec and mesh and head and head.bind) then
+		return rotations
+	end
+	local origin = mesh.CFrame * (head.bind :: CFrame).Position
+	local wanted = mesh.CFrame:VectorToObjectSpace(cameraPosition - origin)
+	if wanted.Magnitude > 1e-3 then
+		local target = wanted.Unit
+		local current = monster.lookDirection or target
+		local blended = current:Lerp(target, 1 - math.exp(-spec.Smoothing * dt))
+		monster.lookDirection = if blended.Magnitude > 1e-3 then blended.Unit else target
+	end
+	local direction = monster.lookDirection
+	if not direction then
+		return rotations
+	end
+	local forward = spec.Forward.Unit
+	local axis = forward:Cross(direction)
+	local sine = axis.Magnitude
+	if sine < 1e-4 then
+		return rotations
+	end
+	local angle = math.min(math.atan2(sine, forward:Dot(direction)), math.rad(spec.MaxDegrees))
+	axis /= sine
+	for _, link in monster.lookChain do
+		local frame = (link.joint.bind :: CFrame).Rotation
+		rotations[link.joint] = frame:Inverse() * CFrame.fromAxisAngle(axis, angle * link.weight) * frame
+	end
+	return rotations
+end
+
+local function pickWeighted<T>(rng: Random, list: { T }, weightOf: (T) -> number, avoid: T?): T?
+	if #list == 0 then
 		return nil
 	end
 	local total = 0
-	for _, entry in clips do
-		if entry ~= avoid or #clips == 1 then
-			total += entry.weight
+	for _, entry in list do
+		if entry ~= avoid or #list == 1 then
+			total += weightOf(entry)
 		end
 	end
-	local roll = monster.rng:NextNumber(0, total)
-	for _, entry in clips do
-		if entry ~= avoid or #clips == 1 then
-			roll -= entry.weight
+	local roll = rng:NextNumber(0, total)
+	for _, entry in list do
+		if entry ~= avoid or #list == 1 then
+			roll -= weightOf(entry)
 			if roll <= 0 then
 				return entry
 			end
 		end
 	end
-	return clips[#clips]
+	return list[#list]
+end
+
+local function clipWeight(entry: ClipEntry): number
+	return entry.weight
+end
+
+local function poseWeight(entry: PoseEntry): number
+	return entry.weight
+end
+
+local function pickClip(monster: Monster, avoid: ClipEntry?): ClipEntry?
+	return pickWeighted(monster.rng, monster.clips, clipWeight, avoid)
+end
+
+local function startPose(monster: Monster, entry: PoseEntry, holdSeconds: number, now: number)
+	monster.pose = entry
+	monster.poseBlend = entry.blend
+	monster.nextPoseAt = now + holdSeconds
 end
 
 local function startClip(monster: Monster, entry: ClipEntry)
@@ -429,6 +617,17 @@ local function setup(model: Model)
 		vanished = false,
 		lurch = nil,
 		nextLurchAt = now + between(rng, settings.lurch.Interval),
+		peek = nil,
+		nextPeekAt = now + between(rng, settings.peek.Interval),
+		poses = {},
+		posesByName = {},
+		pose = nil,
+		poseBlend = 2,
+		nextPoseAt = now,
+		lookChain = {},
+		lookMesh = nil,
+		lookHead = nil,
+		lookDirection = nil,
 		yaw = 0,
 		accumulator = 0,
 		light = nil,
@@ -446,6 +645,8 @@ local function setup(model: Model)
 	collectJoints(monster)
 	collectClips(monster)
 	collectFollowers(monster)
+	collectPoses(monster)
+	collectLook(monster)
 	local first = pickClip(monster, nil)
 	if first then
 		startClip(monster, first)
@@ -593,6 +794,49 @@ local function updateEvents(monster: Monster, now: number)
 		monster.stutterSkip = between(rng, stutter.Skip)
 		monster.nextStutterAt = monster.stutterUntil + between(rng, stutter.Interval)
 	end
+
+	local peek = settings.peek
+	if peek.Enabled then
+		if monster.peek and envelopeDone(monster.peek :: Envelope, now) then
+			monster.peek = nil
+		end
+		if not monster.peek and now >= monster.nextPeekAt then
+			local envelope: Envelope = {
+				startAt = now,
+				attack = peek.DownSeconds,
+				hold = between(rng, peek.Hidden),
+				release = peek.UpSeconds,
+			}
+			local duration = envelope.attack + envelope.hold + envelope.release
+			monster.peek = envelope
+			monster.nextPeekAt = now + duration + between(rng, peek.Interval)
+			local entry = if peek.Pose then monster.posesByName[peek.Pose] else nil
+			if entry then
+				startPose(monster, entry, duration + between(rng, entry.hold), now)
+			end
+		end
+	end
+
+	if #monster.poses > 0 and now >= monster.nextPoseAt then
+		local entry = pickWeighted(rng, monster.poses, poseWeight, monster.pose)
+		if entry then
+			startPose(monster, entry, between(rng, entry.hold), now)
+		end
+	end
+end
+
+local function smoothEnvelope(envelope: Envelope, now: number): number
+	local elapsed = now - envelope.startAt
+	local alpha
+	if elapsed < envelope.attack then
+		alpha = elapsed / envelope.attack
+	elseif elapsed < envelope.attack + envelope.hold then
+		alpha = 1
+	else
+		alpha = 1 - math.clamp((elapsed - envelope.attack - envelope.hold) / envelope.release, 0, 1)
+	end
+	alpha = math.clamp(alpha, 0, 1)
+	return alpha * alpha * (3 - 2 * alpha)
 end
 
 local function advanceClip(state: ClipState, dt: number): boolean
@@ -653,7 +897,7 @@ local function noise(seed: number, time: number, axis: number): number
 	return math.clamp(math.noise(seed, time, axis) * 2, -1, 1)
 end
 
-local function updateJoints(monster: Monster, dt: number, now: number)
+local function updateJoints(monster: Monster, dt: number, now: number, cameraPosition: Vector3)
 	local settings = monster.settings
 	local spasmLevel = if monster.spasm then envelopeWeight(monster.spasm :: Envelope, now) else 0
 	local spasm = settings.spasm
@@ -668,9 +912,19 @@ local function updateJoints(monster: Monster, dt: number, now: number)
 		twitchByJoint[twitch.joint] = existing * CFrame.identity:Lerp(twitch.rotation, weight)
 	end
 
+	local pose = monster.pose
+	local poseAlpha = 1 - math.exp(-monster.poseBlend * dt)
+	local hasPoses = #monster.poses > 0
+	local looks = lookRotations(monster, dt, cameraPosition)
+
 	for _, joint in monster.joints do
 		local degrees = joint.degrees * amplitude
 		local transform = clipPose(monster, joint.name)
+		if hasPoses then
+			local target = if pose then pose.rotations[joint] or CFrame.identity else CFrame.identity
+			joint.pose = joint.pose:Lerp(target, poseAlpha)
+			transform = joint.pose * transform
+		end
 		if degrees > 0 then
 			transform *= CFrame.Angles(
 				math.rad(noise(joint.seed, time, 0.1) * degrees),
@@ -681,6 +935,10 @@ local function updateJoints(monster: Monster, dt: number, now: number)
 		local twitch = twitchByJoint[joint]
 		if twitch then
 			transform *= twitch
+		end
+		local look = looks[joint]
+		if look then
+			transform = look * transform
 		end
 		if joint.bone then
 			(joint.bone :: Bone).Transform = transform
@@ -722,8 +980,10 @@ local function updateBody(monster: Monster, dt: number, now: number, cameraPosit
 		then CFrame.fromAxisAngle(lurchAxis.Unit, math.rad(settings.lurch.Degrees * lurchWeight))
 		else CFrame.identity
 
+	local sink = if monster.peek then smoothEnvelope(monster.peek :: Envelope, now) * settings.peek.Depth else 0
+
 	local position = anchorPosition
-		+ Vector3.new(driftX, bob, driftZ)
+		+ Vector3.new(driftX, bob - sink, driftZ)
 		+ cameraDirection * settings.lurch.Distance * lurchWeight
 		+ monster.glitchOffset
 	local rotation = CFrame.fromAxisAngle(Vector3.yAxis, monster.yaw)
@@ -768,7 +1028,7 @@ local function step(dt: number)
 			local elapsed = math.min(monster.accumulator, 0.25)
 			monster.accumulator = 0
 			updateClips(monster, elapsed, now)
-			updateJoints(monster, elapsed, now)
+			updateJoints(monster, elapsed, now, cameraPosition)
 			if monster.skin then
 				MonsterSkin.update(monster.skin :: MonsterSkin.Skin, elapsed, now, monster.skinState, 1, monster.skinDistance)
 			end
