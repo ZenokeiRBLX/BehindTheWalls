@@ -1,49 +1,37 @@
 local Players = game:GetService("Players")
-local SoundService = game:GetService("SoundService")
-local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
+local LobbyUi = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("LobbyUi"))
 
 local MenuButtonsController = {}
 
+local UI = Config.Lobby.Ui
+local MENU = Config.Lobby.Menu
 local MENU_KEYWORDS = { "shop", "index", "badges", "settings" }
 local CLOSE_KEYWORDS = { "exit", "close" }
 local IGNORED_SCREEN_GUIS = { PRELOADING = true, LoadingScreen = true, Intro_Screen = true, Black_Transition = true, PartyGui = true }
 local PANEL_SUFFIXES = { "Frame", "_Frame", "Panel", "_Panel", "Menu", "_Menu", "" }
-local HOVER_SOUND = "UI_HIGHLIGHT"
-local CLICK_SOUND = "UI_CLICK"
-
-local HIGHLIGHT_COLOR = Color3.fromRGB(255, 236, 150)
-local HOVER_TINT = 0.45
-local HOVER_BACKGROUND_TINT = 0.25
-local HOVER_SCALE = 1.12
-local HOVER_TILT = 6
-local HOVER_ICON_TILT = 12
-local PRESS_SCALE = 0.9
-local PRESS_TILT = -10
-local PRESS_ICON_TILT = -18
-local HOVER_TWEEN = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-local LEAVE_TWEEN = TweenInfo.new(0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-local PRESS_TWEEN = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local RELEASE_TWEEN = TweenInfo.new(0.55, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out)
-local PANEL_OPEN_TWEEN = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-local PANEL_CLOSE_TWEEN = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-local IDLE_WOBBLE_DEGREES = 2.5
-local IDLE_WOBBLE_SECONDS = 2.2
-local POP_IN_TWEEN = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-local POP_IN_STAGGER = 0.09
-local POP_IN_SPIN = 28
+local HOVER_ICON_TILT = 6
+local POP_IN_SPIN = 14
 local POP_IN_BATCH_GAP = 1
+local SELECTED_TINT = 0.16
+local CLOSER_HOVER_TRANSPARENCY = 0.88
 
 type ButtonState = {
 	button: GuiButton,
 	scale: UIScale,
 	icon: GuiObject?,
+	stroke: UIStroke?,
+	title: TextLabel?,
 	baseRotation: number,
 	baseIconRotation: number,
 	tiltDirection: number,
-	baseImageColor: Color3?,
-	baseIconColor: Color3?,
-	baseTextColor: Color3?,
 	baseBackgroundColor: Color3,
+	baseBackgroundTransparency: number,
+	baseStrokeTransparency: number,
+	baseStrokeThickness: number,
+	baseTitleTransparency: number,
 	hovered: boolean,
 	pressed: boolean,
 	idleResumeAt: number,
@@ -55,7 +43,10 @@ type ButtonState = {
 local isStarted = false
 local bound: { [GuiButton]: ButtonState } = {}
 local openPanel: GuiObject?
+local backdrop: GuiButton?
 local watchConnections: { RBXScriptConnection } = {}
+local disconnects: { () -> () } = {}
+local panelTokens: { [GuiObject]: number } = {}
 local wobbleIndex = 0
 local popIndex = 0
 local lastPopAt = 0
@@ -71,19 +62,7 @@ local function findKeyword(name: string, keywords: { string }): string?
 end
 
 local function getScreenGui(instance: Instance): ScreenGui?
-	local current = instance.Parent
-	while current do
-		if current:IsA("ScreenGui") then
-			return current
-		end
-		current = current.Parent
-	end
-	return nil
-end
-
-local function isIgnored(button: GuiButton): boolean
-	local screenGui = getScreenGui(button)
-	return screenGui == nil or IGNORED_SCREEN_GUIS[screenGui.Name] == true
+	return instance:FindFirstAncestorOfClass("ScreenGui")
 end
 
 local function ensureScale(gui: GuiObject): UIScale
@@ -95,10 +74,6 @@ local function ensureScale(gui: GuiObject): UIScale
 	scale.Name = "MenuButtonScale"
 	scale.Parent = gui
 	return scale
-end
-
-local function tint(color: Color3, amount: number): Color3
-	return color:Lerp(HIGHLIGHT_COLOR, amount)
 end
 
 local function findIcon(button: GuiButton): GuiObject?
@@ -141,28 +116,96 @@ local function findContainingPanel(button: GuiButton): GuiObject?
 	return nil
 end
 
-local function playUiSound(name: string)
-	local sound = SoundService:FindFirstChild(name)
-	if sound and sound:IsA("Sound") then
-		sound:Play()
+local function isSelected(state: ButtonState): boolean
+	local panel = openPanel
+	return panel ~= nil and state.keyword ~= nil and findKeyword(panel.Name, { state.keyword }) ~= nil
+end
+
+local function applyLook(state: ButtonState, seconds: number)
+	local button = state.button
+	local hovered = state.hovered
+	local selected = isSelected(state)
+	local lit = hovered or selected
+	local scale = if state.pressed then MENU.PressScale elseif hovered then MENU.HoverScale else 1
+	LobbyUi.tween(state.scale, seconds, { Scale = scale })
+	if state.isCloser then
+		LobbyUi.tween(button, seconds, { BackgroundTransparency = if hovered then CLOSER_HOVER_TRANSPARENCY else state.baseBackgroundTransparency })
+	else
+		LobbyUi.tween(button, seconds, {
+			BackgroundColor3 = if selected then state.baseBackgroundColor:Lerp(UI.TextColor, SELECTED_TINT) else state.baseBackgroundColor,
+			BackgroundTransparency = if lit then math.max(state.baseBackgroundTransparency - 0.18, 0) else state.baseBackgroundTransparency,
+		})
+	end
+	local border = state.stroke
+	if border then
+		LobbyUi.tween(border, seconds, {
+			Transparency = if selected
+				then UI.SelectedStrokeTransparency
+				elseif hovered then math.min(UI.HoverStrokeTransparency, state.baseStrokeTransparency)
+				else state.baseStrokeTransparency,
+			Thickness = if selected then state.baseStrokeThickness + 0.5 else state.baseStrokeThickness,
+		})
+	end
+	local title = state.title
+	if title then
+		LobbyUi.tween(title, seconds, { TextTransparency = if lit then 0 else state.baseTitleTransparency })
+	end
+	local icon = state.icon
+	if icon then
+		LobbyUi.tween(icon, seconds, {
+			Rotation = if hovered then state.baseIconRotation + HOVER_ICON_TILT * state.tiltDirection else state.baseIconRotation,
+		})
+	end
+end
+
+local function refreshOpeners()
+	for _, state in bound do
+		if not state.isCloser then
+			applyLook(state, UI.HoverSeconds)
+		end
+	end
+end
+
+local function setBackdrop(visible: boolean)
+	local cover = backdrop
+	if not cover then
+		return
+	end
+	if visible then
+		cover.Visible = true
+		LobbyUi.tween(cover, UI.PanelSeconds, { BackgroundTransparency = MENU.BackdropTransparency })
+	else
+		local fade = LobbyUi.tween(cover, UI.HoverSeconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+		fade.Completed:Once(function()
+			if openPanel == nil then
+				cover.Visible = false
+			end
+		end)
 	end
 end
 
 local function setPanelVisible(panel: GuiObject, visible: boolean)
-	local scale = ensureScale(panel)
+	local token = (panelTokens[panel] or 0) + 1
+	panelTokens[panel] = token
+	local scale = LobbyUi.fitScale(panel)
+	local fit = LobbyUi.fitOf(panel)
+	local rest = UDim2.fromScale(0.5, 0.5)
 	if visible then
 		panel.Visible = true
-		scale.Scale = 0.85
-		TweenService:Create(scale, PANEL_OPEN_TWEEN, { Scale = 1 }):Play()
+		scale.Scale = fit * 0.94
+		panel.Position = rest + UDim2.fromOffset(0, MENU.OpenOffset)
+		LobbyUi.tween(scale, UI.PanelSeconds, { Scale = fit })
+		LobbyUi.tween(panel, UI.PanelSeconds, { Position = rest })
 	else
-		local tween = TweenService:Create(scale, PANEL_CLOSE_TWEEN, { Scale = 0.85 })
-		tween.Completed:Once(function()
-			if scale.Scale <= 0.86 then
+		LobbyUi.tween(panel, UI.HoverSeconds, { Position = rest + UDim2.fromOffset(0, MENU.OpenOffset) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local shrink = LobbyUi.tween(scale, UI.HoverSeconds, { Scale = fit * 0.94 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		shrink.Completed:Once(function()
+			if panelTokens[panel] == token then
 				panel.Visible = false
-				scale.Scale = 1
+				panel.Position = rest
+				scale.Scale = fit
 			end
 		end)
-		tween:Play()
 	end
 end
 
@@ -170,6 +213,8 @@ local function closePanel(panel: GuiObject)
 	setPanelVisible(panel, false)
 	if openPanel == panel then
 		openPanel = nil
+		setBackdrop(false)
+		refreshOpeners()
 	end
 end
 
@@ -183,70 +228,16 @@ local function togglePanel(panel: GuiObject)
 	end
 	setPanelVisible(panel, true)
 	openPanel = panel
+	setBackdrop(true)
+	refreshOpeners()
 end
 
-local function applyHoverLook(state: ButtonState)
-	local button = state.button
-	TweenService:Create(state.scale, HOVER_TWEEN, { Scale = HOVER_SCALE }):Play()
-	TweenService:Create(button, HOVER_TWEEN, { Rotation = state.baseRotation + HOVER_TILT * state.tiltDirection }):Play()
-	if button:IsA("ImageButton") and state.baseImageColor then
-		TweenService:Create(button, HOVER_TWEEN, { ImageColor3 = tint(state.baseImageColor, HOVER_TINT) }):Play()
-	end
-	if button:IsA("TextButton") and state.baseTextColor then
-		TweenService:Create(button, HOVER_TWEEN, { TextColor3 = tint(state.baseTextColor, HOVER_TINT) }):Play()
-	end
-	if button.BackgroundTransparency < 1 then
-		TweenService:Create(button, HOVER_TWEEN, { BackgroundColor3 = tint(state.baseBackgroundColor, HOVER_BACKGROUND_TINT) }):Play()
-	end
-	local icon = state.icon
-	if icon then
-		TweenService:Create(icon, HOVER_TWEEN, { Rotation = state.baseIconRotation + HOVER_ICON_TILT * state.tiltDirection }):Play()
-		if icon:IsA("ImageLabel") and state.baseIconColor then
-			TweenService:Create(icon, HOVER_TWEEN, { ImageColor3 = tint(state.baseIconColor, HOVER_TINT) }):Play()
-		end
-	end
-end
-
-local function applyRestLook(state: ButtonState)
-	local button = state.button
-	TweenService:Create(state.scale, LEAVE_TWEEN, { Scale = 1 }):Play()
-	TweenService:Create(button, LEAVE_TWEEN, { Rotation = state.baseRotation }):Play()
-	if button:IsA("ImageButton") and state.baseImageColor then
-		TweenService:Create(button, LEAVE_TWEEN, { ImageColor3 = state.baseImageColor }):Play()
-	end
-	if button:IsA("TextButton") and state.baseTextColor then
-		TweenService:Create(button, LEAVE_TWEEN, { TextColor3 = state.baseTextColor }):Play()
-	end
-	if button.BackgroundTransparency < 1 then
-		TweenService:Create(button, LEAVE_TWEEN, { BackgroundColor3 = state.baseBackgroundColor }):Play()
-	end
-	local icon = state.icon
-	if icon then
-		TweenService:Create(icon, LEAVE_TWEEN, { Rotation = state.baseIconRotation }):Play()
-		if icon:IsA("ImageLabel") and state.baseIconColor then
-			TweenService:Create(icon, LEAVE_TWEEN, { ImageColor3 = state.baseIconColor }):Play()
-		end
-	end
-end
-
-local function applyPressLook(state: ButtonState)
-	TweenService:Create(state.scale, PRESS_TWEEN, { Scale = PRESS_SCALE }):Play()
-	TweenService:Create(state.button, PRESS_TWEEN, { Rotation = state.baseRotation + PRESS_TILT * state.tiltDirection }):Play()
-	if state.icon then
-		TweenService:Create(state.icon, PRESS_TWEEN, { Rotation = state.baseIconRotation + PRESS_ICON_TILT * state.tiltDirection }):Play()
-	end
-end
-
-local function applyReleaseLook(state: ButtonState)
-	local hovered = state.hovered
-	TweenService:Create(state.scale, RELEASE_TWEEN, { Scale = if hovered then HOVER_SCALE else 1 }):Play()
-	TweenService:Create(state.button, RELEASE_TWEEN, {
-		Rotation = if hovered then state.baseRotation + HOVER_TILT * state.tiltDirection else state.baseRotation,
-	}):Play()
-	if state.icon then
-		TweenService:Create(state.icon, RELEASE_TWEEN, {
-			Rotation = if hovered then state.baseIconRotation + HOVER_ICON_TILT * state.tiltDirection else state.baseIconRotation,
-		}):Play()
+local function refit()
+	local panel = openPanel
+	if panel then
+		panelTokens[panel] = (panelTokens[panel] or 0) + 1
+		LobbyUi.fitScale(panel).Scale = LobbyUi.fitOf(panel)
+		panel.Position = UDim2.fromScale(0.5, 0.5)
 	end
 end
 
@@ -256,18 +247,18 @@ local function popIn(state: ButtonState)
 		popIndex = 0
 	end
 	lastPopAt = now
-	local delay = popIndex * POP_IN_STAGGER
+	local delay = popIndex * MENU.PopInStagger
 	popIndex += 1
 
 	state.scale.Scale = 0
 	state.button.Rotation = state.baseRotation - POP_IN_SPIN * state.tiltDirection
-	state.idleResumeAt = now + delay + POP_IN_TWEEN.Time
+	state.idleResumeAt = now + delay + MENU.PopInSeconds
 	task.delay(delay, function()
 		if not bound[state.button] then
 			return
 		end
-		TweenService:Create(state.scale, POP_IN_TWEEN, { Scale = 1 }):Play()
-		TweenService:Create(state.button, POP_IN_TWEEN, { Rotation = state.baseRotation }):Play()
+		LobbyUi.tween(state.scale, MENU.PopInSeconds, { Scale = 1 }, Enum.EasingStyle.Back)
+		LobbyUi.tween(state.button, MENU.PopInSeconds, { Rotation = state.baseRotation })
 	end)
 end
 
@@ -278,7 +269,7 @@ local function startIdleWobble(state: ButtonState)
 		local startTime = os.clock()
 		while bound[state.button] do
 			if not state.hovered and not state.pressed and os.clock() >= state.idleResumeAt then
-				local wobble = math.sin((os.clock() - startTime) / IDLE_WOBBLE_SECONDS * math.pi * 2 + phase) * IDLE_WOBBLE_DEGREES
+				local wobble = math.sin((os.clock() - startTime) / MENU.IdleWobbleSeconds * math.pi * 2 + phase) * MENU.IdleWobbleDegrees
 				state.button.Rotation = state.baseRotation + wobble
 			end
 			task.wait(0.03)
@@ -298,7 +289,7 @@ local function unbind(button: GuiButton)
 end
 
 local function onActivated(state: ButtonState)
-	playUiSound(CLICK_SOUND)
+	LobbyUi.playSound(LobbyUi.ClickSound)
 	if state.isCloser then
 		local panel = findContainingPanel(state.button)
 		if panel then
@@ -316,22 +307,28 @@ local function onActivated(state: ButtonState)
 end
 
 local function bind(button: GuiButton, keyword: string?, isCloser: boolean)
-	if bound[button] or isIgnored(button) then
+	if bound[button] then
 		return
 	end
 
-	local icon = findIcon(button)
+	local icon = if isCloser then nil else findIcon(button)
+	local border = LobbyUi.findStroke(button)
+	local title = button:FindFirstChild("Title")
+	local titleLabel = if title and title:IsA("TextLabel") then title else nil
 	local state: ButtonState = {
 		button = button,
 		scale = ensureScale(button),
 		icon = icon,
+		stroke = border,
+		title = titleLabel,
 		baseRotation = button.Rotation,
 		baseIconRotation = if icon then icon.Rotation else 0,
 		tiltDirection = if wobbleIndex % 2 == 0 then 1 else -1,
-		baseImageColor = if button:IsA("ImageButton") then button.ImageColor3 else nil,
-		baseIconColor = if icon and icon:IsA("ImageLabel") then icon.ImageColor3 else nil,
-		baseTextColor = if button:IsA("TextButton") then button.TextColor3 else nil,
 		baseBackgroundColor = button.BackgroundColor3,
+		baseBackgroundTransparency = button.BackgroundTransparency,
+		baseStrokeTransparency = if border then border.Transparency else 1,
+		baseStrokeThickness = if border then border.Thickness else 1,
+		baseTitleTransparency = if titleLabel then titleLabel.TextTransparency else 0,
 		hovered = false,
 		pressed = false,
 		idleResumeAt = 0,
@@ -343,22 +340,25 @@ local function bind(button: GuiButton, keyword: string?, isCloser: boolean)
 
 	table.insert(state.connections, button.MouseEnter:Connect(function()
 		state.hovered = true
-		playUiSound(HOVER_SOUND)
-		applyHoverLook(state)
+		LobbyUi.playSound(LobbyUi.HoverSound)
+		applyLook(state, UI.HoverSeconds)
 	end))
 	table.insert(state.connections, button.MouseLeave:Connect(function()
 		state.hovered = false
 		state.pressed = false
 		state.idleResumeAt = os.clock() + 0.25
-		applyRestLook(state)
+		applyLook(state, UI.HoverSeconds)
+		if not isCloser then
+			LobbyUi.tween(button, UI.HoverSeconds, { Rotation = state.baseRotation })
+		end
 	end))
 	table.insert(state.connections, button.MouseButton1Down:Connect(function()
 		state.pressed = true
-		applyPressLook(state)
+		applyLook(state, UI.PressSeconds)
 	end))
 	table.insert(state.connections, button.MouseButton1Up:Connect(function()
 		state.pressed = false
-		applyReleaseLook(state)
+		applyLook(state, UI.HoverSeconds)
 	end))
 	table.insert(state.connections, button.Activated:Connect(function()
 		onActivated(state)
@@ -375,18 +375,75 @@ local function bind(button: GuiButton, keyword: string?, isCloser: boolean)
 	end
 end
 
+local function openerAt(position: Vector3): ButtonState?
+	for _, state in bound do
+		if state.isCloser then
+			continue
+		end
+		local corner = state.button.AbsolutePosition
+		local size = state.button.AbsoluteSize
+		if position.X >= corner.X and position.X <= corner.X + size.X and position.Y >= corner.Y and position.Y <= corner.Y + size.Y then
+			return state
+		end
+	end
+	return nil
+end
+
+local function bindBackdrop(button: GuiButton)
+	if backdrop == button then
+		return
+	end
+	backdrop = button
+	button.Visible = openPanel ~= nil
+	button.BackgroundTransparency = if openPanel then MENU.BackdropTransparency else 1
+	table.insert(watchConnections, button.Activated:Connect(function(input)
+		local opener = openerAt(input.Position)
+		if opener then
+			onActivated(opener)
+			return
+		end
+		local panel = openPanel
+		if panel then
+			LobbyUi.playSound(LobbyUi.ClickSound)
+			closePanel(panel)
+		end
+	end))
+end
+
 local function consider(instance: Instance)
 	if not instance:IsA("GuiButton") then
 		return
 	end
-	local closeKeyword = findKeyword(instance.Name, CLOSE_KEYWORDS)
-	if closeKeyword then
+	local screenGui = getScreenGui(instance)
+	if not screenGui or IGNORED_SCREEN_GUIS[screenGui.Name] then
+		return
+	end
+	local inMenu = screenGui.Name == MENU.GuiName
+	if inMenu and instance.Name == MENU.BackdropName and instance.Parent == screenGui then
+		bindBackdrop(instance)
+		return
+	end
+	if findKeyword(instance.Name, CLOSE_KEYWORDS) then
 		bind(instance, nil, true)
+		return
+	end
+	if inMenu then
 		return
 	end
 	local keyword = findKeyword(instance.Name, MENU_KEYWORDS)
 	if keyword then
 		bind(instance, keyword, false)
+	end
+end
+
+function MenuButtonsController.getOpenPanel(): GuiObject?
+	return openPanel
+end
+
+function MenuButtonsController.close()
+	local panel = openPanel
+	if panel then
+		closePanel(panel)
 	end
 end
 
@@ -396,6 +453,7 @@ function MenuButtonsController.start()
 	end
 	isStarted = true
 
+	table.insert(disconnects, LobbyUi.onViewportChanged(refit))
 	task.spawn(function()
 		local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 		for _, descendant in playerGui:GetDescendants() do
@@ -416,9 +474,14 @@ function MenuButtonsController.stop()
 		connection:Disconnect()
 	end
 	table.clear(watchConnections)
+	for _, disconnect in disconnects do
+		disconnect()
+	end
+	table.clear(disconnects)
 	for button in bound do
 		unbind(button)
 	end
+	backdrop = nil
 end
 
 return MenuButtonsController

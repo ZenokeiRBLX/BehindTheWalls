@@ -10,10 +10,12 @@ type Controller = { start: (() -> ())?, stop: (() -> ())? }
 local function lobbyControllers(): { Controller }
 	return {
 		require(Controllers:WaitForChild("PlayerDataController")),
+		require(Controllers:WaitForChild("SettingsController")),
 		require(Controllers:WaitForChild("IntroController")),
 		require(Controllers:WaitForChild("MusicController")),
 		require(Controllers:WaitForChild("FootstepsController")),
 		require(Controllers:WaitForChild("MenuButtonsController")),
+		require(Controllers:WaitForChild("MenuPanelsController")),
 		require(Controllers:WaitForChild("PartyController")),
 		require(Controllers:WaitForChild("TeleportHudController")),
 	}
@@ -23,6 +25,7 @@ local function gameControllers(): { Controller }
 	local Game = Controllers:WaitForChild("Game")
 	return {
 		require(Controllers:WaitForChild("PlayerDataController")),
+		require(Controllers:WaitForChild("SettingsController")),
 		require(Controllers:WaitForChild("FootstepsController")),
 		require(Controllers:WaitForChild("TeleportHudController")),
 		require(Game:WaitForChild("FirstPersonCameraController")),
@@ -37,6 +40,7 @@ local function gameControllers(): { Controller }
 		require(Game:WaitForChild("IntroHoleController")),
 		require(Game:WaitForChild("SignalMazeController")),
 		require(Game:WaitForChild("FleshPotController")),
+		require(Game:WaitForChild("VerminController")),
 		require(Game:WaitForChild("MonsterController")),
 	}
 end

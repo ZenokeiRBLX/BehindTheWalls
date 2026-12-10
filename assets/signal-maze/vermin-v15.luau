@@ -6,7 +6,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
-local MESH_ID = ""
+local MESH_ID = "122629479736435"
 local BUILD_VERSION = 15
 local ASSET_ROOT = "Assets"
 local ASSET_FOLDER = "Vermin"

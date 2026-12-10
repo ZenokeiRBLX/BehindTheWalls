@@ -32,11 +32,23 @@ local DIFFICULTIES: { [string]: boolean } = { Easy = true, Normal = true, Hard =
 
 type Difficulty = "Easy" | "Normal" | "Hard"
 
+type Card = {
+	caption: TextLabel?,
+	title: TextLabel?,
+	status: TextLabel?,
+	chips: GuiObject?,
+	difficulty: GuiObject?,
+	count: GuiObject?,
+	access: GuiObject?,
+	pips: { GuiObject },
+}
+
 type Portal = {
 	id: number,
 	model: Model,
 	teleportPart: BasePart,
 	billboard: BillboardGui?,
+	card: Card?,
 	titleLabel: TextLabel?,
 	countLabel: TextLabel?,
 	host: Player?,
@@ -66,10 +78,67 @@ local function memberNames(portal: Portal): { string }
 	return names
 end
 
+local function setChip(chip: GuiObject?, text: string, color: Color3?)
+	local label = if chip then chip:FindFirstChild("Label") else nil
+	if not chip or not label or not label:IsA("TextLabel") then
+		return
+	end
+	label.Text = text
+	if color then
+		label.TextColor3 = color
+		local border = chip:FindFirstChildOfClass("UIStroke")
+		if border then
+			border.Color = color
+		end
+	end
+end
+
+local function updateCard(portal: Portal, card: Card)
+	local settings = Config.Lobby.Party.Billboard
+	local host = portal.host
+	local members = #portal.members
+	if card.caption then
+		card.caption.Text = settings.CaptionFormat:format(portal.id)
+	end
+	if card.title then
+		card.title.Text = if host then settings.TitleFormat:format(string.upper(host.DisplayName)) else settings.IdleTitle
+	end
+	for index, pip in card.pips do
+		pip.Visible = index <= portal.maxSize
+		pip.BackgroundTransparency = if index <= members then settings.FilledPipTransparency else settings.EmptyPipTransparency
+	end
+	local status: string? = nil
+	if not host then
+		status = settings.IdleStatus
+	elseif portal.launching then
+		status = settings.TeleportingText
+	elseif portal.starting and portal.countdown > 0 then
+		status = settings.StartingFormat:format(portal.countdown)
+	end
+	if card.status then
+		card.status.Visible = status ~= nil
+		if status then
+			card.status.Text = status
+		end
+	end
+	if card.chips then
+		card.chips.Visible = status == nil
+	end
+	if status == nil then
+		setChip(card.difficulty, string.upper(portal.difficulty), (Config.Lobby.Party.DifficultyColors :: any)[portal.difficulty])
+		setChip(card.count, settings.CountFormat:format(members, portal.maxSize), nil)
+		setChip(card.access, if portal.friendsOnly then settings.FriendsText else settings.OpenText, nil)
+	end
+end
+
 local function updateBillboard(portal: Portal)
 	local host = portal.host
 	if portal.billboard then
 		portal.billboard.Enabled = true
+	end
+	if portal.card then
+		updateCard(portal, portal.card)
+		return
 	end
 	if portal.titleLabel then
 		if host then
@@ -510,6 +579,42 @@ local function onStart(player: Player)
 	startCountdown(portal)
 end
 
+local function findCard(billboard: BillboardGui?): Card?
+	local root = if billboard then billboard:FindFirstChild(Config.Lobby.Party.Billboard.CardName) else nil
+	if not root then
+		return nil
+	end
+	local function label(name: string): TextLabel?
+		local found = root:FindFirstChild(name)
+		return if found and found:IsA("TextLabel") then found else nil
+	end
+	local chips = root:FindFirstChild("Chips")
+	local function chip(name: string): GuiObject?
+		local found = if chips then chips:FindFirstChild(name) else nil
+		return if found and found:IsA("GuiObject") then found else nil
+	end
+	local pips: { GuiObject } = {}
+	local holder = root:FindFirstChild("Pips")
+	if holder then
+		for index = 1, Config.Party.MaxSize do
+			local pip = holder:FindFirstChild("Pip_" .. index)
+			if pip and pip:IsA("GuiObject") then
+				table.insert(pips, pip)
+			end
+		end
+	end
+	return {
+		caption = label("Caption"),
+		title = label("Title"),
+		status = label("Status"),
+		chips = if chips and chips:IsA("GuiObject") then chips else nil,
+		difficulty = chip("Difficulty"),
+		count = chip("Count"),
+		access = chip("Access"),
+		pips = pips,
+	}
+end
+
 local function findLabels(teleportPart: BasePart): (BillboardGui?, TextLabel?, TextLabel?)
 	local container = teleportPart:FindFirstChild(BILLBOARD_NAME) or teleportPart:FindFirstChildWhichIsA("BillboardGui")
 	if not container then
@@ -541,6 +646,7 @@ local function registerPortal(model: Model)
 		model = model,
 		teleportPart = teleportPart,
 		billboard = billboard,
+		card = findCard(billboard),
 		titleLabel = titleLabel,
 		countLabel = countLabel,
 		host = nil,
