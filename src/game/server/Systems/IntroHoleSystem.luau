@@ -138,7 +138,7 @@ end
 
 local function descentSeconds(transit: CFrame, landing: CFrame): number
 	local settings = Config.IntroHole.Level
-	local distance = math.max(transit.Position.Y - (landing.Position.Y + settings.ReleaseHeight), 0)
+	local distance = math.max(transit.Position.Y - landing.Position.Y, 0)
 	return 2 * distance / math.max(settings.StartSpeed + settings.EndSpeed, EPSILON)
 end
 

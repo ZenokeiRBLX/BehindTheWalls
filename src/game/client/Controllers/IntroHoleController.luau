@@ -62,6 +62,13 @@ type GlowBase = {
 	range: number,
 }
 
+type FadeIn = {
+	HoldSeconds: number,
+	FadeSeconds: number,
+	Blur: number,
+	BlurSeconds: number,
+}
+
 type Fall = {
 	character: Model,
 	humanoid: Humanoid,
@@ -463,23 +470,22 @@ local function setFade(fall: Fall, alpha: number)
 	end
 end
 
-local function wakeBlur()
+local function addBlur(name: string, size: number, seconds: number)
 	local camera = Workspace.CurrentCamera
-	local settings = Config.IntroHole.Wake
-	if not camera or settings.Blur <= 0 then
+	if not camera or size <= 0 then
 		return
 	end
 	local blur = Instance.new("BlurEffect")
-	blur.Name = BLUR_NAME
-	blur.Size = settings.Blur
+	blur.Name = name
+	blur.Size = size
 	blur.Parent = camera
-	local info = TweenInfo.new(math.max(settings.BlurSeconds, 0.05), Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	local info = TweenInfo.new(math.max(seconds, 0.05), Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 	local tween = TweenService:Create(blur, info, { Size = 0 })
 	tween.Completed:Once(function()
 		blur:Destroy()
 	end)
 	tween:Play()
-	Debris:AddItem(blur, settings.BlurSeconds + 1)
+	Debris:AddItem(blur, seconds + 1)
 end
 
 local function trackBodyPart(fall: Fall, instance: Instance, groupReady: boolean)
@@ -635,14 +641,13 @@ local function cleanup(fall: Fall)
 	FirstPersonCameraController.setHudHidden(false)
 end
 
-local function wake(fall: Fall)
-	local settings = Config.IntroHole.Wake
+local function fadeIn(fall: Fall, settings: FadeIn, blurName: string)
 	task.wait(settings.HoldSeconds)
 	if fall.cleaned then
 		return
 	end
 	setControls(true)
-	wakeBlur()
+	addBlur(blurName, settings.Blur, settings.BlurSeconds)
 	local frame = fall.fadeFrame
 	if frame then
 		local info = TweenInfo.new(math.max(settings.FadeSeconds, 0.05), Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
@@ -689,7 +694,7 @@ local function arrive(fall: Fall, target: CFrame)
 	end
 	FirstPersonCameraController.enable()
 	FirstPersonCameraController.snap()
-	task.spawn(wake, fall)
+	task.spawn(fadeIn, fall, Config.IntroHole.Wake, BLUR_NAME)
 end
 
 local function readLevel(): (string?, CFrame?, CFrame?)
@@ -710,9 +715,8 @@ local function flatYaw(look: Vector3, fallback: number): number
 	return math.atan2(-flat.X, -flat.Z)
 end
 
-local function releasePoint(fall: Fall): Vector3
-	local landing = fall.landing :: CFrame
-	return landing.Position + Vector3.yAxis * Config.IntroHole.Level.ReleaseHeight
+local function landingPoint(fall: Fall): Vector3
+	return (fall.landing :: CFrame).Position
 end
 
 local function descentProgress(fall: Fall, now: number): number
@@ -743,25 +747,6 @@ local function playAt(name: string, root: BasePart, volumeScale: number)
 	end
 end
 
-local function landBlur()
-	local camera = Workspace.CurrentCamera
-	local settings = Config.IntroHole.Level
-	if not camera or settings.LandBlur <= 0 then
-		return
-	end
-	local blur = Instance.new("BlurEffect")
-	blur.Name = LAND_BLUR_NAME
-	blur.Size = settings.LandBlur
-	blur.Parent = camera
-	local info = TweenInfo.new(math.max(settings.LandBlurSeconds, 0.05), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local tween = TweenService:Create(blur, info, { Size = 0 })
-	tween.Completed:Once(function()
-		blur:Destroy()
-	end)
-	tween:Play()
-	Debris:AddItem(blur, settings.LandBlurSeconds + 1)
-end
-
 local function landLevel(fall: Fall)
 	if fall.arrived or fall.cleaned then
 		return
@@ -769,15 +754,15 @@ local function landLevel(fall: Fall)
 	local settings = Config.IntroHole.Level
 	fall.arrived = true
 	fall.phase = PHASE_LANDED
+	setFade(fall, 1)
 	unbindCamera()
 	releaseBody(fall)
+	fall.root.AssemblyLinearVelocity = Vector3.zero
 	fall.root.AssemblyAngularVelocity = Vector3.zero
-	fall.root.CFrame = CFrame.new(releasePoint(fall)) * CFrame.Angles(0, fall.landingYaw, 0)
-	fall.root.AssemblyLinearVelocity = Vector3.new(0, -settings.LandSpeed, 0)
+	fall.character:PivotTo(CFrame.new(landingPoint(fall)) * CFrame.Angles(0, fall.landingYaw, 0))
 	if fall.humanoid.Health > 0 then
 		fall.humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 	end
-	setFade(fall, 0)
 	stopWind(fall)
 	retriggerAt = os.clock() + Config.IntroHole.RetriggerCooldown
 	local camera = Workspace.CurrentCamera
@@ -786,15 +771,9 @@ local function landLevel(fall: Fall)
 	end
 	FirstPersonCameraController.enable()
 	FirstPersonCameraController.snap()
-	landBlur()
 	playAt(SPLASH_NAME, fall.root, Config.Cutscene.Audio.SplashVolumeScale)
 	playAt(settings.SquelchName, fall.root, settings.SquelchVolumeScale)
-	task.delay(settings.LandLockSeconds, function()
-		if not fall.cleaned then
-			setControls(true)
-		end
-	end)
-	task.delay(settings.HudDelaySeconds, cleanup, fall)
+	task.spawn(fadeIn, fall, settings.Impact, LAND_BLUR_NAME)
 end
 
 local function enterCard(fall: Fall, holdSeconds: number, showCard: boolean)
@@ -810,7 +789,7 @@ local function enterCard(fall: Fall, holdSeconds: number, showCard: boolean)
 	fall.root.AssemblyLinearVelocity = Vector3.zero
 	fall.root.AssemblyAngularVelocity = Vector3.zero
 	fall.character:PivotTo(CFrame.new(transit.Position) * CFrame.Angles(0, fall.landingYaw, 0))
-	local distance = math.max(transit.Position.Y - releasePoint(fall).Y, 0)
+	local distance = math.max(transit.Position.Y - landingPoint(fall).Y, 0)
 	fall.descentStart = os.clock() + holdSeconds
 	fall.descentDuration = 2 * distance / math.max(settings.StartSpeed + settings.EndSpeed, EPSILON)
 	local camera = Workspace.CurrentCamera
@@ -835,8 +814,7 @@ local function stepLevelBody(fall: Fall, now: number)
 		return
 	end
 	local progress = descentProgress(fall, now)
-	local release = releasePoint(fall)
-	local path = release - transit.Position
+	local path = landingPoint(fall) - transit.Position
 	fall.root.CFrame = CFrame.new(transit.Position + path * descentFraction(progress)) * rotation
 	fall.root.AssemblyLinearVelocity = if path.Magnitude > EPSILON then path.Unit * descentSpeed(fall, progress) else Vector3.zero
 	fall.root.AssemblyAngularVelocity = Vector3.zero
@@ -848,11 +826,11 @@ end
 local function stepLevelCamera(fall: Fall, camera: Camera, now: number)
 	local settings = Config.IntroHole.Level
 	local progress = descentProgress(fall, now)
-	local look = smoothstep((progress - settings.LookUpStart) / math.max(1 - settings.LookUpStart, EPSILON))
-	local pitch = lerp(math.rad(settings.StartPitchDegrees), math.rad(Config.Camera.DefaultPitch), look)
-	local yaw = fall.landingYaw + math.rad(settings.SpinDegrees) * (1 - smoothstep(progress))
+	local turn = smoothstep(progress)
+	local pitch = lerp(math.rad(settings.StartPitchDegrees), math.rad(settings.ImpactPitchDegrees), turn)
+	local yaw = fall.landingYaw + math.rad(settings.SpinDegrees) * (1 - turn)
 	local t = now - fall.startTime
-	local roll = math.rad(settings.RollDegrees) * math.sin(t * settings.RollSpeed * TWO_PI) * (1 - look)
+	local roll = math.rad(settings.RollDegrees) * math.sin(t * settings.RollSpeed * TWO_PI)
 	local amplitude = math.rad(settings.ShakeDegrees) * math.clamp(descentSpeed(fall, progress) / math.max(settings.EndSpeed, EPSILON), 0, 1)
 	local noiseTime = t * settings.ShakeSpeed
 	local shake = CFrame.Angles(
@@ -863,7 +841,7 @@ local function stepLevelCamera(fall: Fall, camera: Camera, now: number)
 	local eye = fall.root.Position + Vector3.yAxis * fall.eyeOffset
 	camera.CFrame = CFrame.new(eye) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll) * shake
 	camera.Focus = CFrame.new(eye)
-	camera.FieldOfView = lerp(settings.FieldOfView, Config.Camera.FieldOfView, look)
+	camera.FieldOfView = settings.FieldOfView
 	if fall.phase == PHASE_DESCENT then
 		setFade(fall, 1 - (now - fall.descentStart) / math.max(settings.RevealSeconds, EPSILON))
 	else

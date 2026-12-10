@@ -32,6 +32,13 @@ local DIFFICULTIES: { [string]: boolean } = { Easy = true, Normal = true, Hard =
 
 type Difficulty = "Easy" | "Normal" | "Hard"
 
+type BillboardLayout = {
+	TitleTop: number,
+	TitleHeight: number,
+	StatusTop: number,
+	StatusHeight: number,
+}
+
 type Portal = {
 	id: number,
 	model: Model,
@@ -66,40 +73,46 @@ local function memberNames(portal: Portal): { string }
 	return names
 end
 
-local function billboardText(portal: Portal): (string, string, Color3?)
+local function billboardText(portal: Portal): (string, string, Color3?, BillboardLayout)
 	local settings = Config.Lobby.Party.Billboard
 	local count = settings.CountFormat:format(#portal.members, portal.maxSize)
 	if not portal.host then
-		return settings.IdleTitle, "", nil
+		return settings.IdleTitle, count, nil, settings.IdleLayout
 	elseif portal.launching then
-		return settings.TeleportingText, count, nil
+		return settings.TeleportingText, count, nil, settings.PartyLayout
 	elseif portal.starting and portal.countdown > 0 then
-		return settings.StartingFormat:format(portal.countdown), count, nil
+		return settings.StartingFormat:format(portal.countdown), count, nil, settings.PartyLayout
 	end
 	local status = string.upper(portal.difficulty)
 	if portal.friendsOnly then
 		status = settings.FriendsFormat:format(status)
 	end
-	return count, status, (Config.Lobby.Party.DifficultyColors :: any)[portal.difficulty]
+	return count, status, (Config.Lobby.Party.DifficultyColors :: any)[portal.difficulty], settings.PartyLayout
+end
+
+local function placeLabel(label: TextLabel, top: number, height: number, alignment: Enum.TextYAlignment)
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, top)
+	label.Size = UDim2.fromScale(Config.Lobby.Party.Billboard.LabelWidth, height)
+	label.TextYAlignment = alignment
 end
 
 local function updateBillboard(portal: Portal)
 	if portal.billboard then
 		portal.billboard.Enabled = true
 	end
-	local title, status, statusColor = billboardText(portal)
+	local title, status, statusColor, layout = billboardText(portal)
 	local titleLabel = portal.titleLabel
 	if titleLabel then
-		local alone = status == ""
 		titleLabel.Text = title
-		titleLabel.Size = UDim2.fromScale(1, if alone then 1 else Config.Lobby.Party.Billboard.TitleHeight)
-		titleLabel.TextYAlignment = if alone then Enum.TextYAlignment.Center else Enum.TextYAlignment.Bottom
+		placeLabel(titleLabel, layout.TitleTop, layout.TitleHeight, Enum.TextYAlignment.Bottom)
 	end
 	local statusLabel = portal.statusLabel
 	if statusLabel then
-		statusLabel.Visible = status ~= ""
+		statusLabel.Visible = true
 		statusLabel.Text = status
 		statusLabel.TextColor3 = statusColor or Config.Lobby.Ui.TextColor
+		placeLabel(statusLabel, layout.StatusTop, layout.StatusHeight, Enum.TextYAlignment.Top)
 	end
 end
 

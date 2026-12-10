@@ -29,7 +29,7 @@ The same values live in `Config.Lobby.Ui` for the client code. Change both when 
   - Badges template: `Card` (`Icon.Medal`, `Icon.Image`, `Name`, `Description`, `State`).
 - `StarterGui.PartyGui`: `Panel` (`Title`, `SizeLabel`, `SizeRow.Size_1..5`, `DifficultyLabel`, `DifficultyRow.Easy/Normal/Hard`, `FriendsRow.Label` and `FriendsToggle`, `MembersLabel`, `MemberList.Template`, `StartButton`, `Waiting`, `LeaveButton`) and `Toast` (a dark pill sized to its `Label`).
 - `StarterGui.Teleporting_HUD.TextLabel`: Oswald Bold, white, larger text limits.
-- Every `Workspace.Portal.Portal_n` `TELEPORT.billboardGui`: all old children are removed. What is left is text only, no background: a `Title` and a `Status` label in Oswald Bold with a black outline, on a 14 by 10 stud billboard 10.5 studs above the pad. An empty portal shows `CREATE` over `PARTY`.
+- Every `Workspace.Portal.Portal_n` `TELEPORT.billboardGui`: all old children are removed. What is left is text only, no background: a `Title` and a `Status` label in Oswald Bold with a black outline, on a 14 by 10 stud billboard 10.5 studs above the pad. Both labels are 0.85 of the billboard wide, so the one-line titles of neighbouring portals (14.5 studs apart at the closest) never touch. An empty portal shows `CREATE PARTY` on one line over `0 / 5`.
 
 The client and server find all of this by name, so keep the names when editing the recipe. `MenuButtonsController` treats any button whose name contains `shop`, `index`, `badges` or `settings` as an opener and any containing `exit` or `close` as a closer, so nothing else inside a panel may use those words.
 
@@ -39,7 +39,7 @@ The client and server find all of this by name, so keep the names when editing t
 - `src/client/Controllers/MenuButtonsController.luau`: opens and closes the panels, the backdrop, the side button feedback.
 - `src/client/Controllers/MenuPanelsController.luau`: fills the four panels from `Config.Settings`, `Config.Index`, `Config.Shop` and `Config.Badges`.
 - `src/client/Controllers/PartyController.luau`: the party panel, the toast, and hiding the player's own portal billboard.
-- `src/server/Systems/PartySystem.luau`: writes the billboard text.
+- `src/server/Systems/PartySystem.luau`: writes the billboard text and places both labels from `Config.Lobby.Party.Billboard` (`IdleLayout` for an empty portal, `PartyLayout` once a party exists, `LabelWidth` for both).
 
 ## Running it
 

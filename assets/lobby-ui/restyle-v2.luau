@@ -784,7 +784,7 @@ local function billboardText(name: string, y: number, height: number, label: str
 		TextYAlignment = alignment,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, y),
-		Size = UDim2.fromScale(1, height),
+		Size = UDim2.fromScale(0.85, height),
 		FontFace = font(Enum.FontWeight.Bold),
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -812,10 +812,8 @@ local function buildBillboard(billboard: BillboardGui)
 	billboard.MaxDistance = 320
 	billboard.ClipsDescendants = false
 	billboard:SetAttribute("LobbyUiVersion", BUILD_VERSION)
-	billboardText("Title", 0, 1, "CREATE\nPARTY", Enum.TextYAlignment.Center).Parent = billboard
-	local status = billboardText("Status", 0.62, 0.36, "NORMAL", Enum.TextYAlignment.Top)
-	status.Visible = false
-	status.Parent = billboard
+	billboardText("Title", 0.17, 0.36, "CREATE PARTY", Enum.TextYAlignment.Bottom).Parent = billboard
+	billboardText("Status", 0.53, 0.24, "0 / 5", Enum.TextYAlignment.Top).Parent = billboard
 end
 
 local function buildBillboards(): string

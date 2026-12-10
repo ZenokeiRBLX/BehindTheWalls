@@ -9,7 +9,7 @@ local GeometryC = require(script.GeometryC)
 local GeometryD = require(script.GeometryD)
 
 local MESH_ID = "135502941116660"
-local BUILD_VERSION = 3
+local BUILD_VERSION = 4
 local MODEL_NAME = "Boiled_One"
 local MESH_NAME = "The Boiled One"
 local STORAGE_NAME = "Monsters"
@@ -19,10 +19,10 @@ local VERSION_ATTRIBUTE = "SkinVersion"
 local SKIN_NAME = "BoiledSkin"
 
 local TEXTURES = {
-	Color = "125365126746518",
-	Normal = "99403699938202",
-	Roughness = "103403254239535",
-	Emissive = "84788086225965",
+	Color = "108720753765270",
+	Normal = "138670045644417",
+	Roughness = "85002613372040",
+	Emissive = "116908050652301",
 }
 
 local SKIN = {
@@ -53,12 +53,12 @@ local LAYERS: { Layer } = {
 	{
 		name = "Ooze",
 		faces = { Enum.NormalId.Front, Enum.NormalId.Back },
-		color = "125816533708711",
-		normal = "123922214374072",
-		roughness = "139774429481008",
+		color = "76241968322966",
+		normal = "105970042727644",
+		roughness = "81486904411179",
 		transparency = 0.15,
 		zIndex = 1,
-		uvScale = Vector2.new(2, 3.4),
+		uvScale = Vector2.new(1, 3.4),
 	},
 	{
 		name = "Static",
@@ -72,8 +72,8 @@ local LAYERS: { Layer } = {
 	{
 		name = "Slip",
 		faces = { Enum.NormalId.Front },
-		color = "131104394306418",
-		emissive = "133666558031731",
+		color = "109528283679638",
+		emissive = "116905901113418",
 		transparency = 1,
 		zIndex = 3,
 		emissiveStrength = 1.5,
@@ -278,6 +278,9 @@ local function applySkin(part: MeshPart)
 	skin.Color = SKIN.Color
 	skin.Parent = part
 	for _, layer in LAYERS do
+		if layer.color == "" then
+			continue
+		end
 		for _, face in layer.faces do
 			local decal = Instance.new("Decal")
 			decal.Name = layer.name .. face.Name
@@ -393,6 +396,7 @@ return function(mode: "preview" | "upload" | "apply", options: { [string]: any }
 		report.meshSize = tostring(part.MeshSize)
 		return HttpService:JSONEncode(report)
 	end
+	assert(TEXTURES.Color ~= "", "TEXTURES.Color is empty: upload the reviewed maps and fill in their ids before apply")
 	local storage = ServerStorage:FindFirstChild(STORAGE_NAME)
 	assert(storage, "ServerStorage." .. STORAGE_NAME .. " not found")
 	local current = storage:FindFirstChild(MODEL_NAME)
