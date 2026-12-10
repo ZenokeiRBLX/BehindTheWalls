@@ -15,6 +15,8 @@ local FLESH = SETTINGS.Flesh
 local SCREENS = SETTINGS.Screens
 local SHADOWS = SETTINGS.Shadows
 local AUDIO = SETTINGS.Audio
+local CORD = SETTINGS.Cord
+local POT = Config.FleshPot
 local TAU = 2 * math.pi
 local BASE_BRIGHTNESS_ATTRIBUTE = "SignalBaseBrightness"
 local BASE_RANGE_ATTRIBUTE = "SignalBaseRange"
@@ -32,6 +34,55 @@ type FleshState = {
 	bones: { BoneState },
 	active: boolean,
 	nextCollectAt: number,
+}
+
+type CordLobe = {
+	bone: Bone,
+	radial: Vector3,
+}
+
+type CordStation = {
+	lobes: { CordLobe },
+	center: Vector3,
+	tangent: Vector3,
+	sway: Vector3,
+	out: Vector3,
+	s: number,
+	pin: number,
+	radius: number,
+}
+
+type CordRoot = {
+	bone: Bone,
+	sway: Vector3,
+	reach: number,
+	seed: number,
+}
+
+type CordGlow = {
+	attachment: Attachment,
+	light: Light,
+	brightness: number,
+	range: number,
+	position: Vector3,
+}
+
+type CordState = {
+	part: BasePart,
+	stations: { CordStation },
+	roots: { CordRoot },
+	glows: { CordGlow },
+	mouth: Attachment?,
+	audio: Attachment?,
+	length: number,
+	active: boolean,
+	nextCollectAt: number,
+	nextPotAt: number,
+	pot: Instance?,
+	power: number,
+	travel: number,
+	beat: number,
+	loop: Sound?,
 }
 
 type ScreenState = {
@@ -62,6 +113,7 @@ local isStarted = false
 local connections: { RBXScriptConnection } = {}
 local fleshStates: { [Instance]: FleshState } = {}
 local screenStates: { [Instance]: ScreenState } = {}
+local cordStates: { [Instance]: CordState } = {}
 local rng = Random.new()
 local accumulated = 0
 local shadowed: { [Light]: boolean } = {}
@@ -84,7 +136,7 @@ local function findSound(name: string): Sound?
 	return nil
 end
 
-local function startLoop(name: string, parent: BasePart, speedRange: { number }, volumeScale: number): Sound?
+local function startLoop(name: string, parent: Instance, speedRange: { number }, volumeScale: number): Sound?
 	local template = findSound(name)
 	if not template then
 		return nil
@@ -115,7 +167,7 @@ local function stopLoop(sound: Sound, instant: boolean?)
 	tween:Play()
 end
 
-local function playOnce(name: string, parent: BasePart, speedRange: { number })
+local function playOnce(name: string, parent: Instance, speedRange: { number })
 	local template = findSound(name)
 	if not template then
 		return
@@ -209,6 +261,293 @@ local function updateFlesh(state: FleshState, eye: Vector3, now: number)
 			FLESH.SquirmAmplitude * math.cos(squirm * 0.8),
 			FLESH.BreathAmplitude * breath + FLESH.PulseAmplitude * pulse
 		) * CFrame.Angles(twist * math.sin(squirm * 1.3), twist * math.cos(squirm * 0.7), 0)
+	end
+end
+
+local function relaxCord(state: CordState)
+	for _, station in state.stations do
+		for _, lobe in station.lobes do
+			lobe.bone.Transform = CFrame.identity
+		end
+	end
+	for _, root in state.roots do
+		root.bone.Transform = CFrame.identity
+	end
+	for _, glow in state.glows do
+		glow.attachment.Position = glow.position
+		glow.light.Brightness = glow.brightness
+		glow.light.Range = glow.range
+	end
+	local loop = state.loop
+	if loop then
+		state.loop = nil
+		stopLoop(loop, true)
+	end
+	state.active = false
+end
+
+local function collectCord(state: CordState)
+	local part = state.part
+	table.clear(state.stations)
+	table.clear(state.roots)
+	table.clear(state.glows)
+	state.mouth = nil
+	state.audio = nil
+	local grouped: { [number]: { [number]: Bone } } = {}
+	local count = 0
+	for _, child in part:GetChildren() do
+		if child:IsA("Bone") then
+			local station, lobe = string.match(child.Name, CORD.BonePattern)
+			if station and lobe then
+				local index = tonumber(station) :: number
+				local lobes = grouped[index] or {}
+				grouped[index] = lobes
+				lobes[tonumber(lobe) :: number] = child
+				count = math.max(count, index)
+			elseif string.match(child.Name, CORD.RootPattern) then
+				local sway = child:GetAttribute("Sway")
+				local reach = child:GetAttribute("Reach")
+				table.insert(state.roots, {
+					bone = child,
+					sway = if typeof(sway) == "Vector3" then sway else Vector3.zero,
+					reach = if type(reach) == "number" then reach else 0,
+					seed = rng:NextNumber(0, TAU),
+				})
+			end
+		elseif child:IsA("Attachment") then
+			if child.Name == CORD.MouthName then
+				state.mouth = child
+			elseif child.Name == CORD.AudioName then
+				state.audio = child
+			elseif string.match(child.Name, CORD.GlowPattern) then
+				local light = child:FindFirstChildWhichIsA("Light")
+				if light then
+					table.insert(state.glows, {
+						attachment = child,
+						light = light,
+						brightness = light.Brightness,
+						range = light.Range,
+						position = child.Position,
+					})
+				end
+			end
+		end
+	end
+	table.sort(state.glows, function(a, b)
+		return a.attachment.Name < b.attachment.Name
+	end)
+	for index = 1, count do
+		local lobes = grouped[index]
+		local first = lobes and lobes[1]
+		if not (lobes and first) then
+			table.clear(state.stations)
+			return
+		end
+		local center = Vector3.zero
+		local total = 0
+		for _, bone in lobes do
+			center += bone.Position
+			total += 1
+		end
+		center /= total
+		local entries: { CordLobe } = {}
+		for _, bone in lobes do
+			local offset = bone.Position - center
+			table.insert(entries, { bone = bone, radial = if offset.Magnitude > 1e-3 then offset.Unit else Vector3.zero })
+		end
+		local s = first:GetAttribute("S")
+		local sway = first:GetAttribute("Sway")
+		local out = first:GetAttribute("Out")
+		local pin = first:GetAttribute("Pin")
+		local radius = first:GetAttribute("Radius")
+		table.insert(state.stations, {
+			lobes = entries,
+			center = center,
+			tangent = Vector3.yAxis,
+			sway = if typeof(sway) == "Vector3" then sway else Vector3.zero,
+			out = if typeof(out) == "Vector3" then out else Vector3.yAxis,
+			s = if type(s) == "number" then s else 0,
+			pin = if type(pin) == "number" then pin else 0,
+			radius = if type(radius) == "number" then radius else (first.Position - center).Magnitude,
+		})
+	end
+	local stations = state.stations
+	if #stations < 2 then
+		table.clear(stations)
+		return
+	end
+	for index, station in stations do
+		local before = stations[math.max(index - 1, 1)].center
+		local after = stations[math.min(index + 1, #stations)].center
+		station.tangent = (after - before).Unit
+	end
+	state.length = stations[#stations].s
+end
+
+local function addCord(instance: Instance)
+	if cordStates[instance] or not instance:IsA("BasePart") then
+		return
+	end
+	local state: CordState = {
+		part = instance,
+		stations = {},
+		roots = {},
+		glows = {},
+		length = 0,
+		active = false,
+		nextCollectAt = 0,
+		nextPotAt = 0,
+		power = 1,
+		travel = rng:NextNumber(0, CORD.Pump.Spacing),
+		beat = 0,
+	}
+	state.beat = math.floor(state.travel / CORD.Pump.Spacing - 0.5)
+	collectCord(state)
+	cordStates[instance] = state
+end
+
+local function removeCord(instance: Instance)
+	local state = cordStates[instance]
+	if state then
+		relaxCord(state)
+		cordStates[instance] = nil
+	end
+end
+
+local function nearestPot(state: CordState): Instance?
+	local origin = state.part.CFrame:PointToWorldSpace(state.stations[1].center)
+	local best: Instance? = nil
+	local bestDistance = CORD.PotRadius
+	for _, pot in CollectionService:GetTagged(POT.Tag) do
+		if pot:IsA("PVInstance") and pot:IsDescendantOf(Workspace) then
+			local distance = (pot:GetPivot().Position - origin).Magnitude
+			if distance <= bestDistance then
+				best = pot
+				bestDistance = distance
+			end
+		end
+	end
+	return best
+end
+
+local function cordPoint(state: CordState, s: number): (Vector3, Vector3, number)
+	local stations = state.stations
+	local f = math.clamp(s / state.length, 0, 1) * (#stations - 1)
+	local index = math.min(math.floor(f), #stations - 2)
+	local t = f - index
+	local a = stations[index + 1]
+	local b = stations[index + 2]
+	return a.center:Lerp(b.center, t), a.out:Lerp(b.out, t), a.radius + (b.radius - a.radius) * t
+end
+
+local function updateCordAudio(state: CordState, eye: Vector3, pulsed: boolean)
+	local audio = CORD.Audio
+	local part = state.part
+	local source = state.audio
+	local near = source ~= nil and (source.WorldPosition - eye).Magnitude <= audio.LoopRadius
+	local loop = state.loop
+	if near and not loop and source then
+		state.loop = startLoop(audio.LoopName, source, audio.LoopSpeedRange, audio.LoopVolumeScale)
+	elseif loop and (not near or not loop.Parent) then
+		state.loop = nil
+		stopLoop(loop)
+	end
+	local mouth = state.mouth
+	if pulsed and mouth and state.power > 0.5 and #audio.GulpNames > 0 then
+		if (mouth.WorldPosition - eye).Magnitude <= audio.GulpRadius and part:IsDescendantOf(Workspace) then
+			playOnce(audio.GulpNames[rng:NextInteger(1, #audio.GulpNames)], mouth, audio.GulpSpeedRange)
+		end
+	end
+end
+
+local function updateCord(state: CordState, eye: Vector3, now: number, dt: number)
+	local part = state.part
+	if not part:IsDescendantOf(Workspace) or (part.Position - eye).Magnitude > CORD.Radius then
+		if state.active then
+			relaxCord(state)
+		end
+		return
+	end
+	if #state.stations == 0 then
+		if now >= state.nextCollectAt then
+			state.nextCollectAt = now + CORD.ResolveSeconds
+			collectCord(state)
+		end
+		return
+	end
+	state.active = true
+	if now >= state.nextPotAt then
+		state.nextPotAt = now + CORD.ResolveSeconds
+		state.pot = nearestPot(state)
+	end
+	local pot = state.pot
+	local boiling = not pot or pot:GetAttribute(POT.BoilingAttribute) ~= false
+	local goal = if boiling then 1 else CORD.IdleScale
+	state.power += (goal - state.power) * (1 - math.exp(-3 * dt / CORD.EaseSeconds))
+	local power = state.power
+	local pump = CORD.Pump
+	local throb = CORD.Throb
+	local writhe = CORD.Writhe
+	local twist = CORD.Twist
+	state.travel += dt * pump.Speed * (pump.IdleSpeed + (1 - pump.IdleSpeed) * power)
+	local travel = state.travel
+	local drive = 0.4 + 0.6 * power
+	local wave = now / writhe.Seconds * TAU
+	local twistTime = now / twist.Seconds * TAU
+	local twistMax = math.rad(twist.Degrees)
+	for _, station in state.stations do
+		local phase = (station.s + travel) / pump.Spacing
+		local index = math.floor(phase)
+		local x = (phase - index - 0.5) * pump.Spacing / pump.Width
+		local strength = 1 - pump.Variation * (0.5 + math.noise(index * 7.31, 1.7))
+		local bulge = math.exp(-x * x) * strength * power
+		local beat = heartbeat(((now - station.s / throb.TravelSpeed) / throb.Seconds) % 1)
+		local swell = (pump.Swell * bulge + throb.Amplitude * beat * drive) * (0.35 + 0.65 * station.pin)
+		local along = station.s / writhe.WaveLength * TAU
+		local side = writhe.Amplitude * station.pin * drive * (math.sin(wave - along) + 0.5 * math.sin(wave * 1.7 + along * 2.3 + 1.3))
+		local lift = station.pin * (writhe.Lift * (0.5 + 0.5 * math.sin(wave * 1.3 - along * 1.9)) + pump.Lift * pump.Swell * bulge)
+		local offset = station.sway * side + station.out * lift
+		local angle = twistMax * station.pin * drive * math.sin(twistTime - station.s / twist.WaveLength * TAU)
+		local rotation = CFrame.fromAxisAngle(station.tangent, angle)
+		for _, lobe in station.lobes do
+			local turned = rotation:VectorToWorldSpace(lobe.radial)
+			lobe.bone.Transform = CFrame.new(offset + turned * (station.radius + swell) - lobe.radial * station.radius) * rotation
+		end
+	end
+	local roots = CORD.Roots
+	local rootTime = now / roots.Seconds * TAU
+	for _, root in state.roots do
+		root.bone.Transform = CFrame.new(root.sway * (roots.Amplitude * root.reach * drive * math.sin(rootTime + root.seed)))
+	end
+	local glow = CORD.Glow
+	local lead = (0.5 - travel / pump.Spacing) % 1
+	for index, entry in state.glows do
+		local s = (lead + index - 1) * pump.Spacing
+		local level = 0
+		if s <= state.length then
+			local position, out, radius = cordPoint(state, s)
+			entry.attachment.Position = position + out * (radius + glow.Height)
+			local fade = math.clamp(math.min(s, state.length - s) / glow.EndFade, 0, 1)
+			level = fade * power * (1 - glow.Flicker * (0.5 + math.noise(now * 6, index * 3.7)))
+		end
+		entry.light.Brightness = glow.Brightness * level
+		entry.light.Range = glow.Range
+	end
+	local beat = math.floor(travel / pump.Spacing - 0.5)
+	local pulsed = beat ~= state.beat
+	state.beat = beat
+	updateCordAudio(state, eye, pulsed)
+end
+
+local function updateCords(dt: number)
+	local camera = Workspace.CurrentCamera
+	if not camera or next(cordStates) == nil then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local now = os.clock()
+	for _, state in cordStates do
+		updateCord(state, eye, now, dt)
 	end
 end
 
@@ -531,7 +870,9 @@ function SignalMazeController.start()
 	nextSquelchAt = os.clock() + AUDIO.SquelchInterval[1]
 	watch(SETTINGS.FleshTag, addFlesh, removeFlesh)
 	watch(SETTINGS.ScreenTag, addScreen, removeScreen)
+	watch(CORD.Tag, addCord, removeCord)
 	table.insert(connections, RunService.Heartbeat:Connect(function(dt: number)
+		updateCords(dt)
 		accumulated += dt
 		if accumulated < 1 / SETTINGS.UpdateRate then
 			return
@@ -557,6 +898,10 @@ function SignalMazeController.stop()
 	for _, state in screenStates do
 		restoreScreen(state)
 	end
+	for _, state in cordStates do
+		relaxCord(state)
+	end
+	table.clear(cordStates)
 	for _, sound in squirmSounds do
 		stopLoop(sound, true)
 	end

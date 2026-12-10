@@ -123,6 +123,8 @@ type PotState = {
 	flames: ParticleEmitter?,
 	glow: Light?,
 	glowBrightness: number,
+	heat: Light?,
+	heatBrightness: number,
 	drips: { ParticleEmitter },
 	rates: { [ParticleEmitter]: number },
 	loops: { [string]: Loop },
@@ -451,6 +453,12 @@ local function collectFx(state: PotState)
 	if anchor then
 		local boilAudio = anchor:FindFirstChild("BoilAudio")
 		state.boilAudio = if boilAudio and boilAudio:IsA("Attachment") then boilAudio else nil
+		local heatLight = anchor:FindFirstChild("HeatLight")
+		local heat = heatLight and heatLight:FindFirstChildWhichIsA("Light")
+		if heat then
+			state.heat = heat
+			state.heatBrightness = heat.Brightness
+		end
 		local spatter = anchor:FindFirstChild("Spatter")
 		if spatter and spatter:IsA("Attachment") then
 			state.spatter = spatter
@@ -848,6 +856,10 @@ local function updateFx(state: PotState, now: number)
 		glow.Brightness = state.glowBrightness * intensity * flicker
 		glow.Enabled = intensity > 0.02
 	end
+	local heat = state.heat
+	if heat then
+		heat.Brightness = state.heatBrightness * (FX.HeatIdle + (1 - FX.HeatIdle) * intensity)
+	end
 end
 
 local function restoreFx(state: PotState)
@@ -860,6 +872,9 @@ local function restoreFx(state: PotState)
 	if state.glow then
 		state.glow.Brightness = state.glowBrightness
 		state.glow.Enabled = true
+	end
+	if state.heat then
+		state.heat.Brightness = state.heatBrightness
 	end
 	if state.spatter then
 		state.spatter.CFrame = state.spatterRest
@@ -954,6 +969,8 @@ local function addPot(instance: Instance)
 		flames = nil,
 		glow = nil,
 		glowBrightness = 0,
+		heat = nil,
+		heatBrightness = 0,
 		drips = {},
 		rates = {},
 		loops = {},

@@ -21,6 +21,7 @@ local TAG = "FleshPot"
 local BUILD_VERSION = 13
 local FLESH_TINT = Color3.fromRGB(246, 222, 214)
 local FLESH_VARIANT = "Flesh_WetFolds_V9"
+local FLESH_PART_COLOR = Color3.fromRGB(255, 215, 208)
 
 local R_OUT = POT_OUTER * POT_WIDTH_SCALE
 local R_LIP = R_OUT + 0.035
@@ -66,16 +67,16 @@ local SOUNDS = {
 }
 
 local GUTS = {
-	{ name = "Gut_1", startAngle = 2.55, endAngle = 3.2, depth = 1.05, radius = 0.13, segments = 16 },
-	{ name = "Gut_2", startAngle = 3.95, endAngle = 4.45, depth = 0.75, radius = 0.105, segments = 12 },
+	{ name = "Gut_1", startAngle = 2.55, endAngle = 3.2, depth = 1.05, radius = 0.13, segments = 16, color = Color3.fromRGB(255, 222, 216) },
+	{ name = "Gut_2", startAngle = 3.95, endAngle = 4.45, depth = 0.75, radius = 0.105, segments = 12, color = Color3.fromRGB(240, 190, 180) },
 }
 local FRONT_ANGLE = 0
 local PROPS = {
 	Eye = { mesh = "rbxassetid://15266375179", texture = "rbxassetid://15266427873", diameter = 0.5 },
 	Jaw = { mesh = "rbxassetid://478328728", width = 0.92, color = Color3.fromRGB(200, 186, 148) },
-	Femur = { mesh = "rbxassetid://16593126598", texture = "rbxassetid://16593127012", length = 1.25 },
+	Femur = { mesh = "rbxassetid://16593126598", length = 1.25, color = Color3.fromRGB(184, 164, 128) },
 }
-local EYE_CORRECTION = CFrame.Angles(0, math.pi / 2, 0)
+local EYE_CORRECTION = CFrame.Angles(0, math.pi, 0)
 
 local function smoothstep(e0: number, e1: number, x: number): number
 	local t = math.clamp((x - e0) / (e1 - e0), 0, 1)
@@ -550,7 +551,7 @@ local function buildGut(def: any, rim: CFrame, parent: Instance): Model
 	model:SetAttribute("Depth", def.depth)
 	model:SetAttribute("Radius", def.radius)
 	model:SetAttribute("Segments", def.segments)
-	local color = Color3.fromRGB(176, 96, 92)
+	local color = def.color
 	local points = {}
 	for index = 0, def.segments do
 		points[index] = rim:PointToWorldSpace(gutPoint(def, index / def.segments))
@@ -562,8 +563,8 @@ local function buildGut(def: any, rim: CFrame, parent: Instance): Model
 			Size = Vector3.new(d, d, d),
 			CFrame = CFrame.new(points[index]),
 			Color = color,
-			Material = Enum.Material.SmoothPlastic,
-			Reflectance = 0.12,
+			Material = Enum.Material.Salt,
+			MaterialVariant = FLESH_VARIANT,
 		}, model)
 		joint.CastShadow = true
 	end
@@ -575,8 +576,8 @@ local function buildGut(def: any, rim: CFrame, parent: Instance): Model
 			Size = Vector3.new(length, def.radius * 2, def.radius * 2),
 			CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0),
 			Color = color,
-			Material = Enum.Material.SmoothPlastic,
-			Reflectance = 0.12,
+			Material = Enum.Material.Salt,
+			MaterialVariant = FLESH_VARIANT,
 		}, model)
 	end
 	model.Parent = parent
@@ -595,15 +596,24 @@ local function buildEye(site: CFrame, parent: Instance): Model
 	ball.Reflectance = 0.12
 	model.PrimaryPart = ball
 	model:SetAttribute("Correction", EYE_CORRECTION)
+	local glint = Instance.new("Attachment")
+	glint.Name = "Glint"
+	glint.Position = Vector3.new(0, 0, 0.55)
+	glint.Parent = ball
+	local glintLight = Instance.new("PointLight")
+	glintLight.Color = Color3.fromRGB(255, 226, 210)
+	glintLight.Brightness = 0.9
+	glintLight.Range = 1.8
+	glintLight.Shadows = false
+	glintLight.Parent = glint
 	model.Parent = parent
 	local lids = Instance.new("Model")
 	lids.Name = "Lids"
 	local lidFrame = CFrame.lookAt(base.Position, base.Position + facing)
-	local lidColor = Color3.fromRGB(168, 88, 86)
-	local upper = ellipsoid("UpperLid", Vector3.new(0.66, 0.3, 0.52), lidFrame * CFrame.new(0, 0.2, -0.02) * CFrame.Angles(math.rad(-18), 0, 0), lidColor, lids)
+	local upper = ellipsoid("UpperLid", Vector3.new(0.56, 0.18, 0.44), lidFrame * CFrame.new(0, 0.15, -0.02) * CFrame.Angles(math.rad(-18), 0, 0), FLESH_PART_COLOR, lids)
 	upper.Material = Enum.Material.Salt
 	upper.MaterialVariant = FLESH_VARIANT
-	local lower = ellipsoid("LowerLid", Vector3.new(0.62, 0.22, 0.48), lidFrame * CFrame.new(0, -0.21, -0.02) * CFrame.Angles(math.rad(14), 0, 0), lidColor, lids)
+	local lower = ellipsoid("LowerLid", Vector3.new(0.53, 0.13, 0.41), lidFrame * CFrame.new(0, -0.16, -0.02) * CFrame.Angles(math.rad(14), 0, 0), FLESH_PART_COLOR, lids)
 	lower.Material = Enum.Material.Salt
 	lower.MaterialVariant = FLESH_VARIANT
 	lids.PrimaryPart = upper
@@ -612,7 +622,7 @@ local function buildEye(site: CFrame, parent: Instance): Model
 end
 
 local function shred(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
-	local part = ellipsoid(name, size, cframe, Color3.fromRGB(150, 52, 54), parent)
+	local part = ellipsoid(name, size, cframe, FLESH_PART_COLOR, parent)
 	part.Material = Enum.Material.Salt
 	part.MaterialVariant = FLESH_VARIANT
 	return part
@@ -628,9 +638,9 @@ local function buildJaw(site: CFrame, parent: Instance): Model
 	jaw.Size = jaw.Size * (PROPS.Jaw.width / jaw.Size.X)
 	jaw.Color = PROPS.Jaw.color
 	jaw.Reflectance = 0.05
-	jaw.CFrame = frame * CFrame.new(0, 0.05, 0)
+	jaw.CFrame = frame * CFrame.new(0, -0.16, 0)
 	model.PrimaryPart = jaw
-	shred("Shred", Vector3.new(0.8, 0.16, 0.42), site * CFrame.new(0, -0.02, 0), model)
+	shred("Shred", Vector3.new(0.5, 0.08, 0.28), site * CFrame.new(0, -0.02, 0), model)
 	model.Parent = parent
 	return model
 end
@@ -639,10 +649,11 @@ local function buildFemur(site: CFrame, parent: Instance): Model
 	local model = Instance.new("Model")
 	model.Name = "Femur"
 	local axis = site * CFrame.Angles(0, 0, math.rad(40))
-	local bone = meshProp("Bone", PROPS.Femur.mesh, PROPS.Femur.texture, model)
+	local bone = meshProp("Bone", PROPS.Femur.mesh, nil, model)
+	bone.Color = PROPS.Femur.color
 	bone.Size = bone.Size * (PROPS.Femur.length / bone.Size.Y)
-	bone.CFrame = axis * CFrame.new(0, PROPS.Femur.length * 0.22, 0)
-	bone.Reflectance = 0.04
+	bone.CFrame = axis * CFrame.new(0, PROPS.Femur.length * 0.12, 0)
+	bone.Reflectance = 0
 	model.PrimaryPart = bone
 	shred("Shred", Vector3.new(0.42, 0.15, 0.4), axis * CFrame.new(0, 0.02, 0), model)
 	model.Parent = parent
@@ -652,9 +663,9 @@ end
 local function buildFat(sites: { CFrame }, parent: Instance)
 	local rng = Random.new(SEED + 11)
 	for index, site in sites do
-		local d = rng:NextNumber(0.1, 0.2)
-		local part = ellipsoid(("Fat_%d"):format(index), Vector3.new(d * 1.3, d * 0.7, d), site * CFrame.new(0, -d * 0.05, 0) * CFrame.Angles(0, rng:NextNumber(0, TAU), 0), Color3.fromRGB(196, 174, 124), parent)
-		part.Reflectance = 0.3
+		local d = rng:NextNumber(0.075, 0.15)
+		local part = ellipsoid(("Fat_%d"):format(index), Vector3.new(d * 1.3, d * 0.7, d), site * CFrame.new(0, -d * 0.2, 0) * CFrame.Angles(0, rng:NextNumber(0, TAU), 0), Color3.fromRGB(176, 150, 92), parent)
+		part.Reflectance = 0.25
 	end
 end
 
@@ -888,6 +899,17 @@ local function assemble(geometry: Geometry, mass: MeshPart, parent: Instance, fl
 	boilAudio.Name = "BoilAudio"
 	boilAudio.Position = Vector3.new(0, 0.4, 0)
 	boilAudio.Parent = anchor
+	local heatLight = Instance.new("Attachment")
+	heatLight.Name = "HeatLight"
+	heatLight.Position = Vector3.new(0.4, 2.4, 0.9)
+	heatLight.Parent = anchor
+	local heat = Instance.new("PointLight")
+	heat.Name = "Heat"
+	heat.Color = Color3.fromRGB(255, 132, 96)
+	heat.Brightness = 1.4
+	heat.Range = 8
+	heat.Shadows = false
+	heat.Parent = heatLight
 	local spatter = Instance.new("Attachment")
 	spatter.Name = "Spatter"
 	spatter.Position = Vector3.new(0, 0.8, 0)
@@ -969,11 +991,12 @@ local function assemble(geometry: Geometry, mass: MeshPart, parent: Instance, fl
 		}),
 		LightEmission = 1,
 		LightInfluence = 0,
-		Size = sequence({ { 0, 0.32 }, { 0.4, 0.26 }, { 1, 0.04 } }),
+		Size = sequence({ { 0, 0.6 }, { 0.4, 0.5 }, { 1, 0.08 } }),
 		Transparency = sequence({ { 0, 0.35 }, { 0.6, 0.45 }, { 1, 1 } }),
-		Lifetime = NumberRange.new(0.25, 0.45),
+		Lifetime = NumberRange.new(0.35, 0.6),
 		Rate = 90,
-		Speed = NumberRange.new(0.6, 1.2),
+		Speed = NumberRange.new(1, 1.8),
+		Brightness = 2,
 		Acceleration = Vector3.new(0, 7, 0),
 		Rotation = NumberRange.new(-20, 20),
 		RotSpeed = NumberRange.new(-60, 60),
@@ -988,7 +1011,7 @@ local function assemble(geometry: Geometry, mass: MeshPart, parent: Instance, fl
 	glow.Color = Color3.fromRGB(255, 136, 64)
 	glow.Brightness = 1.6
 	glow.Range = 13
-	glow.Shadows = true
+	glow.Shadows = false
 	glow.Parent = flames
 	local burnerAudio = Instance.new("Attachment")
 	burnerAudio.Name = "BurnerAudio"
