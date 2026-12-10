@@ -438,12 +438,17 @@ local function updateMotion(view: View, dt: number)
 	view.phase += dt * animation.Undulation.Speed * (1 + view.speed * 0.25)
 end
 
-local function updateRope(view: View, meshCFrame: CFrame)
-	local maxBend = math.rad(view.settings.Animation.MaxBendDegrees)
+local function updateRope(view: View, meshCFrame: CFrame, dt: number)
+	local animation = view.settings.Animation
+	local maxBend = math.rad(animation.MaxBendDegrees)
+	local settle = 1 - math.exp(-animation.Settle * dt)
+	local up = meshCFrame:VectorToWorldSpace(UP_MESH)
+	local origin = meshCFrame.Position
 	local previous = meshCFrame * view.anchor
 	local previousDirection = meshCFrame:VectorToWorldSpace(-FORWARD_MESH)
-	for index in view.spine do
+	for index, info in view.spine do
 		local current = view.rope[index] or previous + previousDirection * view.spineLengths[index]
+		current += up * (info.bind.Position.Z - (current - origin):Dot(up)) * settle
 		local offset = current - previous
 		local direction = if offset.Magnitude > EPSILON then offset.Unit else previousDirection
 		local angle = math.acos(math.clamp(direction:Dot(previousDirection), -1, 1))
@@ -648,9 +653,9 @@ local function animate(view: View, dt: number, now: number)
 	local frames = view.frames
 	local bones = view.bones
 	table.clear(frames)
-	updateRope(view, meshCFrame)
+	updateRope(view, meshCFrame, dt)
 	local undulation = animation.Undulation
-	local amplitude = undulation.Amplitude * view.moving
+	local amplitude = undulation.Amplitude * math.clamp(view.speed / settings.Speeds.Roam, 0, 1)
 	local positions = { view.anchor }
 	for index in view.spine do
 		local position = meshCFrame:PointToObjectSpace(view.rope[index])
@@ -1040,8 +1045,8 @@ local function startWarp(view: View)
 		FlipbookFramerate = NumberRange.new(20, 30),
 		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 80, 80)),
 		LightEmission = 0.7,
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0.1) }),
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.32), NumberSequenceKeypoint.new(1, 0.05) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }),
 		Lifetime = NumberRange.new(0.3, 0.8),
 		Speed = NumberRange.new(3, 11),
 		SpreadAngle = Vector2.new(70, 70),

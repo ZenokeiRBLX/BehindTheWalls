@@ -1163,7 +1163,8 @@ Config.Monsters = {
 				TwitchAngles = { 0.35, 0.2, 0.45 },
 				TwitchCrackChance = 0.45,
 				MaxBendDegrees = 38,
-				Undulation = { Amplitude = 0.35, Speed = 1.6, Wavelength = 1.1 },
+				Settle = 5,
+				Undulation = { Amplitude = 0.6, Speed = 1.6, Wavelength = 1.1 },
 				Arms = {
 					Reach = 2.1,
 					UpForward = 0.7,
