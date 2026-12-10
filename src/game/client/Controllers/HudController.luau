@@ -58,32 +58,14 @@ type NoiseBar = {
 
 type NoiseMeter = {
 	group: CanvasGroup,
+	scale: UIScale,
 	bars: { NoiseBar },
-	peaks: { Frame },
-	core: Frame,
 	label: TextLabel,
-	center: number,
 	shown: number,
-	peak: number,
 	alpha: number,
 	heard: number,
 	quietSince: number,
 	state: Noise.State,
-}
-
-type Line = {
-	mark: Frame,
-	markStroke: UIStroke,
-	number: TextLabel,
-	check: { Frame },
-	progress: Frame,
-	pips: { Frame },
-	pipStrokes: { UIStroke },
-	chip: TextLabel,
-	progressWidth: number,
-	current: number,
-	done: number,
-	typed: number,
 }
 
 type Step = {
@@ -106,17 +88,12 @@ type MainView = {
 	title: TextLabel?,
 	titleTransparency: number,
 	rule: Frame?,
-	backdrop: Frame?,
-	counter: TextLabel?,
-	counterStroke: UIStroke?,
-	counterShown: number,
 	icons: { IconState },
 	list: GuiObject?,
 	template: TextLabel?,
 	labels: { TextLabel },
 	texts: { string },
 	completed: { boolean },
-	lines: { [TextLabel]: Line },
 	current: number?,
 	idleTransparency: number,
 	baseColor: Color3,
@@ -148,9 +125,6 @@ type Slot = {
 	icon: ImageLabel?,
 	stroke: UIStroke?,
 	hotkey: TextLabel?,
-	key: UIStroke?,
-	name: TextLabel?,
-	namePosition: UDim2,
 	aura: UIStroke?,
 	pip: Frame?,
 	shine: Frame?,
@@ -398,10 +372,6 @@ local function removeLabel(label: TextLabel)
 	for _, descendant in label:GetDescendants() do
 		if descendant:IsA("UIStroke") then
 			tween(descendant, seconds, { Transparency = 1 }, Enum.EasingStyle.Quad)
-		elseif descendant:IsA("TextLabel") then
-			tween(descendant, seconds, { TextTransparency = 1, BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-		elseif descendant:IsA("GuiObject") then
-			tween(descendant, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 		end
 	end
 	Debris:AddItem(label, seconds)
@@ -573,335 +543,15 @@ local function textEnd(label: TextLabel): number
 	return (width + bounds) / 2
 end
 
-local function fadeSequence(points: { { number } }): NumberSequence
-	local keypoints = {}
-	for _, point in points do
-		table.insert(keypoints, NumberSequenceKeypoint.new(point[1], point[2]))
-	end
-	return NumberSequence.new(keypoints)
-end
-
-local function newOutline(parent: Instance, color: Color3, transparency: number): UIStroke
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = color
-	stroke.Thickness = 1
-	stroke.Transparency = transparency
-	stroke.Parent = parent
-	return stroke
-end
-
-local function backdropSize(count: number): UDim2
-	local settings = Config.Hud.Objectives.Backdrop
-	return UDim2.fromScale(settings.Width, settings.BaseHeight + settings.LineHeight * math.max(count, 1))
-end
-
-local function buildBackdrop(objective: GuiObject): Frame
-	local settings = Config.Hud.Objectives.Backdrop
-	local backdrop = Instance.new("Frame")
-	backdrop.Name = settings.Name
-	backdrop.Position = UDim2.fromScale(settings.Left, settings.Top)
-	backdrop.Size = backdropSize(1)
-	backdrop.BackgroundColor3 = Color3.new(0, 0, 0)
-	backdrop.BackgroundTransparency = settings.Transparency
-	backdrop.BorderSizePixel = 0
-	backdrop.ZIndex = 0
-	newCorner(backdrop, UDim.new(0, settings.Corner))
-	local fade = Instance.new("UIGradient")
-	fade.Transparency = fadeSequence({ { 0, 0 }, { 0.45, 0.3 }, { 1, 1 } })
-	fade.Parent = backdrop
-	local bar = Instance.new("Frame")
-	bar.Name = "Bar"
-	bar.AnchorPoint = Vector2.new(0, 0.5)
-	bar.Position = UDim2.fromScale(0, 0.5)
-	bar.Size = UDim2.new(0, settings.BarWidth, 0.8, 0)
-	bar.BackgroundColor3 = Config.Hud.AccentColor
-	bar.BackgroundTransparency = settings.BarTransparency
-	bar.BorderSizePixel = 0
-	bar.ZIndex = 1
-	local barFade = Instance.new("UIGradient")
-	barFade.Rotation = 90
-	barFade.Transparency = fadeSequence({ { 0, 1 }, { 0.25, 0 }, { 0.75, 0 }, { 1, 1 } })
-	barFade.Parent = bar
-	bar.Parent = backdrop
-	backdrop.Parent = objective
-	return backdrop
-end
-
-local function buildCounter(title: TextLabel): (TextLabel, UIStroke)
-	local settings = Config.Hud.Objectives.Counter
-	local counter = Instance.new("TextLabel")
-	counter.Name = settings.Name
-	counter.AnchorPoint = Vector2.new(0, 0.5)
-	counter.Position = UDim2.fromScale(0, 0.52)
-	counter.Size = UDim2.fromScale(0, settings.Height)
-	counter.AutomaticSize = Enum.AutomaticSize.X
-	counter.BackgroundTransparency = 1
-	counter.FontFace = Font.new(Config.Hud.Font, Enum.FontWeight.SemiBold)
-	counter.TextColor3 = Config.Hud.AccentColor
-	counter.TextTransparency = 1
-	counter.TextSize = 12
-	counter.Text = ""
-	counter.Visible = false
-	counter.ZIndex = title.ZIndex
-	newCorner(counter, UDim.new(0, 4))
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 6)
-	padding.PaddingRight = UDim.new(0, 6)
-	padding.Parent = counter
-	local stroke = newOutline(counter, Config.Hud.AccentColor, 1)
-	counter.Parent = title
-	return counter, stroke
-end
-
-local function buildLine(label: TextLabel): Line
-	local settings = Config.Hud.Objectives
-	local mark = settings.Mark
-	local accent = Config.Hud.AccentColor
-	local zIndex = label.ZIndex
-	local gutter = mark.Gutter
-	local size = label.Size
-	label.Size = UDim2.new(size.X.Scale / (1 - gutter), size.X.Offset, size.Y.Scale, size.Y.Offset)
-	local padding = Instance.new("UIPadding")
-	padding.Name = "HudGutter"
-	padding.PaddingLeft = UDim.new(gutter, 0)
-	padding.Parent = label
-
-	local frame = Instance.new("Frame")
-	frame.Name = mark.Name
-	frame.AnchorPoint = Vector2.new(0, 0.5)
-	frame.Position = UDim2.fromScale(-gutter / (1 - gutter), 0.5)
-	frame.Size = UDim2.fromScale(mark.Size, mark.Size)
-	frame.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	frame.BackgroundColor3 = accent
-	frame.BackgroundTransparency = 1
-	frame.BorderSizePixel = 0
-	frame.ZIndex = zIndex
-	newCorner(frame, UDim.new(mark.Corner, 0))
-	local stroke = newOutline(frame, accent, 1)
-	local number = Instance.new("TextLabel")
-	number.Name = "Number"
-	number.AnchorPoint = Vector2.new(0.5, 0.5)
-	number.Position = UDim2.fromScale(0.5, 0.5)
-	number.Size = UDim2.fromScale(mark.NumberSize, mark.NumberSize)
-	number.BackgroundTransparency = 1
-	number.FontFace = Font.new(Config.Hud.Font, Enum.FontWeight.SemiBold)
-	number.TextScaled = true
-	number.TextColor3 = accent
-	number.TextTransparency = 1
-	number.Text = ""
-	number.ZIndex = zIndex + 1
-	number.Parent = frame
-	local check: { Frame } = {}
-	for _, spec in { { 0.37, 0.6, 0.3, 45 }, { 0.59, 0.49, 0.52, -52 } } do
-		local bar = Instance.new("Frame")
-		bar.Name = "Check"
-		bar.AnchorPoint = Vector2.new(0.5, 0.5)
-		bar.Position = UDim2.fromScale(spec[1], spec[2])
-		bar.Size = UDim2.fromScale(spec[3], 0.13)
-		bar.Rotation = spec[4]
-		bar.BackgroundColor3 = mark.CheckColor
-		bar.BackgroundTransparency = 1
-		bar.BorderSizePixel = 0
-		bar.ZIndex = zIndex + 1
-		newCorner(bar, UDim.new(1, 0))
-		bar.Parent = frame
-		table.insert(check, bar)
-	end
-	frame.Parent = label
-
-	local holder = Instance.new("Frame")
-	holder.Name = settings.Progress.Name
-	holder.AnchorPoint = Vector2.new(0, 0.5)
-	holder.Position = UDim2.fromScale(0, 0.5)
-	holder.Size = UDim2.fromScale(0, 1)
-	holder.BackgroundTransparency = 1
-	holder.Visible = false
-	holder.ZIndex = zIndex
-	local chip = Instance.new("TextLabel")
-	chip.Name = "Chip"
-	chip.AnchorPoint = Vector2.new(0, 0.5)
-	chip.Position = UDim2.fromScale(0, 0.5)
-	chip.Size = UDim2.fromScale(0, 1)
-	chip.AutomaticSize = Enum.AutomaticSize.X
-	chip.BackgroundTransparency = 1
-	chip.FontFace = Font.new(Config.Hud.Font, Enum.FontWeight.Medium)
-	chip.TextColor3 = accent
-	chip.TextTransparency = 1
-	chip.TextSize = 12
-	chip.Text = ""
-	chip.Visible = false
-	chip.ZIndex = zIndex
-	chip.Parent = holder
-	holder.Parent = label
-
-	return {
-		mark = frame,
-		markStroke = stroke,
-		number = number,
-		check = check,
-		progress = holder,
-		pips = {},
-		pipStrokes = {},
-		chip = chip,
-		progressWidth = 0,
-		current = 0,
-		done = 0,
-		typed = 0,
-	}
-end
-
-local function syncProgress(line: Line, label: TextLabel, entry: ObjectiveEntry)
-	local settings = Config.Hud.Objectives.Progress
-	local goal = entry.goal
-	local wanted = if goal and goal > 0 and goal <= settings.MaxPips then goal else 0
-	for index = #line.pips, wanted + 1, -1 do
-		line.pips[index]:Destroy()
-		table.remove(line.pips, index)
-		table.remove(line.pipStrokes, index)
-	end
-	for index = #line.pips + 1, wanted do
-		local pip = Instance.new("Frame")
-		pip.Name = "Pip" .. index
-		pip.AnchorPoint = Vector2.new(0.5, 0.5)
-		pip.Rotation = 45
-		pip.BackgroundColor3 = Config.Hud.AccentColor
-		pip.BackgroundTransparency = 1
-		pip.BorderSizePixel = 0
-		pip.ZIndex = label.ZIndex
-		line.pipStrokes[index] = newOutline(pip, Config.Hud.AccentColor, 1)
-		pip.Parent = line.progress
-		line.pips[index] = pip
-	end
-	line.chip.Text = if goal and goal > settings.MaxPips
-		then settings.ChipFormat:format(math.clamp(entry.progress or 0, 0, goal), goal)
-		else ""
-end
-
-local function decorate(view: MainView, label: TextLabel, index: number, entry: ObjectiveEntry)
-	local line = view.lines[label]
-	if not line then
-		line = buildLine(label)
-		view.lines[label] = line
-	end
-	line.number.Text = tostring(index)
-	syncProgress(line, label, entry)
-end
-
-local function updateProgress(line: Line, label: TextLabel, entry: ObjectiveEntry, tone: Color3, alpha: number)
-	local settings = Config.Hud.Objectives.Progress
-	local holder = line.progress
-	local goal = entry.goal
-	if not goal or goal <= 0 or alpha <= 0.01 then
-		holder.Visible = false
-		line.progressWidth = 0
-		return
-	end
-	local height = label.AbsoluteSize.Y
-	local width = 0
-	if #line.pips > 0 then
-		local side = math.max(math.floor(height * settings.PipSize + 0.5), 3)
-		local pitch = side * 1.414 * (1 + settings.PipGap)
-		local value = math.clamp(entry.progress or 0, 0, goal)
-		for index, pip in line.pips do
-			local filled = index <= value
-			pip.Size = UDim2.fromOffset(side, side)
-			pip.Position = UDim2.new(0, math.floor((index - 0.5) * pitch + 0.5), 0.5, 0)
-			pip.BackgroundColor3 = tone
-			pip.BackgroundTransparency = if filled then 1 - alpha else 1
-			local stroke = line.pipStrokes[index]
-			stroke.Color = tone
-			stroke.Transparency = 1 - alpha * (if filled then 1 else 1 - settings.EmptyTransparency)
-		end
-		width = #line.pips * pitch
-		line.chip.Visible = false
-	else
-		line.chip.Visible = true
-		line.chip.TextSize = math.max(math.floor(height * 0.62), 8)
-		line.chip.TextColor3 = tone
-		line.chip.TextTransparency = 1 - alpha * 0.8
-		width = line.chip.TextBounds.X
-	end
-	holder.Visible = true
-	holder.Position = UDim2.new(0, math.floor(textEnd(label) + settings.Gap), 0.5, 0)
-	holder.Size = UDim2.fromOffset(width, height)
-	line.progressWidth = settings.Gap + width
-end
-
-local function updateCounter(view: MainView, done: number, blend: number)
-	local counter = view.counter
-	local title = view.title
-	local stroke = view.counterStroke
-	if not counter or not title or not stroke then
-		return
-	end
-	local settings = Config.Hud.Objectives.Counter
-	local total = #view.labels
-	local wanted = objectives ~= nil and total >= 2 and title.MaxVisibleGraphemes < 0
-	view.counterShown += ((if wanted then 1 else 0) - view.counterShown) * blend
-	local alpha = view.counterShown * (1 - math.clamp(title.TextTransparency, 0, 1))
-	counter.Visible = alpha > 0.01
-	if not counter.Visible then
-		return
-	end
-	counter.Text = settings.Format:format(done, total)
-	counter.TextSize = math.max(math.floor(title.AbsoluteSize.Y * settings.Height * 0.78), 8)
-	counter.Position = UDim2.new(0, math.floor(textEnd(title) + settings.Gap), 0.52, 0)
-	counter.TextTransparency = 1 - alpha * (1 - settings.Transparency)
-	stroke.Transparency = 1 - alpha * (1 - settings.StrokeTransparency)
-end
-
-local function updateLines(view: MainView, dt: number)
-	local settings = Config.Hud.Objectives
-	local mark = settings.Mark
-	local accent = Config.Hud.AccentColor
-	local entries = objectives
-	local blend = 1 - math.exp(-mark.Smoothing * dt)
-	local done = 0
-	for index, label in view.labels do
-		local complete = view.completed[index] == true
-		if complete then
-			done += 1
-		end
-		local line = view.lines[label]
-		local entry = if entries then entries[index] else nil
-		if not line or not entry then
-			continue
-		end
-		local isCurrent = view.current == index
-		line.current += ((if isCurrent then 1 else 0) - line.current) * blend
-		line.done += ((if complete then 1 else 0) - line.done) * blend
-		line.typed += ((if label.MaxVisibleGraphemes < 0 then 1 else 0) - line.typed) * blend
-		local textAlpha = 1 - math.clamp(label.TextTransparency, 0, 1)
-		local target = labelTransparency(view, complete, isCurrent)
-		local visible = math.clamp(textAlpha / math.max(1 - target, GUIDE_EPSILON), 0, 1)
-		local tone = accent:Lerp(settings.CompleteColor, line.done)
-		local emphasis = math.max(line.current, line.done * 0.5)
-		local outline = mark.PendingStroke + (mark.CurrentStroke - mark.PendingStroke) * emphasis
-		local fill = (1 - mark.CurrentFill) * line.current * (1 - line.done) + (1 - mark.CompleteFill) * line.done
-		line.markStroke.Color = tone
-		line.markStroke.Transparency = 1 - visible * (1 - outline)
-		line.mark.BackgroundColor3 = tone
-		line.mark.BackgroundTransparency = 1 - visible * fill
-		line.number.TextTransparency = 1 - visible * (1 - line.done) * (1 - mark.PendingText * (1 - line.current))
-		for _, bar in line.check do
-			bar.BackgroundTransparency = 1 - visible * line.done
-		end
-		updateProgress(line, label, entry, tone, textAlpha * line.typed)
-	end
-	updateCounter(view, done, blend)
-end
-
 local function updateLineGuides(view: MainView, angle: number, meters: string, proximity: number)
 	local settings = Config.Hud.Guide
 	for label, guide in view.guides do
 		if not label.Parent then
 			continue
 		end
-		local line = view.lines[label]
 		local height = label.AbsoluteSize.Y * settings.LineArrowScale
 		guide.group.Size = UDim2.fromOffset(height * (1 + settings.LineDistanceWidth), height)
-		guide.group.Position = UDim2.new(0, textEnd(label) + settings.LineGap + (if line then line.progressWidth else 0), 0.5, 0)
+		guide.group.Position = UDim2.new(0, textEnd(label) + settings.LineGap, 0.5, 0)
 		guide.chevron.Rotation = angle
 		guide.distance.Text = meters
 		local hidden = math.clamp((label.TextTransparency - view.idleTransparency) / math.max(1 - view.idleTransparency, GUIDE_EPSILON), 0, 1)
@@ -1027,9 +677,8 @@ end
 
 local function noiseTone(fraction: number): Color3
 	local settings = Config.Hud.Noise
-	local blend = math.max(settings.ToneBlend, GUIDE_EPSILON)
-	local tone = Config.Hud.AccentColor:Lerp(settings.LoudColor, math.clamp((fraction - settings.LoudAt) / blend, 0, 1))
-	return tone:Lerp(settings.DangerColor, math.clamp((fraction - settings.DangerAt) / blend, 0, 1))
+	local blend = math.clamp((fraction - settings.DangerAt) / math.max(settings.ToneBlend, GUIDE_EPSILON), 0, 1)
+	return Config.Hud.AccentColor:Lerp(settings.DangerColor, blend)
 end
 
 local function buildNoise(view: MainView): NoiseMeter
@@ -1037,46 +686,21 @@ local function buildNoise(view: MainView): NoiseMeter
 	local accent = Config.Hud.AccentColor
 	local pitch = settings.BarWidth + settings.BarGap
 	local half = settings.CenterGap / 2 + settings.Bars * pitch
-	local width = 2 * math.ceil(half + 12)
 	local zone = settings.BarHeight + 8
-	local center = zone / 2
 	local group = Instance.new("CanvasGroup")
 	group.Name = settings.Name
-	group.AnchorPoint = Vector2.new(0.5, 0)
-	group.Position = UDim2.new(settings.Position[1], 0, settings.Position[2], -center)
-	group.Size = UDim2.fromOffset(width, zone + settings.LabelGap + settings.LabelSize + 4)
+	group.AnchorPoint = Vector2.new(0.5, 1)
+	group.Position = UDim2.fromScale(settings.Position[1], settings.Position[2])
+	group.Size = UDim2.fromOffset(2 * math.ceil(half + 16), zone + settings.LabelGap + settings.LabelSize + 6)
 	group.BackgroundTransparency = 1
 	group.BorderSizePixel = 0
 	group.GroupTransparency = 1
 	group.Visible = false
 	group.ZIndex = 40
-
-	local shade = Instance.new("Frame")
-	shade.Name = "Shade"
-	shade.Size = UDim2.new(1, 0, 0, zone)
-	shade.BackgroundColor3 = Color3.new(0, 0, 0)
-	shade.BackgroundTransparency = settings.ShadeTransparency
-	shade.BorderSizePixel = 0
-	shade.ZIndex = 40
-	newCorner(shade, UDim.new(1, 0))
-	local shadeFade = Instance.new("UIGradient")
-	shadeFade.Transparency = fadeSequence({ { 0, 1 }, { 0.5, 0 }, { 1, 1 } })
-	shadeFade.Parent = shade
-	shade.Parent = group
-
-	local core = Instance.new("Frame")
-	core.Name = "Core"
-	core.AnchorPoint = Vector2.new(0.5, 0.5)
-	core.Position = UDim2.new(0.5, 0, 0, center)
-	core.Size = UDim2.fromOffset(settings.CoreSize, settings.CoreSize)
-	core.Rotation = 45
-	core.BackgroundColor3 = accent
-	core.BorderSizePixel = 0
-	core.ZIndex = 42
-	core.Parent = group
+	local scale = Instance.new("UIScale")
+	scale.Parent = group
 
 	local bars: { NoiseBar } = {}
-	local peaks: { Frame } = {}
 	for _, side in { -1, 1 } do
 		for index = 1, settings.Bars do
 			local fraction = (index - 0.5) / settings.Bars
@@ -1084,7 +708,7 @@ local function buildNoise(view: MainView): NoiseMeter
 			local bar = Instance.new("Frame")
 			bar.Name = (if side < 0 then "Left" else "Right") .. index
 			bar.AnchorPoint = Vector2.new(0, 0.5)
-			bar.Position = UDim2.new(0.5, if side < 0 then -inner - settings.BarWidth else inner, 0, center)
+			bar.Position = UDim2.new(0.5, if side < 0 then -inner - settings.BarWidth else inner, 0, zone / 2)
 			bar.Size = UDim2.fromOffset(settings.BarWidth, settings.DotHeight)
 			bar.BackgroundColor3 = accent
 			bar.BackgroundTransparency = settings.IdleTransparency
@@ -1094,17 +718,6 @@ local function buildNoise(view: MainView): NoiseMeter
 			bar.Parent = group
 			table.insert(bars, { frame = bar, fraction = fraction, tone = noiseTone(fraction), seed = side * 7.3 + index * 0.61 })
 		end
-		local tick = Instance.new("Frame")
-		tick.Name = if side < 0 then "PeakLeft" else "PeakRight"
-		tick.AnchorPoint = Vector2.new(0.5, 0.5)
-		tick.Position = UDim2.new(0.5, 0, 0, center)
-		tick.Size = UDim2.fromOffset(1, 2 * math.floor(settings.BarHeight * 0.22))
-		tick.BackgroundColor3 = accent
-		tick.BackgroundTransparency = 1
-		tick.BorderSizePixel = 0
-		tick.ZIndex = 41
-		tick.Parent = group
-		table.insert(peaks, tick)
 	end
 
 	local label = Instance.new("TextLabel")
@@ -1113,27 +726,24 @@ local function buildNoise(view: MainView): NoiseMeter
 	label.Position = UDim2.new(0.5, 0, 0, zone + settings.LabelGap)
 	label.Size = UDim2.new(1, 0, 0, settings.LabelSize + 2)
 	label.BackgroundTransparency = 1
-	label.FontFace = Font.new(Config.Hud.Font, Enum.FontWeight.Medium)
+	label.FontFace = Font.new(Config.Hud.Font, Enum.FontWeight.Bold)
 	label.TextSize = settings.LabelSize
 	label.TextColor3 = accent
-	label.TextTransparency = settings.LabelTransparency
 	label.Text = ""
 	label.ZIndex = 42
 	local labelStroke = Instance.new("UIStroke")
 	labelStroke.Color = Color3.new(0, 0, 0)
-	labelStroke.Transparency = 0.7
+	labelStroke.Thickness = 1.5
+	labelStroke.Transparency = 0.45
 	labelStroke.Parent = label
 	label.Parent = group
 	group.Parent = view.gui
 	return {
 		group = group,
+		scale = scale,
 		bars = bars,
-		peaks = peaks,
-		core = core,
 		label = label,
-		center = center,
 		shown = 0,
-		peak = 0,
 		alpha = 0,
 		heard = 0,
 		quietSince = -math.huge,
@@ -1165,7 +775,6 @@ local function updateNoise(view: MainView, dt: number)
 		return
 	end
 	local settings = Config.Hud.Noise
-	local accent = Config.Hud.AccentColor
 	local now = os.clock()
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -1174,7 +783,6 @@ local function updateNoise(view: MainView, dt: number)
 		level = Noise.step(meter.state, character, root, dt, now)
 	end
 	meter.shown += (level - meter.shown) * (1 - math.exp(-settings.Smoothing * dt))
-	meter.peak = math.max(meter.peak - settings.PeakFall * dt, meter.shown)
 	local loud = level > settings.ShowAbove
 	if loud then
 		meter.quietSince = math.huge
@@ -1189,6 +797,7 @@ local function updateNoise(view: MainView, dt: number)
 		meter.heard = 0
 		return
 	end
+	meter.scale.Scale = math.clamp(view.gui.AbsoluteSize.Y / settings.ReferenceHeight, settings.MinScale, settings.MaxScale)
 	local heard = root ~= nil and root:IsA("BasePart") and heardByMonster(root.Position, level)
 	meter.heard += ((if heard then 1 else 0) - meter.heard) * (1 - math.exp(-settings.HeardSmoothing * dt))
 	local alarm = meter.heard
@@ -1200,28 +809,15 @@ local function updateNoise(view: MainView, dt: number)
 		local edge = math.clamp((reach * (1 + softness) - bar.fraction) / softness, 0, 1)
 		edge = edge * edge * (3 - 2 * edge)
 		local ripple = 0.5 + 0.5 * math.sin(now * settings.WaveSpeed - bar.fraction * settings.Bars * settings.WaveStep)
-		local shape = math.clamp(0.45 + 0.45 * ripple + settings.Grain * math.noise(now * 4.3, bar.seed), 0.12, 1)
+		local shape = math.clamp(0.45 + 0.45 * ripple + settings.Grain * math.noise(now * 4.3, bar.seed), 0.15, 1)
 		local size = settings.DotHeight + span * edge * (1 - settings.Taper * bar.fraction) * shape * (0.55 + 0.45 * reach)
 		bar.frame.Size = UDim2.fromOffset(settings.BarWidth, math.max(settings.DotHeight, 2 * math.floor(size / 2 + 0.5)))
 		bar.frame.BackgroundColor3 = bar.tone:Lerp(settings.DangerColor, alarm)
 		bar.frame.BackgroundTransparency = settings.IdleTransparency * (1 - edge)
 	end
-	local pitch = settings.BarWidth + settings.BarGap
-	local offset = settings.CenterGap / 2 + meter.peak * settings.Bars * pitch + 2
-	local peakAlpha = math.clamp((meter.peak - reach) / 0.08, 0, 1) * (1 - settings.PeakTransparency)
-	local peakTone = noiseTone(meter.peak):Lerp(settings.DangerColor, alarm)
-	for index, tick in meter.peaks do
-		tick.Position = UDim2.new(0.5, math.floor((if index == 1 then -offset else offset) + 0.5), 0, meter.center)
-		tick.BackgroundColor3 = peakTone
-		tick.BackgroundTransparency = 1 - peakAlpha
-	end
-	local coreScale = 1 + 0.3 * reach + (settings.HeardCoreScale - 1) * alarm * (0.6 + 0.4 * pulse)
-	local coreSize = math.floor(settings.CoreSize * coreScale + 0.5)
-	meter.core.Size = UDim2.fromOffset(coreSize, coreSize)
-	meter.core.BackgroundColor3 = accent:Lerp(settings.DangerColor, alarm)
 	meter.label.Text = if alarm > 0.5 then settings.HeardText else settings.Format:format(math.floor(Noise.decibels(reach) + 0.5))
 	meter.label.TextColor3 = noiseTone(reach):Lerp(settings.DangerColor, alarm)
-	meter.label.TextTransparency = settings.LabelTransparency + (0.4 * (1 - pulse) - settings.LabelTransparency) * alarm
+	meter.label.TextTransparency = 0.4 * (1 - pulse) * alarm
 end
 
 local function updateGuide(dt: number)
@@ -1231,7 +827,6 @@ local function updateGuide(dt: number)
 	end
 	updateStamina(view, dt)
 	updateNoise(view, dt)
-	updateLines(view, dt)
 	local camera = Workspace.CurrentCamera
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -1276,9 +871,8 @@ local function renderObjectives(view: MainView)
 			view.labels[index] = created
 			view.texts[index] = key
 			view.completed[index] = complete
-			writeLabel(view, created, entry.text, complete)
+			writeLabel(view, created, key, complete)
 			created.Parent = list
-			decorate(view, created, index, entry)
 			touched[index] = true
 			if live then
 				typeIn(created, added * stagger, labelTransparency(view, complete, index == current))
@@ -1291,8 +885,7 @@ local function renderObjectives(view: MainView)
 			view.texts[index] = key
 			view.completed[index] = complete
 			label.LayoutOrder = index
-			writeLabel(view, label, entry.text, complete)
-			decorate(view, label, index, entry)
+			writeLabel(view, label, key, complete)
 			touched[index] = true
 			if live then
 				flashLabel(view, label, complete, finished, index == current)
@@ -1306,7 +899,6 @@ local function renderObjectives(view: MainView)
 		table.remove(view.texts, index)
 		table.remove(view.completed, index)
 		if label then
-			view.lines[label] = nil
 			if live then
 				removeLabel(label)
 			else
@@ -1323,10 +915,6 @@ local function renderObjectives(view: MainView)
 				}, Enum.EasingStyle.Quad)
 			end
 		end
-	end
-	local backdrop = view.backdrop
-	if backdrop then
-		apply(backdrop, { Size = backdropSize(#entries) }, if live then settings.Backdrop.Seconds else 0)
 	end
 	syncGuides(view)
 end
@@ -1462,7 +1050,7 @@ local function buildRule(objective: GuiObject, title: TextLabel): Frame
 	rule.Name = "HudRule"
 	rule.AnchorPoint = Vector2.new(0, 0.5)
 	rule.Position = UDim2.new(title.Position.X.Scale, title.Position.X.Offset, settings.RuleY, 0)
-	rule.Size = UDim2.fromOffset(0, 1)
+	rule.Size = UDim2.fromOffset(0, settings.RuleThickness)
 	rule.BorderSizePixel = 0
 	rule.BackgroundColor3 = Config.Hud.AccentColor
 	rule.BackgroundTransparency = settings.RuleTransparency
@@ -1492,7 +1080,7 @@ local function concealMain(view: MainView)
 		conceal(view.title)
 	end
 	if view.rule then
-		apply(view.rule, { Size = UDim2.fromOffset(0, 1) }, 0)
+		apply(view.rule, { Size = UDim2.fromOffset(0, Config.Hud.Objectives.RuleThickness) }, 0)
 	end
 	for _, icon in view.icons do
 		apply(icon.image, { ImageTransparency = 1 }, 0)
@@ -1536,9 +1124,9 @@ local function introMain(view: MainView)
 	end
 	local rule = view.rule
 	if rule then
-		rule.Size = UDim2.fromOffset(0, 1)
+		rule.Size = UDim2.fromOffset(0, settings.RuleThickness)
 		later(intro.Delay + 0.2, function()
-			tween(rule, intro.Seconds, { Size = UDim2.new(settings.RuleWidth, 0, 0, 1) })
+			tween(rule, intro.Seconds, { Size = UDim2.new(settings.RuleWidth, 0, 0, settings.RuleThickness) })
 		end)
 	end
 	for index, label in view.labels do
@@ -1607,7 +1195,6 @@ local function unbindMain()
 		view.noise.group:Destroy()
 		view.noise = nil
 	end
-	table.clear(view.lines)
 end
 
 local function bindMain(gui: ScreenGui)
@@ -1618,12 +1205,10 @@ local function bindMain(gui: ScreenGui)
 		connections = {},
 		objectiveBase = UDim2.new(),
 		titleTransparency = 0,
-		counterShown = 0,
 		icons = {},
 		labels = {},
 		texts = {},
 		completed = {},
-		lines = {},
 		idleTransparency = 0.5,
 		baseColor = Color3.new(1, 1, 1),
 		statBase = UDim2.new(),
@@ -1639,7 +1224,6 @@ local function bindMain(gui: ScreenGui)
 	if objective and objective:IsA("GuiObject") then
 		view.objective = objective
 		view.objectiveBase = objective.Position
-		view.backdrop = buildBackdrop(objective)
 		local title = objective:FindFirstChild(settings.Objectives.TitleName)
 		if title and title:IsA("TextLabel") then
 			if settings.Objectives.TitleText ~= "" then
@@ -1648,7 +1232,6 @@ local function bindMain(gui: ScreenGui)
 			view.title = title
 			view.titleTransparency = title.TextTransparency
 			view.rule = buildRule(objective, title)
-			view.counter, view.counterStroke = buildCounter(title)
 		end
 		local folder = objective:FindFirstChild(settings.Objectives.IconFolderName)
 		if folder then
@@ -1799,21 +1382,6 @@ local function settleFrame(slot: Slot, seconds: number)
 	local hotkey = slot.hotkey
 	if hotkey then
 		apply(hotkey, { TextColor3 = if slot.active then accent else slot.hotkeyColor }, seconds)
-	end
-	local key = slot.key
-	if key then
-		apply(key, {
-			Transparency = if slot.active or slot.hovered
-				then settings.Key.ActiveStrokeTransparency
-				else settings.Key.StrokeTransparency,
-		}, seconds)
-	end
-	local name = slot.name
-	if name then
-		apply(name, {
-			TextTransparency = if slot.active then settings.Label.Transparency else 1,
-			Position = if slot.active then slot.namePosition else slot.namePosition + UDim2.fromOffset(0, settings.Label.Rise),
-		}, if slot.active then settings.Label.Seconds else seconds)
 	end
 	local pip = slot.pip
 	if pip then
@@ -2050,64 +1618,12 @@ local function buildSlot(button: GuiButton): Slot
 		background = button.BackgroundColor3,
 		backgroundTransparency = button.BackgroundTransparency,
 		hotkeyColor = if slotHotkey then slotHotkey.TextColor3 else Color3.new(1, 1, 1),
-		namePosition = UDim2.new(0.5, 0, 0, -settings.Label.Gap),
 		hovered = false,
 		pressed = false,
 		active = false,
 		lit = false,
 		token = 0,
 	}
-
-	local front = (if slotIcon then slotIcon.ZIndex else button.ZIndex) + 2
-	if slotHotkey then
-		local key = settings.Key
-		local cap = Instance.new("Frame")
-		cap.Name = key.Name
-		cap.AnchorPoint = Vector2.new(0.5, 0.5)
-		cap.Position = UDim2.fromScale(key.Center[1], key.Center[2])
-		cap.Size = UDim2.fromScale(key.Size, key.Size)
-		cap.BackgroundColor3 = Color3.new(0, 0, 0)
-		cap.BackgroundTransparency = key.BackgroundTransparency
-		cap.BorderSizePixel = 0
-		cap.ZIndex = front
-		newCorner(cap, UDim.new(key.Corner, 0))
-		slot.key = newOutline(cap, Config.Hud.AccentColor, key.StrokeTransparency)
-		cap.Parent = button
-		slotHotkey.AnchorPoint = Vector2.new(0.5, 0.5)
-		slotHotkey.Position = cap.Position
-		slotHotkey.Size = UDim2.fromScale(key.Size * key.TextSize, key.Size * key.TextSize)
-		slotHotkey.FontFace = Font.new(Config.Hud.Font, Enum.FontWeight.SemiBold)
-		slotHotkey.ZIndex = front + 1
-	end
-
-	local gloss = Instance.new("Frame")
-	gloss.Name = settings.Gloss.Name
-	gloss.AnchorPoint = Vector2.new(0.5, 0)
-	gloss.Position = UDim2.new(0.5, 0, 0, 1)
-	gloss.Size = UDim2.new(settings.Gloss.Width, 0, 0, 1)
-	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
-	gloss.BackgroundTransparency = settings.Gloss.Transparency
-	gloss.BorderSizePixel = 0
-	gloss.ZIndex = button.ZIndex
-	local glossFade = Instance.new("UIGradient")
-	glossFade.Transparency = fadeSequence({ { 0, 1 }, { 0.5, 0 }, { 1, 1 } })
-	glossFade.Parent = gloss
-	gloss.Parent = button
-
-	local name = Instance.new("TextLabel")
-	name.Name = settings.Label.Name
-	name.AnchorPoint = Vector2.new(0.5, 1)
-	name.Position = slot.namePosition + UDim2.fromOffset(0, settings.Label.Rise)
-	name.Size = UDim2.fromScale(3, settings.Label.Height)
-	name.BackgroundTransparency = 1
-	name.FontFace = Font.new(Config.Hud.Font, Enum.FontWeight.Medium)
-	name.TextScaled = true
-	name.TextColor3 = Config.Hud.AccentColor
-	name.TextTransparency = 1
-	name.Text = string.upper(button.Name)
-	name.ZIndex = button.ZIndex
-	name.Parent = button
-	slot.name = name
 
 	local aura = Instance.new("Frame")
 	aura.Name = "HudAura"
