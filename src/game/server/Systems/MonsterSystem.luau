@@ -10,6 +10,7 @@ local Modules = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules")
 local Config = require(Modules:WaitForChild("Config"))
 local MonsterPath = require(Modules:WaitForChild("MonsterPath"))
 local Noise = require(Modules:WaitForChild("Noise"))
+local MazeGraph = require(script.Parent.Parent.Parent:WaitForChild("Modules"):WaitForChild("MazeGraph"))
 local MapSystem = require(script.Parent:WaitForChild("MapSystem"))
 
 local MonsterSystem = {}
@@ -28,6 +29,12 @@ local ENTERING = "Entering"
 local CLIMBING = "Climbing"
 local DROPPING = "Dropping"
 local VANISHED = "Vanished"
+local LURKING = "Lurking"
+local TV_KIND = "Tv"
+local FLANKING = "Flanking"
+local AMBUSHING = "Ambushing"
+local FERAL = "Feral"
+local CUNNING = "Cunning"
 local ROOT_NAME = "HumanoidRootPart"
 local COLLISION_NAME = "Collision"
 local FLOOR_NAME = "Floor"
@@ -68,6 +75,22 @@ type Spot = {
 type Pose = {
 	cframe: CFrame,
 	kind: string,
+	hold: number?,
+}
+
+type ClimbOptions = {
+	directions: { Vector3 }?,
+	height: { number }?,
+	minRoom: number?,
+	watch: Vector3?,
+}
+
+type FlankPlan = {
+	route: { number },
+	intercept: number,
+	ambush: Vector3,
+	face: Vector3,
+	approach: Vector3,
 }
 
 type Victim = {
@@ -137,13 +160,39 @@ type Monster = {
 	trickArmed: Player?,
 	trickBehindSince: number?,
 	trickUntil: number,
-	revealing: boolean,
+	noticeHold: number?,
+	graph: MazeGraph.Graph?,
+	phase: string,
+	phaseUntil: number,
+	flankAt: number,
+	flankPoints: { Vector3 },
+	flankCell: number?,
+	flankFace: Vector3?,
+	flankApproach: Vector3?,
+	flankCheckAt: number,
+	ambushUntil: number,
+	perched: boolean,
+	searchHeard: Vector3?,
+	lastHeading: Vector3?,
 	rng: Random,
+}
+
+type Lurk = {
+	spot: Spot,
+	victim: Player,
+	strikeAt: number,
+}
+
+type GrabMemory = {
+	armed: boolean,
+	nextAt: number,
+	lurk: Lurk?,
 }
 
 local isStarted = false
 local connections: { RBXScriptConnection } = {}
 local monsters: { Monster } = {}
+local grabStates: { [Monster]: GrabMemory } = setmetatable({}, { __mode = "k" }) :: any
 local noiseStates: { [Player]: Noise.State } = {}
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Include
@@ -225,7 +274,8 @@ local function setState(monster: Monster, state: string, target: Player?)
 	if state ~= CHASING and monster.trickArmed then
 		setTrick(monster, nil)
 	end
-	monster.revealing = false
+	monster.noticeHold = nil
+	monster.perched = false
 	monster.state = state
 	monster.stateStart = os.clock()
 	monster.target = target
@@ -233,6 +283,25 @@ local function setState(monster: Monster, state: string, target: Player?)
 	model:SetAttribute(SETTINGS.StateAttribute, state)
 	model:SetAttribute(SETTINGS.StateTimeAttribute, serverNow())
 	model:SetAttribute(SETTINGS.TargetAttribute, if target then target.UserId else 0)
+end
+
+local function setPhase(monster: Monster, phase: string, now: number)
+	local cunning = monster.settings.Cunning
+	monster.phase = phase
+	monster.phaseUntil = now + range(monster.rng, if phase == CUNNING then cunning.CunningSeconds else cunning.FeralSeconds)
+	monster.model:SetAttribute(SETTINGS.PhaseAttribute, phase)
+end
+
+local function updatePhase(monster: Monster, now: number)
+	local cunning = monster.settings.Cunning
+	if not cunning or not cunning.Enabled then
+		return
+	end
+	if monster.phaseUntil == math.huge then
+		setPhase(monster, FERAL, now)
+	elseif now >= monster.phaseUntil then
+		setPhase(monster, if monster.phase == CUNNING then FERAL else CUNNING, now)
+	end
 end
 
 local function setAnchored(monster: Monster, anchored: boolean)
@@ -315,8 +384,9 @@ local function timeKeys(monster: Monster, poses: { Pose }, speeds: { [string]: n
 			time += math.max(distance / speed, math.abs(angle) / turnRate, 0.05)
 		end
 		table.insert(keys, { cframe = pose.cframe, time = time })
-		if index == 1 and hold and hold > 0 then
-			time += hold
+		local wait = if index == 1 and hold then hold else pose.hold
+		if wait and wait > 0 then
+			time += wait
 			table.insert(keys, { cframe = pose.cframe, time = time })
 		end
 	end
@@ -353,6 +423,61 @@ local function requestPath(monster: Monster, goal: Vector3)
 				length += (waypoints[index].Position - waypoints[index - 1].Position).Magnitude
 			end
 			monster.waypoints = waypoints
+			monster.waypointIndex = 2
+			monster.pathFailures = 0
+			monster.pathLength = length
+		else
+			table.clear(monster.waypoints)
+			monster.pathFailures += 1
+		end
+	end)
+end
+
+local function requestRoute(monster: Monster, points: { Vector3 })
+	if monster.pathBusy or monster.root.Anchored or #points == 0 then
+		return
+	end
+	local settings = monster.settings.Path
+	monster.pathBusy = true
+	monster.pathToken += 1
+	local token = monster.pathToken
+	local start = monster.root.Position
+	task.spawn(function()
+		local path = PathfindingService:CreatePath({
+			AgentRadius = settings.AgentRadius,
+			AgentHeight = settings.AgentHeight,
+			AgentCanJump = false,
+			WaypointSpacing = settings.WaypointSpacing,
+		})
+		local combined: { PathWaypoint } = { PathWaypoint.new(start, Enum.PathWaypointAction.Walk, "") }
+		local length = 0
+		local from = start
+		local complete = true
+		for _, point in points do
+			local ok = pcall(function()
+				path:ComputeAsync(from, point)
+			end)
+			if monster.pathToken ~= token or not monster.model.Parent then
+				monster.pathBusy = false
+				return
+			end
+			if not ok or path.Status ~= Enum.PathStatus.Success then
+				complete = false
+				break
+			end
+			local waypoints = path:GetWaypoints()
+			for index = 2, #waypoints do
+				length += (waypoints[index].Position - combined[#combined].Position).Magnitude
+				table.insert(combined, waypoints[index])
+			end
+			from = point
+		end
+		monster.pathBusy = false
+		if monster.pathToken ~= token or not monster.model.Parent then
+			return
+		end
+		if complete and #combined > 1 then
+			monster.waypoints = combined
 			monster.waypointIndex = 2
 			monster.pathFailures = 0
 			monster.pathLength = length
@@ -498,34 +623,58 @@ local function nearestVisible(monster: Monster): Victim?
 	return best
 end
 
-local function heardVictim(monster: Monster): Victim?
+local function hearReach(monster: Monster, victim: Victim, eye: Vector3): number?
 	local senses = monster.settings.Senses
+	local loudness = loudnessOf(victim.player)
+	if loudness < senses.HearMinimum then
+		return nil
+	end
+	local reach = Noise.hearDistance(loudness, senses.HearRange)
+	local distance = (victim.root.Position - monster.root.Position).Magnitude
+	if distance > reach then
+		return nil
+	end
+	if blocked(monster, eye, victim.head) then
+		reach *= senses.HearThroughWalls
+		if distance > reach then
+			return nil
+		end
+	end
+	return reach
+end
+
+local function heardVictim(monster: Monster): Victim?
 	local eye = eyePosition(monster)
 	local best: Victim? = nil
 	local bestScore = 0
 	for _, victim in victims(monster) do
-		local loudness = loudnessOf(victim.player)
-		if loudness < senses.HearMinimum then
+		local reach = hearReach(monster, victim, eye)
+		if not reach then
 			continue
 		end
-		local reach = Noise.hearDistance(loudness, senses.HearRange)
-		local distance = (victim.root.Position - monster.root.Position).Magnitude
-		if distance > reach then
-			continue
-		end
-		if blocked(monster, eye, victim.head) then
-			reach *= senses.HearThroughWalls
-			if distance > reach then
-				continue
-			end
-		end
-		local score = reach - distance
+		local score = reach - (victim.root.Position - monster.root.Position).Magnitude
 		if score > bestScore then
 			best = victim
 			bestScore = score
 		end
 	end
 	return best
+end
+
+local function headingOf(victim: Victim): Vector3
+	local velocity = victim.root.AssemblyLinearVelocity
+	local moving = Vector3.new(velocity.X, 0, velocity.Z)
+	return if moving.Magnitude > 4 then moving.Unit else flat(victim.root.CFrame.LookVector)
+end
+
+local function sense(monster: Monster, victim: Victim, now: number): boolean
+	local visible = canSee(monster, victim)
+	if visible or hearReach(monster, victim, eyePosition(monster)) then
+		monster.lastSeen = victim.root.Position
+		monster.lastSeenAt = now
+		monster.lastHeading = headingOf(victim)
+	end
+	return visible
 end
 
 local function floorAt(monster: Monster, position: Vector3, height: number): number?
@@ -631,18 +780,19 @@ local function routeOut(monster: Monster, spot: Spot): { Pose }
 	end
 	local poses: { Pose } = {
 		{ cframe = frame(at(-tv.Depth, glass.Y), normal, UP), kind = "inside" },
-		{ cframe = frame(at(-2.5, glass.Y), normal, UP), kind = "inside" },
+		{ cframe = frame(at(-tv.ReachDepth, glass.Y), normal, UP), kind = "reach", hold = tv.ReachHold },
+		{ cframe = frame(at(-tv.BurstDepth, glass.Y), normal, UP), kind = "burst" },
 		{ cframe = frame(at(r * 0.6, glass.Y), normal, UP), kind = "push" },
 	}
 	if glass.Y - floorTop >= tv.LowHeight then
 		local clearOffset = r + 0.3
 		local wall = if spot.wallOffset then math.max(spot.wallOffset + r, r * 0.6) else clearOffset
 		local lastY = glass.Y - 0.5
-		table.insert(poses, { cframe = frame(at(clearOffset * 0.8, lastY), down, tilt), kind = "climb" })
+		table.insert(poses, { cframe = frame(at(clearOffset * 0.8, lastY), down, tilt), kind = "lip" })
 		local wallTop = glass.Y - 1.8
 		local wallBottom = floorTop + inset
 		if wallTop > wallBottom + 0.4 then
-			table.insert(poses, { cframe = frame(at(clearOffset, wallTop), -UP, normal), kind = "climb" })
+			table.insert(poses, { cframe = frame(at(clearOffset, wallTop), -UP, normal), kind = "lip" })
 			local below = spot.housingBottom - 1.2
 			if below < wallTop - 0.4 and below > wallBottom + 0.4 then
 				table.insert(poses, { cframe = frame(at(wall, below), -UP, normal), kind = "climb" })
@@ -687,21 +837,43 @@ local function planDrop(monster: Monster, start: CFrame, startTime: number, towa
 	return keys
 end
 
-local function planClimb(monster: Monster): { MonsterPath.Key }?
+local function arcPoses(poses: { Pose }, center: Vector3, a: Vector3, b: Vector3, radius: number, steps: number, reverse: boolean)
+	for step = 1, steps - 1 do
+		local t = step / steps
+		local theta = (if reverse then 1 - t else t) * math.pi / 2
+		local offset = a * math.cos(theta) + b * math.sin(theta)
+		local tangent = b * math.cos(theta) - a * math.sin(theta)
+		table.insert(poses, {
+			cframe = frame(center + offset * radius, if reverse then -tangent else tangent, -offset),
+			kind = "climb",
+		})
+	end
+end
+
+local function planClimb(monster: Monster, options: ClimbOptions?): ({ MonsterPath.Key }?, boolean)
 	local settings = monster.settings
 	local climb = settings.Climb
 	local r = settings.RootHeight
 	local inset = climb.CornerInset
+	local steps = climb.CornerSteps or 2
 	local rng = monster.rng
 	local root = monster.root
 	local origin = root.Position
 	local floorY = origin.Y - r
 	local forward = flat(root.CFrame.LookVector)
 	local speeds = { climb = settings.Speeds.Climb }
-	for _, degrees in CLIMB_TURNS do
-		local direction = CFrame.Angles(0, math.rad(degrees + rng:NextNumber(-10, 10)), 0):VectorToWorldSpace(forward)
+	local minRoom = if options and options.minRoom then options.minRoom else climb.MinRoom
+	local directions: { Vector3 } = {}
+	if options and options.directions then
+		directions = options.directions
+	else
+		for _, degrees in CLIMB_TURNS do
+			table.insert(directions, CFrame.Angles(0, math.rad(degrees + rng:NextNumber(-10, 10)), 0):VectorToWorldSpace(forward))
+		end
+	end
+	for _, direction in directions do
 		local hit = wallHit(monster, origin, direction * climb.Approach)
-		if not hit or (hit.Position - origin).Magnitude < r + climb.MinRoom then
+		if not hit or (hit.Position - origin).Magnitude < r + minRoom then
 			continue
 		end
 		local normal = flat(hit.Normal)
@@ -710,7 +882,7 @@ local function planClimb(monster: Monster): { MonsterPath.Key }?
 		if cast(monster.obstacles, origin, foot - origin) then
 			continue
 		end
-		local height = range(rng, climb.Height)
+		local height = range(rng, if options and options.height then options.height else climb.Height)
 		for h = 2, height, climb.Step do
 			if not wallContinues(monster, base, normal, base + UP * h) then
 				height = h - climb.Step
@@ -726,7 +898,29 @@ local function planClimb(monster: Monster): { MonsterPath.Key }?
 			continue
 		end
 		local top = base + normal * r + UP * height
+		local poses: { Pose } = {
+			{ cframe = root.CFrame, kind = "climb" },
+			{ cframe = frame(foot, -normal, UP), kind = "climb" },
+		}
+		arcPoses(poses, base + normal * (r + inset) + UP * (r + inset), -UP, -normal, inset, steps, false)
+		table.insert(poses, { cframe = frame(base + normal * r + UP * (r + inset), UP, normal), kind = "climb" })
+		table.insert(poses, { cframe = frame(top, UP, normal), kind = "climb" })
+		local watch = if options then options.watch else nil
+		if watch then
+			local look = watch - top
+			look -= normal * look:Dot(normal)
+			table.insert(poses, { cframe = frame(top, if look.Magnitude > EPSILON then look.Unit else -UP, normal), kind = "climb" })
+			return timeKeys(monster, poses, speeds, nil), true
+		end
 		local side = normal:Cross(UP).Unit * (if rng:NextNumber() < 0.5 then 1 else -1)
+		local perch = climb.Perch
+		if perch and rng:NextNumber() < perch.Chance then
+			table.insert(poses, {
+				cframe = frame(top, (side * perch.Lean - UP).Unit, normal),
+				kind = "climb",
+				hold = range(rng, perch.Seconds),
+			})
+		end
 		local lateral = range(rng, climb.Lateral)
 		local reach = 0
 		local distance = climb.Step
@@ -743,13 +937,6 @@ local function planClimb(monster: Monster): { MonsterPath.Key }?
 				reach = math.max((blocker.Position - top):Dot(side) - 2.5, 0)
 			end
 		end
-		local poses: { Pose } = {
-			{ cframe = root.CFrame, kind = "climb" },
-			{ cframe = frame(foot, -normal, UP), kind = "climb" },
-			{ cframe = frame(base + normal * (r + inset * 0.3) + UP * (r + inset * 0.3), (UP - normal).Unit, (UP + normal).Unit), kind = "climb" },
-			{ cframe = frame(base + normal * r + UP * (r + inset), UP, normal), kind = "climb" },
-			{ cframe = frame(top, UP, normal), kind = "climb" },
-		}
 		local finish = top
 		if reach >= 2 then
 			finish = top + side * reach
@@ -765,19 +952,16 @@ local function planClimb(monster: Monster): { MonsterPath.Key }?
 			for index = 2, #drop do
 				table.insert(keys, drop[index])
 			end
-			return keys
+			return keys, false
 		end
 		local wallBase = finish - normal * r - UP * (finish.Y - floorY)
 		table.insert(poses, { cframe = frame(finish, -UP, normal), kind = "climb" })
 		table.insert(poses, { cframe = frame(bottom, -UP, normal), kind = "climb" })
-		table.insert(poses, {
-			cframe = frame(wallBase + normal * (r + inset * 0.3) + UP * (r + inset * 0.3), (normal - UP).Unit, (normal + UP).Unit),
-			kind = "climb",
-		})
+		arcPoses(poses, wallBase + normal * (r + inset) + UP * (r + inset), -UP, -normal, inset, steps, true)
 		table.insert(poses, { cframe = frame(wallBase + normal * (r + inset + 2.5) + UP * r, normal, UP), kind = "climb" })
-		return timeKeys(monster, poses, speeds, nil)
+		return timeKeys(monster, poses, speeds, nil), false
 	end
-	return nil
+	return nil, false
 end
 
 local function viewPenalty(monster: Monster, spot: Spot, target: Victim): (number, boolean)
@@ -877,21 +1061,37 @@ local function setTv(monster: Monster, spot: Spot)
 	monster.model:SetAttribute(SETTINGS.TvNormalAttribute, spot.normal)
 end
 
-local function emerge(monster: Monster, target: Victim?, near: boolean, chase: boolean, patient: boolean): boolean
-	local spot = pickSpot(monster, target, near, patient)
-	if not spot then
-		return false
-	end
+local function emergeAt(monster: Monster, spot: Spot, target: Victim?, chase: boolean, lurking: boolean)
 	local settings = monster.settings
-	local speeds = { inside = settings.Speeds.Dive * 0.9, push = settings.Speeds.EmergeOut, climb = settings.Speeds.Climb }
+	local speeds = {
+		inside = settings.Speeds.Dive * 0.9,
+		reach = settings.Speeds.EmergeReach,
+		burst = settings.Speeds.EmergeBurst,
+		push = settings.Speeds.EmergeOut,
+		lip = settings.Speeds.EmergeLip,
+		climb = settings.Speeds.Climb,
+	}
+	local route = routeOut(monster, spot)
+	if lurking then
+		table.remove(route, 2)
+		route[1] = { cframe = monster.root.CFrame, kind = "inside" }
+	end
 	setTv(monster, spot)
-	runPath(monster, timeKeys(monster, routeOut(monster, spot), speeds, settings.Timing.EmergeHold))
+	runPath(monster, timeKeys(monster, route, speeds, if lurking then nil else settings.Timing.EmergeHold))
 	monster.chaseAfterEmerge = chase and target ~= nil
 	if target then
 		monster.lastSeen = target.root.Position
 		monster.lastSeenAt = os.clock()
 	end
 	setState(monster, EMERGING, if target then target.player else nil)
+end
+
+local function emerge(monster: Monster, target: Victim?, near: boolean, chase: boolean, patient: boolean): boolean
+	local spot = pickSpot(monster, target, near, patient)
+	if not spot then
+		return false
+	end
+	emergeAt(monster, spot, target, chase, false)
 	return true
 end
 
@@ -904,10 +1104,34 @@ local function enter(monster: Monster, spot: Spot)
 		local cframe = pose.cframe
 		table.insert(poses, { cframe = frame(cframe.Position, -cframe.LookVector, cframe.UpVector), kind = pose.kind })
 	end
-	local speeds = { inside = settings.Speeds.Dive, push = settings.Speeds.Climb, climb = settings.Speeds.Climb }
+	local speeds = {
+		inside = settings.Speeds.Dive,
+		reach = settings.Speeds.Dive,
+		burst = settings.Speeds.Dive,
+		push = settings.Speeds.Climb,
+		lip = settings.Speeds.EmergeLip * 2,
+		climb = settings.Speeds.Climb,
+	}
 	setTv(monster, spot)
 	runPath(monster, timeKeys(monster, poses, speeds, nil))
 	setState(monster, ENTERING, monster.target)
+end
+
+local function armGrab(monster: Monster)
+	local grab = monster.settings.Grab
+	if not grab or not grab.Enabled then
+		return
+	end
+	local memory = grabStates[monster]
+	if not memory then
+		memory = { armed = false, nextAt = 0, lurk = nil }
+		grabStates[monster] = memory
+	end
+	memory.lurk = nil
+	memory.armed = monster.rng:NextNumber() < grab.Chance
+	if memory.armed and not monster.hopTarget and os.clock() >= memory.nextAt then
+		monster.emergeAt += range(monster.rng, grab.Linger)
+	end
 end
 
 local function hide(monster: Monster)
@@ -916,6 +1140,7 @@ local function hide(monster: Monster)
 	setAnchored(monster, true)
 	local duration = if monster.hopTarget then range(monster.rng, timing.ChaseHop) else range(monster.rng, timing.InTv)
 	monster.emergeAt = os.clock() + duration
+	armGrab(monster)
 	monster.viewWaitUntil = nil
 	setState(monster, HIDDEN, monster.hopTarget)
 end
@@ -1032,6 +1257,7 @@ local function notice(monster: Monster, victim: Victim)
 end
 
 local function search(monster: Monster, position: Vector3?)
+	monster.searchHeard = nil
 	monster.searchGoal = position
 	monster.searchUntil = os.clock() + monster.settings.Timing.Search
 	monster.humanoid.WalkSpeed = monster.settings.Speeds.Search
@@ -1050,9 +1276,61 @@ local function roam(monster: Monster)
 	setState(monster, ROAMING, nil)
 end
 
+local function floorPoint(monster: Monster, position: Vector3): Vector3?
+	local floorY = floorAt(monster, position, monster.floorY + 30)
+	return if floorY then Vector3.new(position.X, floorY + 3, position.Z) else nil
+end
+
+local function predictedGoal(monster: Monster, position: Vector3, heading: Vector3?): Vector3
+	local settings = monster.settings.Cunning
+	if not heading or heading.Magnitude < EPSILON then
+		return position
+	end
+	local graph = monster.graph
+	local cell = if graph then MazeGraph.cellAt(graph, position) else nil
+	if graph and cell then
+		local path = MazeGraph.predict(graph, cell, heading, settings.PredictCells)
+		local last = path[#path]
+		local goal = MazeGraph.center(graph, last)
+		if #path > 1 then
+			local doorway = MazeGraph.door(graph, path[#path - 1], last)
+			goal = doorway + flat(goal - doorway) * graph.cell * 0.25
+		end
+		return floorPoint(monster, goal) or position
+	end
+	return floorPoint(monster, position + flat(heading) * settings.PredictCells * 8) or position
+end
+
+local function huntGoal(monster: Monster): Vector3?
+	local last = monster.lastSeen
+	if last and monster.phase == CUNNING then
+		return predictedGoal(monster, last, monster.lastHeading)
+	end
+	return last
+end
+
+local function behindGoal(monster: Monster, victim: Victim): Vector3
+	local origin = victim.root.Position
+	local back = -flat(victim.root.CFrame.LookVector)
+	local reach = monster.settings.Cunning.BehindDistance
+	if monster.collision then
+		sightParams.FilterDescendantsInstances = { monster.collision }
+		local hit = Workspace:Raycast(origin, back * (reach + 4), sightParams)
+		if hit then
+			reach = hit.Distance - 4
+		end
+	end
+	if reach < 4 then
+		return origin
+	end
+	return floorPoint(monster, origin + back * reach) or origin
+end
+
 local function catch(monster: Monster, victim: Victim)
 	stop(monster)
 	monster.humanoid.AutoRotate = false
+	freeze(monster)
+	monster.model:SetAttribute(SETTINGS.Jumpscare.KindAttribute, nil)
 	victim.root.Anchored = true
 	victim.player:SetAttribute(SETTINGS.CaughtAttribute, true)
 	setState(monster, CAUGHT, victim.player)
@@ -1098,9 +1376,174 @@ local function tryClimb(monster: Monster, now: number): boolean
 	return true
 end
 
+local function grabDistance(monster: Monster, spot: Spot, victim: Victim, limit: number): number?
+	local grab = monster.settings.Grab
+	local offset = victim.root.Position - spot.glass
+	local ahead = offset:Dot(spot.normal)
+	local height = spot.glass.Y - victim.root.Position.Y
+	if ahead < grab.MinAhead or height < grab.Height[1] or height > grab.Height[2] then
+		return nil
+	end
+	local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+	if distance > limit or distance < EPSILON or ahead / distance < grab.ConeDot then
+		return nil
+	end
+	if blocked(monster, spot.glass + spot.normal * SCREEN_INSET, victim.head) then
+		return nil
+	end
+	return distance
+end
+
+local function grabVictim(monster: Monster, spot: Spot, list: { Victim }, limit: number): (Victim?, number)
+	local best: Victim? = nil
+	local bestDistance = limit
+	for _, victim in list do
+		local distance = grabDistance(monster, spot, victim, bestDistance)
+		if distance then
+			best = victim
+			bestDistance = distance
+		end
+	end
+	return best, bestDistance
+end
+
+local function tryLurk(monster: Monster, list: { Victim }, now: number): boolean
+	local grab = monster.settings.Grab
+	local memory = grabStates[monster]
+	local active = monster.activeSince
+	if not grab or not grab.Enabled or not memory or not memory.armed or now < memory.nextAt then
+		return false
+	end
+	if not active or now - active < grab.FirstDelay then
+		return false
+	end
+	local chosen: Spot? = nil
+	local chosenVictim: Victim? = nil
+	local nearest = grab.Range
+	for _, spot in usableSpots(monster) do
+		if spot.glass.Y - spot.floorY <= grab.MaxGlassHeight then
+			local victim, distance = grabVictim(monster, spot, list, nearest)
+			if victim then
+				chosen = spot
+				chosenVictim = victim
+				nearest = distance
+			end
+		end
+	end
+	if not chosen or not chosenVictim then
+		return false
+	end
+	memory.armed = false
+	memory.nextAt = now + range(monster.rng, grab.Cooldown)
+	memory.lurk = { spot = chosen, victim = chosenVictim.player, strikeAt = now + range(monster.rng, grab.Windup) }
+	setTv(monster, chosen)
+	runPath(monster, {
+		{ cframe = frame(chosen.glass - chosen.normal * monster.settings.Tv.Depth, chosen.normal, UP), time = 0 },
+		{ cframe = frame(chosen.glass - chosen.normal * grab.LurkDepth, chosen.normal, UP), time = grab.CreepSeconds },
+	}, true)
+	setState(monster, LURKING, chosenVictim.player)
+	return true
+end
+
+local function grabCatch(monster: Monster, spot: Spot, victim: Victim)
+	local grab = monster.settings.Grab
+	local normal = spot.normal
+	local ahead = (victim.head - spot.glass):Dot(normal)
+	local depth = math.clamp(ahead - grab.FaceLead - grab.FaceGap, grab.DepthRange[1], grab.DepthRange[2])
+	local strike = frame(spot.glass + normal * depth, normal, UP)
+	local inside = frame(spot.glass - normal * monster.settings.Tv.Depth, normal, UP)
+	local player = victim.player
+	local humanoid = victim.humanoid
+	local character = victim.character
+	victim.root.Anchored = true
+	monster.model:SetAttribute(SETTINGS.Jumpscare.KindAttribute, TV_KIND)
+	runPath(monster, {
+		{ cframe = monster.root.CFrame, time = 0 },
+		{ cframe = strike, time = grab.StrikeSeconds },
+		{ cframe = strike, time = grab.DragAt },
+		{ cframe = inside, time = grab.DragAt + grab.DragSeconds },
+	})
+	setState(monster, CAUGHT, player)
+	player:SetAttribute(SETTINGS.CaughtAttribute, true)
+	local from = character:GetPivot()
+	local goal = spot.glass + normal * grab.DragStandOff
+	task.delay(grab.DragAt, function()
+		local started = os.clock()
+		while character.Parent and humanoid.Health > 0 and monster.state == CAUGHT do
+			local alpha = math.clamp((os.clock() - started) / grab.DragSeconds, 0, 1)
+			character:PivotTo(from.Rotation + from.Position:Lerp(goal, alpha * alpha))
+			if alpha >= 1 then
+				break
+			end
+			task.wait()
+		end
+	end)
+	task.delay(grab.CaughtSeconds, function()
+		if character.Parent then
+			for _, descendant in character:GetDescendants() do
+				if descendant:IsA("BasePart") or descendant:IsA("Decal") then
+					descendant.Transparency = 1
+				end
+			end
+			character:PivotTo(from.Rotation + (spot.glass - normal * grab.CorpseDepth))
+		end
+		if humanoid.Parent then
+			humanoid.Health = 0
+		end
+		if player.Parent then
+			player:SetAttribute(SETTINGS.CaughtAttribute, nil)
+		end
+	end)
+end
+
+local function thinkLurking(monster: Monster, now: number)
+	local grab = monster.settings.Grab
+	local memory = grabStates[monster]
+	local lurk = if memory then memory.lurk else nil
+	if not memory or not lurk or not lurk.spot.tv.Parent or not lurk.spot.tv:HasTag(SETTINGS.TvTag) then
+		hide(monster)
+		return
+	end
+	if now < lurk.strikeAt then
+		return
+	end
+	memory.lurk = nil
+	local caught = grabVictim(monster, lurk.spot, victims(monster), grab.Reach)
+	if caught then
+		grabCatch(monster, lurk.spot, caught)
+		return
+	end
+	local chased = victimOf(monster, lurk.victim)
+	if chased and (chased.root.Position - lurk.spot.glass).Magnitude <= grab.ChaseRange then
+		emergeAt(monster, lurk.spot, chased, true, true)
+	else
+		hide(monster)
+	end
+end
+
+local function afterCatch(monster: Monster, elapsed: number)
+	local timing = monster.settings.Timing
+	local model = monster.model
+	if model:GetAttribute(SETTINGS.Jumpscare.KindAttribute) == TV_KIND then
+		local grab = monster.settings.Grab
+		if elapsed >= grab.CaughtSeconds + grab.AfterSeconds then
+			model:SetAttribute(SETTINGS.Jumpscare.KindAttribute, nil)
+			hide(monster)
+		end
+	elseif elapsed >= timing.Caught + timing.AfterCatch then
+		if grounded(monster) then
+			release(monster)
+		end
+		retreat(monster, nil)
+	end
+end
+
 local function thinkHidden(monster: Monster, now: number)
 	local list = victims(monster)
 	if #list == 0 then
+		return
+	end
+	if tryLurk(monster, list, now) then
 		return
 	end
 	local senses = monster.settings.Senses
@@ -1153,8 +1596,10 @@ local function thinkWander(monster: Monster, now: number)
 		return
 	end
 	local heard = heardVictim(monster)
-	if heard and (monster.state == ROAMING or not monster.searchGoal or (heard.root.Position - monster.searchGoal).Magnitude > 6) then
-		search(monster, heard.root.Position)
+	if heard and (monster.state == ROAMING or not monster.searchHeard or (heard.root.Position - monster.searchHeard).Magnitude > 6) then
+		monster.lastHeading = headingOf(heard)
+		search(monster, if monster.phase == CUNNING then behindGoal(monster, heard) else heard.root.Position)
+		monster.searchHeard = heard.root.Position
 		return
 	end
 	if monster.state == ROAMING then
@@ -1211,12 +1656,404 @@ local function thinkClimb(monster: Monster, now: number)
 	end
 end
 
+local function facingAngle(victim: Victim, position: Vector3): number
+	local facing = flat(victim.root.CFrame.LookVector)
+	local toward = flat(position - victim.root.Position)
+	return math.deg(math.acos(math.clamp(facing:Dot(toward), -1, 1)))
+end
+
+local function witnessed(monster: Monster, victim: Victim, points: { Vector3 }): boolean
+	local witness = monster.settings.Trick.Witness
+	for _, other in victims(monster) do
+		if other.player == victim.player then
+			continue
+		end
+		for _, point in points do
+			local distance = (other.head - point).Magnitude
+			if distance <= witness.Near or (distance <= witness.Range and not blocked(monster, other.head, point)) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function trickSpot(monster: Monster, victim: Victim): CFrame?
+	local reappear = monster.settings.Trick.Reappear
+	local rng = monster.rng
+	local origin = victim.root.Position
+	local back = -flat(victim.root.CFrame.LookVector)
+	local clearance = Vector3.new(reappear.Clearance[1], reappear.Clearance[2], reappear.Clearance[3])
+	local best: CFrame? = nil
+	local bestScore = math.huge
+	for _, degrees in reappear.Spread do
+		local turn = degrees + rng:NextNumber(-reappear.Jitter, reappear.Jitter)
+		local direction = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(back)
+		local want = range(rng, reappear.Distance)
+		local reach = want
+		if monster.collision then
+			sightParams.FilterDescendantsInstances = { monster.collision }
+			local hit = Workspace:Raycast(origin, direction * (want + reappear.WallMargin), sightParams)
+			if hit then
+				reach = hit.Distance - reappear.WallMargin
+			end
+		end
+		if reach < reappear.MinDistance then
+			continue
+		end
+		local point = origin + direction * reach
+		local floorY = floorAt(monster, point, origin.Y + 4)
+		if not floorY then
+			continue
+		end
+		local position = Vector3.new(point.X, floorY + monster.rootHeight, point.Z)
+		if facingAngle(victim, position) < reappear.HiddenDegrees then
+			continue
+		end
+		if not clear(monster, Vector3.new(position.X, floorY + 1 + clearance.Y / 2, position.Z), clearance) then
+			continue
+		end
+		if witnessed(monster, victim, { position }) then
+			continue
+		end
+		local score = math.abs(turn) * reappear.TurnWeight + (want - reach)
+		if score < bestScore then
+			best = frame(position, flat(origin - position), UP)
+			bestScore = score
+		end
+	end
+	return best
+end
+
+local function trickVanish(monster: Monster, victim: Victim, now: number)
+	local trick = monster.settings.Trick
+	stop(monster)
+	monster.humanoid.AutoRotate = false
+	monster.root.AssemblyLinearVelocity = Vector3.zero
+	setAnchored(monster, true)
+	monster.lastSeen = victim.root.Position
+	monster.lastSeenAt = now
+	monster.trickUntil = now + range(monster.rng, trick.VanishSeconds)
+	monster.trickAt = now + range(monster.rng, trick.Cooldown)
+	setState(monster, VANISHED, victim.player)
+end
+
+local function trickReappear(monster: Monster, victim: Victim, spot: CFrame, now: number)
+	monster.root.CFrame = spot
+	monster.noticed[victim.player] = now
+	monster.lastSeen = victim.root.Position
+	monster.lastSeenAt = now
+	monster.humanoid.WalkSpeed = monster.settings.Speeds.Chase
+	monster.humanoid.AutoRotate = false
+	setState(monster, NOTICING, victim.player)
+	monster.noticeHold = monster.settings.Trick.RevealSeconds
+	monster.root.AssemblyLinearVelocity = Vector3.zero
+	setAnchored(monster, false)
+end
+
+local function updateTrick(monster: Monster, victim: Victim, distance: number, visible: boolean, now: number): boolean
+	local trick = monster.settings.Trick
+	if not trick or not trick.Enabled then
+		return false
+	end
+	local position = monster.root.Position
+	local angle = facingAngle(victim, position)
+	if monster.trickArmed == victim.player then
+		local spread = math.deg(math.atan2(trick.BodyRadius, math.max(distance, EPSILON)))
+		if angle <= trick.TurnDegrees + spread then
+			trickVanish(monster, victim, now)
+			return true
+		end
+		if distance < trick.Distance[1] or distance > trick.Distance[2] or witnessed(monster, victim, { position }) then
+			setTrick(monster, nil)
+			monster.trickAt = now + trick.RetrySeconds
+		end
+		return false
+	end
+	if monster.trickArmed then
+		setTrick(monster, nil)
+	end
+	if now < monster.trickAt then
+		return false
+	end
+	if not visible or angle < trick.BehindDegrees or distance < trick.Distance[1] or distance > trick.Distance[2] then
+		monster.trickBehindSince = nil
+		return false
+	end
+	local since = monster.trickBehindSince
+	if not since then
+		monster.trickBehindSince = now
+		return false
+	end
+	if now - since < trick.ArmSeconds then
+		return false
+	end
+	monster.trickBehindSince = nil
+	if witnessed(monster, victim, { position }) or monster.rng:NextNumber() >= trick.Chance then
+		monster.trickAt = now + trick.RetrySeconds
+		return false
+	end
+	setTrick(monster, victim.player)
+	return false
+end
+
+local function thinkVanished(monster: Monster, now: number)
+	local victim = victimOf(monster, monster.target)
+	if not victim then
+		hide(monster)
+		return
+	end
+	if now < monster.trickUntil then
+		return
+	end
+	local spot = trickSpot(monster, victim)
+	if spot then
+		trickReappear(monster, victim, spot, now)
+	elseif now >= monster.trickUntil + monster.settings.Trick.GiveUpSeconds then
+		monster.hopTarget = victim.player
+		hide(monster)
+	end
+end
+
+local function planFlank(monster: Monster, position: Vector3?, heading: Vector3?): FlankPlan?
+	local graph = monster.graph
+	local cunning = monster.settings.Cunning
+	if not graph or not cunning or not position or not heading then
+		return nil
+	end
+	local flank = cunning.Flank
+	local playerCell = MazeGraph.cellAt(graph, position)
+	local monsterCell = MazeGraph.cellAt(graph, monster.root.Position)
+	if not playerCell or not monsterCell then
+		return nil
+	end
+	local apart = MazeGraph.distance(graph, monsterCell, playerCell, flank.MaxRoute)
+	if apart and apart < flank.MinCells then
+		return nil
+	end
+	local predicted = MazeGraph.predict(graph, playerCell, heading, flank.Lookahead)
+	if table.find(predicted, monsterCell) then
+		return nil
+	end
+	local speed = monster.settings.Speeds.Flank
+	local avoid: { [number]: boolean } = {}
+	local best: FlankPlan? = nil
+	local bestScore = math.huge
+	for depth = 1, #predicted - 1 do
+		avoid[predicted[depth]] = true
+		if depth < flank.MinDepth then
+			continue
+		end
+		local intercept = predicted[depth + 1]
+		local route = MazeGraph.route(graph, monsterCell, intercept, avoid, flank.MaxRoute)
+		if not route or #route < 3 then
+			continue
+		end
+		local monsterTime = (#route - 1) * graph.cell / speed
+		local playerTime = depth * graph.cell / flank.PlayerSpeed
+		if monsterTime > playerTime * flank.Slack then
+			continue
+		end
+		local score = math.abs(monsterTime - playerTime) + depth * 0.25
+		if score < bestScore then
+			bestScore = score
+			local pre = route[#route - 1]
+			local doorway = MazeGraph.door(graph, pre, intercept)
+			local inward = flat(MazeGraph.center(graph, pre) - doorway)
+			local approach = flat(MazeGraph.center(graph, intercept) - MazeGraph.center(graph, predicted[depth]))
+			local side = approach - inward * approach:Dot(inward)
+			local shift = if side.Magnitude > EPSILON then side.Unit * flank.AmbushSide else Vector3.zero
+			best = {
+				route = route,
+				intercept = intercept,
+				ambush = doorway + inward * flank.AmbushInset - shift,
+				face = doorway,
+				approach = approach,
+			}
+		end
+	end
+	return best
+end
+
+local function onCourse(monster: Monster): boolean
+	local graph = monster.graph
+	local cell = monster.flankCell
+	local last = monster.lastSeen
+	local heading = monster.lastHeading
+	if not graph or not cell or not last or not heading then
+		return false
+	end
+	local playerCell = MazeGraph.cellAt(graph, last)
+	if not playerCell then
+		return false
+	end
+	return table.find(MazeGraph.predict(graph, playerCell, heading, monster.settings.Cunning.Flank.Lookahead), cell) ~= nil
+end
+
+local function startFlank(monster: Monster, victim: Victim, plan: FlankPlan, now: number)
+	local graph = monster.graph :: MazeGraph.Graph
+	local flank = monster.settings.Cunning.Flank
+	local route = plan.route
+	local points: { Vector3 } = {}
+	for index = 2, #route - 1 do
+		local doorway = MazeGraph.door(graph, route[index - 1], route[index])
+		table.insert(points, floorPoint(monster, doorway) or doorway)
+	end
+	table.insert(points, floorPoint(monster, plan.ambush) or plan.ambush)
+	monster.flankPoints = points
+	monster.flankCell = plan.intercept
+	monster.flankFace = plan.face
+	monster.flankApproach = plan.approach
+	monster.flankCheckAt = now + flank.ReplanSeconds
+	monster.flankAt = now + range(monster.rng, flank.Cooldown)
+	monster.humanoid.WalkSpeed = monster.settings.Speeds.Flank
+	monster.humanoid.AutoRotate = true
+	clearPath(monster)
+	monster.pathFailures = 0
+	requestRoute(monster, points)
+	if monster.state ~= FLANKING then
+		setState(monster, FLANKING, victim.player)
+	end
+end
+
+local function tryFlank(monster: Monster, victim: Victim, visible: boolean, distance: number, now: number): boolean
+	local cunning = monster.settings.Cunning
+	if monster.phase ~= CUNNING or not cunning or now < monster.flankAt then
+		return false
+	end
+	local flank = cunning.Flank
+	if visible and distance < flank.MinDistance then
+		return false
+	end
+	monster.flankAt = now + flank.RetrySeconds
+	if monster.rng:NextNumber() >= flank.Chance then
+		return false
+	end
+	local position = if visible then victim.root.Position else monster.lastSeen
+	local heading = if visible then headingOf(victim) else monster.lastHeading
+	local plan = planFlank(monster, position, heading)
+	if not plan then
+		return false
+	end
+	startFlank(monster, victim, plan, now)
+	return true
+end
+
+local function startAmbush(monster: Monster, victim: Victim, now: number)
+	local flank = monster.settings.Cunning.Flank
+	stop(monster)
+	monster.humanoid.AutoRotate = false
+	monster.ambushUntil = now + range(monster.rng, flank.AmbushSeconds)
+	monster.flankCheckAt = now + flank.ReplanSeconds
+	local keys: { MonsterPath.Key }? = nil
+	local holding = false
+	local face = monster.flankFace
+	local approach = monster.flankApproach
+	if face and approach and monster.rng:NextNumber() < flank.WallChance then
+		keys, holding = planClimb(monster, {
+			directions = { -approach, approach, flat(monster.root.Position - face) },
+			height = flank.WallHeight,
+			minRoom = 0,
+			watch = face,
+		})
+	end
+	setState(monster, AMBUSHING, victim.player)
+	if keys then
+		runPath(monster, keys, holding)
+		monster.perched = true
+	end
+end
+
+local function thinkFlank(monster: Monster, now: number)
+	local flank = monster.settings.Cunning.Flank
+	local victim = victimOf(monster, monster.target)
+	if not victim then
+		search(monster, huntGoal(monster))
+		return
+	end
+	local visible = sense(monster, victim, now)
+	local distance = (victim.root.Position - monster.root.Position).Magnitude
+	if (visible and distance <= flank.EngageRange) or now - monster.stateStart > flank.MaxSeconds then
+		startChase(monster, victim)
+		return
+	end
+	if now >= monster.flankCheckAt then
+		monster.flankCheckAt = now + flank.ReplanSeconds
+		if not onCourse(monster) then
+			local plan = planFlank(monster, monster.lastSeen, monster.lastHeading)
+			if plan then
+				startFlank(monster, victim, plan, now)
+			else
+				startChase(monster, victim)
+			end
+			return
+		end
+	end
+	local status = followPath(monster)
+	if status == "arrived" then
+		startAmbush(monster, victim, now)
+		return
+	elseif status == "idle" then
+		if monster.pathFailures > 0 then
+			startChase(monster, victim)
+		else
+			requestRoute(monster, monster.flankPoints)
+		end
+		return
+	end
+	checkStuck(monster, now)
+end
+
+local function thinkAmbush(monster: Monster, now: number)
+	local flank = monster.settings.Cunning.Flank
+	local victim = victimOf(monster, monster.target)
+	if not victim then
+		if monster.perched then
+			drop(monster, nil)
+		else
+			search(monster, huntGoal(monster))
+		end
+		return
+	end
+	local visible = sense(monster, victim, now)
+	local distance = (victim.root.Position - monster.root.Position).Magnitude
+	if visible and distance <= flank.AmbushRange then
+		monster.noticed[victim.player] = now
+		if monster.perched then
+			drop(monster, victim)
+		else
+			setState(monster, NOTICING, victim.player)
+			monster.noticeHold = flank.BurstSeconds
+		end
+		return
+	end
+	if now >= monster.ambushUntil then
+		if monster.perched then
+			drop(monster, nil)
+		else
+			search(monster, huntGoal(monster))
+		end
+		return
+	end
+	if now >= monster.flankCheckAt then
+		monster.flankCheckAt = now + flank.ReplanSeconds
+		if not monster.perched and not onCourse(monster) then
+			local plan = planFlank(monster, monster.lastSeen, monster.lastHeading)
+			if plan then
+				startFlank(monster, victim, plan, now)
+			else
+				search(monster, huntGoal(monster))
+			end
+		end
+	end
+end
+
 local function thinkChase(monster: Monster, now: number)
 	local settings = monster.settings
 	local victim = victimOf(monster, monster.target)
 	if not victim then
 		if monster.lastSeen then
-			search(monster, monster.lastSeen)
+			search(monster, huntGoal(monster))
 		else
 			roam(monster)
 		end
@@ -1226,8 +2063,12 @@ local function thinkChase(monster: Monster, now: number)
 	if visible then
 		monster.lastSeen = victim.root.Position
 		monster.lastSeenAt = now
+		monster.lastHeading = headingOf(victim)
 	end
 	local distance = (victim.root.Position - monster.root.Position).Magnitude
+	if updateTrick(monster, victim, distance, visible, now) then
+		return
+	end
 	if visible and distance <= settings.Attack.Range then
 		monster.humanoid.WalkSpeed = settings.Speeds.Lunge
 		monster.humanoid.AutoRotate = false
@@ -1236,7 +2077,14 @@ local function thinkChase(monster: Monster, now: number)
 		return
 	end
 	if now - monster.lastSeenAt > settings.Senses.LoseSeconds then
-		search(monster, monster.lastSeen)
+		local cunning = settings.Cunning
+		if cunning and cunning.Enabled and monster.phase == FERAL and monster.rng:NextNumber() < cunning.EscapeChance then
+			setPhase(monster, CUNNING, now)
+		end
+		search(monster, huntGoal(monster))
+		return
+	end
+	if tryFlank(monster, victim, visible, distance, now) then
 		return
 	end
 	if visible and distance <= settings.Path.DirectChaseDistance then
@@ -1283,7 +2131,9 @@ local function think(monster: Monster, now: number)
 		monster.activeSince = nil
 		monster.lureAt = nil
 		monster.viewWaitUntil = nil
-		if state ~= HIDDEN and state ~= CAUGHT then
+		if state == CAUGHT then
+			afterCatch(monster, now - monster.stateStart)
+		elseif state ~= HIDDEN then
 			hide(monster)
 		end
 		return
@@ -1295,6 +2145,7 @@ local function think(monster: Monster, now: number)
 			monster.emergeAt = now + timing.FirstDelay
 		end
 	end
+	updatePhase(monster, now)
 	local elapsed = now - monster.stateStart
 	if state == HIDDEN then
 		thinkHidden(monster, now)
@@ -1313,19 +2164,25 @@ local function think(monster: Monster, now: number)
 		if pathDone(monster) then
 			hide(monster)
 		end
+	elseif state == LURKING then
+		thinkLurking(monster, now)
 	elseif state == CAUGHT then
-		if elapsed >= timing.Caught + timing.AfterCatch then
-			retreat(monster, nil)
-		end
+		afterCatch(monster, elapsed)
+	elseif state == VANISHED then
+		thinkVanished(monster, now)
+	elseif state == FLANKING then
+		thinkFlank(monster, now)
+	elseif state == AMBUSHING then
+		thinkAmbush(monster, now)
 	elseif state == NOTICING then
-		if elapsed >= timing.Notice then
+		if elapsed >= (monster.noticeHold or timing.Notice) then
 			local victim = victimOf(monster, monster.target)
 			if mustDrop(monster) then
 				drop(monster, victim)
 			elseif victim then
 				startChase(monster, victim)
 			else
-				search(monster, monster.lastSeen)
+				search(monster, huntGoal(monster))
 			end
 		end
 	elseif state == DROPPING then
@@ -1335,7 +2192,7 @@ local function think(monster: Monster, now: number)
 			if victim then
 				startChase(monster, victim)
 			else
-				search(monster, monster.lastSeen)
+				search(monster, huntGoal(monster))
 			end
 		end
 	elseif state == CLIMBING then
@@ -1413,6 +2270,8 @@ local function onHeartbeat(dt: number)
 			if position then
 				faceToward(monster, position, dt)
 			end
+		elseif state == AMBUSHING and monster.flankFace then
+			faceToward(monster, monster.flankFace, dt)
 		end
 		monster.thinkElapsed += dt
 		if monster.thinkElapsed >= monster.settings.Timing.Think then
@@ -1565,6 +2424,24 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		thinkElapsed = 0,
 		kinematic = nil,
 		pathId = 0,
+		trickAt = 0,
+		trickArmed = nil,
+		trickBehindSince = nil,
+		trickUntil = 0,
+		noticeHold = nil,
+		graph = MazeGraph.build(levelModel, levelModel:FindFirstChild(COLLISION_NAME)),
+		phase = FERAL,
+		phaseUntil = math.huge,
+		flankAt = 0,
+		flankPoints = {},
+		flankCell = nil,
+		flankFace = nil,
+		flankApproach = nil,
+		flankCheckAt = 0,
+		ambushUntil = 0,
+		perched = false,
+		searchHeard = nil,
+		lastHeading = nil,
 		rng = Random.new(),
 	}
 	collectSpots(monster)

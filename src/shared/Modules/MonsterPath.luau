@@ -36,6 +36,53 @@ local function velocityAt(keys: { Key }, index: number): Vector3
 	return (nextKey.cframe.Position - previous.cframe.Position) / span
 end
 
+local function twist(from: CFrame, to: CFrame): Vector3
+	local axis, angle = (from:Inverse() * to):ToAxisAngle()
+	if angle ~= angle or math.abs(angle) < 1e-4 then
+		return Vector3.zero
+	end
+	return axis * angle
+end
+
+local function spinAt(keys: { Key }, index: number): Vector3
+	local previous = keys[index - 1]
+	local nextKey = keys[index + 1]
+	if not previous or not nextKey then
+		return Vector3.zero
+	end
+	local span = nextKey.time - previous.time
+	if span <= 0 then
+		return Vector3.zero
+	end
+	local rotation = keys[index].cframe.Rotation
+	local before = twist(previous.cframe.Rotation, rotation)
+	local after = twist(rotation, nextKey.cframe.Rotation)
+	if before.Magnitude < STILL or after.Magnitude < STILL then
+		return Vector3.zero
+	end
+	return (before + after) / span
+end
+
+local function turned(rotation: CFrame, spin: Vector3): CFrame
+	local angle = spin.Magnitude
+	if angle < 1e-4 then
+		return rotation
+	end
+	return rotation * CFrame.fromAxisAngle(spin / angle, angle)
+end
+
+local function rotationAt(keys: { Key }, index: number, alpha: number, span: number): CFrame
+	local from = keys[index].cframe.Rotation
+	local to = keys[index + 1].cframe.Rotation
+	local third = span / 3
+	local leave = turned(from, spinAt(keys, index) * third)
+	local arrive = turned(to, spinAt(keys, index + 1) * -third)
+	local a = from:Lerp(leave, alpha)
+	local b = leave:Lerp(arrive, alpha)
+	local c = arrive:Lerp(to, alpha)
+	return a:Lerp(b, alpha):Lerp(b:Lerp(c, alpha), alpha)
+end
+
 function MonsterPath.duration(keys: { Key }): number
 	local last = keys[#keys]
 	return if last then last.time else 0
@@ -75,8 +122,7 @@ function MonsterPath.evaluate(keys: { Key }, t: number): CFrame
 		+ m0 * (alpha3 - 2 * alpha2 + alpha)
 		+ p1 * (-2 * alpha3 + 3 * alpha2)
 		+ m1 * (alpha3 - alpha2)
-	local rotation = a.cframe.Rotation:Lerp(b.cframe.Rotation, alpha)
-	return CFrame.new(position) * rotation
+	return CFrame.new(position) * rotationAt(keys, index, alpha, span)
 end
 
 function MonsterPath.publish(model: Model, id: number, start: number, keys: { Key })

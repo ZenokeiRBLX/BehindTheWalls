@@ -1,6 +1,8 @@
+local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -10,6 +12,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mo
 local MapController = {}
 
 local CREATED_PREFIX = "MapLighting"
+local SMOKE_NAME = "MapSmoke"
 
 type Values = { [string]: any }
 
@@ -23,6 +26,16 @@ type Profile = {
 	Effects: { [string]: Values }?,
 	Water: Values?,
 	Ambience: { AmbienceEntry }?,
+	Smoke: any,
+}
+
+type Smoke = {
+	part: Part,
+	emitters: { ParticleEmitter },
+	settings: any,
+	floorY: number,
+	lifetime: number,
+	connection: RBXScriptConnection,
 }
 
 type Defaults = {
@@ -40,6 +53,7 @@ local ambience: { [string]: Sound } = {}
 local warnedSounds: { [string]: boolean } = {}
 local currentMap: string? = nil
 local currentProfile: string? = nil
+local smoke: Smoke? = nil
 
 local function profiles(): { [string]: Profile }
 	return Config.Maps.Lighting.Profiles :: any
@@ -213,6 +227,109 @@ local function applyAmbience(list: { AmbienceEntry }?, seconds: number)
 	end
 end
 
+local function clearSmoke()
+	local current = smoke
+	if not current then
+		return
+	end
+	smoke = nil
+	current.connection:Disconnect()
+	for _, emitter in current.emitters do
+		emitter.Enabled = false
+	end
+	Debris:AddItem(current.part, current.lifetime)
+end
+
+local function levelFloor(mapKey: string?): number
+	local entry = Workspace:GetAttribute(Config.Maps.EntryAttribute)
+	if typeof(entry) == "CFrame" then
+		return entry.Position.Y
+	end
+	local level = if mapKey then (Config.Maps.Levels :: any)[mapKey] else nil
+	local origin = if level then level.Origin else nil
+	return if typeof(origin) == "Vector3" then origin.Y else 0
+end
+
+local function stepSmoke()
+	local current = smoke
+	local camera = Workspace.CurrentCamera
+	if not current or not camera then
+		return
+	end
+	local settings = current.settings
+	local position = camera.CFrame.Position
+	local inside = math.abs(position.Y - current.floorY - settings.Lift) <= settings.Band
+	for _, emitter in current.emitters do
+		emitter.Enabled = inside
+	end
+	if inside then
+		current.part.CFrame = CFrame.new(position.X, current.floorY + settings.Lift, position.Z)
+	end
+end
+
+local function applySmoke(mapKey: string?, settings: any)
+	clearSmoke()
+	if not settings or not settings.Enabled then
+		return
+	end
+	local part = Instance.new("Part")
+	part.Name = SMOKE_NAME
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = settings.Area
+	local emitters: { ParticleEmitter } = {}
+	local longest = 0
+	for _, layer in settings.Layers do
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = layer.Name
+		emitter.Texture = settings.Texture
+		emitter.Color = ColorSequence.new(layer.Color)
+		emitter.LightEmission = 0
+		emitter.LightInfluence = layer.LightInfluence
+		emitter.Brightness = layer.Brightness
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, layer.Size[1]),
+			NumberSequenceKeypoint.new(1, layer.Size[2]),
+		})
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(layer.FadeIn, layer.Transparency),
+			NumberSequenceKeypoint.new(1 - layer.FadeOut, layer.Transparency),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Lifetime = NumberRange.new(layer.Lifetime[1], layer.Lifetime[2])
+		emitter.Rate = layer.Rate
+		emitter.Speed = NumberRange.new(layer.Speed[1], layer.Speed[2])
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Acceleration = layer.Drift
+		emitter.Drag = layer.Drag
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-layer.Spin, layer.Spin)
+		emitter.Shape = Enum.ParticleEmitterShape.Box
+		emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		emitter.Orientation = Enum.ParticleOrientation.FacingCamera
+		emitter.LockedToPart = false
+		emitter.Enabled = false
+		emitter.Parent = part
+		table.insert(emitters, emitter)
+		longest = math.max(longest, layer.Lifetime[2])
+	end
+	part.Parent = Workspace
+	smoke = {
+		part = part,
+		emitters = emitters,
+		settings = settings,
+		floorY = levelFloor(mapKey),
+		lifetime = longest,
+		connection = RunService.Heartbeat:Connect(stepSmoke),
+	}
+	stepSmoke()
+end
+
 local function applyProfile(name: string?, profile: Profile?, seconds: number)
 	cancelTweens()
 	local lighting = if profile then profile.Lighting else nil
@@ -238,6 +355,7 @@ local function applyProfile(name: string?, profile: Profile?, seconds: number)
 	local water = if profile then profile.Water else nil
 	blend(Workspace.Terrain, water or defaults.water, seconds)
 	applyAmbience(if profile then profile.Ambience else nil, Config.Maps.Lighting.AmbienceFadeSeconds)
+	applySmoke(currentMap, if profile then profile.Smoke else nil)
 	currentProfile = name
 end
 
@@ -293,6 +411,7 @@ function MapController.stop()
 		applyProfile(nil, nil, 0)
 	end
 	applyAmbience(nil, 0)
+	clearSmoke()
 	currentMap = nil
 end
 

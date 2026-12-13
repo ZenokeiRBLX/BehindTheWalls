@@ -763,7 +763,7 @@ end
 local function heardByMonster(position: Vector3, level: number): boolean
 	local monsters = Config.Monsters
 	for _, model in CollectionService:GetTagged(monsters.Tag) do
-		if not model:IsA("Model") or model:GetAttribute(monsters.StateAttribute) == "Hidden" then
+		if not model:IsA("Model") or table.find(monsters.HiddenStates, model:GetAttribute(monsters.StateAttribute)) then
 			continue
 		end
 		local key = model:GetAttribute(monsters.TypeAttribute)
