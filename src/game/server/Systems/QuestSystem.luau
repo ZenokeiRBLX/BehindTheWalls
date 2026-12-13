@@ -22,6 +22,8 @@ local TV_FOLDER_NAME = "EmbeddedTVs"
 local SHAFT_NAME = "EntryShaft"
 local FLOOR_NAME = "Floor"
 local COLLISION_NAME = "Collision"
+local CELL_ATTRIBUTE = "CellSize"
+local GRID_ATTRIBUTE = "GridSize"
 local DEFAULT_GROUP = "Default"
 local PROMPT_ATTACHMENT = "QuestPrompt"
 local DISTANCE_SLACK = 4
@@ -207,6 +209,33 @@ local function entryPosition(): Vector3?
 	return if current then current.entry.Position else nil
 end
 
+local function cornerOptions(model: Model, pool: { Candidate }): { Candidate }
+	local settings = Config.Hammer.Pickup.Corner
+	local origin = model:GetAttribute(Config.Maps.OriginAttribute)
+	local cell = model:GetAttribute(CELL_ATTRIBUTE)
+	local size = model:GetAttribute(GRID_ATTRIBUTE)
+	if not settings.Enabled or typeof(origin) ~= "Vector3" or type(cell) ~= "number" or type(size) ~= "number" then
+		return {}
+	end
+	local reach = (size - 1) * cell / 2
+	local radius = settings.RadiusCells * cell
+	local signs = { Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) }
+	shuffle(signs)
+	for _, sign in signs do
+		local corner = origin + Vector3.new(sign.X * reach, 0, sign.Y * reach)
+		local near: { Candidate } = {}
+		for _, candidate in pool do
+			if flatDistance(candidate.stand, corner) <= radius then
+				table.insert(near, candidate)
+			end
+		end
+		if #near > 0 then
+			return near
+		end
+	end
+	return {}
+end
+
 local function spawnHammer()
 	local current = level
 	if not current or not current.model.Parent or HammerSystem.hasPickup() or HammerSystem.getHolder() then
@@ -215,16 +244,24 @@ local function spawnHammer()
 	local settings = Config.Hammer.Pickup
 	local stovePosition = if stove then stove.Position else current.model:GetPivot().Position
 	local entry = entryPosition()
+	local pool: { Candidate } = {}
 	local options: { Candidate } = {}
 	for _, candidate in candidates(settings.MaxGlassHeight, settings.StandOff) do
 		local fromStove = flatDistance(candidate.stand, stovePosition)
-		if fromStove < settings.MinStoveDistance or fromStove > settings.MaxStoveDistance then
+		if fromStove < settings.MinStoveDistance then
 			continue
 		end
 		if entry and flatDistance(candidate.stand, entry) < settings.MinEntryDistance then
 			continue
 		end
-		table.insert(options, candidate)
+		table.insert(pool, candidate)
+		if fromStove <= settings.MaxStoveDistance then
+			table.insert(options, candidate)
+		end
+	end
+	local corner = cornerOptions(current.model, pool)
+	if #corner > 0 then
+		options = corner
 	end
 	if #options == 0 then
 		local floorY = floorAt(current.model, stovePosition) or stovePosition.Y

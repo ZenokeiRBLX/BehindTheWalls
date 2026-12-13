@@ -81,21 +81,51 @@ local function glassOf(model: Model): BasePart?
 	return if glass and glass:IsA("BasePart") then glass else nil
 end
 
-local function outwardOf(glass: BasePart): Vector3
+local function faceOf(glass: BasePart): Enum.NormalId
 	local gui = glass:FindFirstChild(SETTINGS.Screen.GuiName)
-	local face = if gui and gui:IsA("SurfaceGui") then gui.Face else Enum.NormalId.Front
-	return glass.CFrame:VectorToWorldSpace(Vector3.FromNormalId(face))
+	return if gui and gui:IsA("SurfaceGui") then gui.Face else Enum.NormalId.Front
 end
 
-local function makePrompt(glass: BasePart, action: string): ProximityPrompt
+local function outwardOf(glass: BasePart): Vector3
+	return glass.CFrame:VectorToWorldSpace(Vector3.FromNormalId(faceOf(glass)))
+end
+
+local function verticalExtent(part: BasePart): number
+	local cf = part.CFrame
+	local half = part.Size / 2
+	return math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
+end
+
+local function floorBelow(position: Vector3, include: { Instance }): number?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = include
+	params.IgnoreWater = true
+	local result = Workspace:Raycast(position, -Vector3.yAxis * SETTINGS.Transit.FloorProbe, params)
+	return if result then result.Position.Y else nil
+end
+
+local function promptPoint(glass: BasePart, include: { Instance }): Vector3
 	local settings = SETTINGS.Prompt
-	local gui = glass:FindFirstChild(SETTINGS.Screen.GuiName)
-	local face = if gui and gui:IsA("SurfaceGui") then gui.Face else Enum.NormalId.Front
-	local normal = Vector3.FromNormalId(face)
+	local normal = Vector3.FromNormalId(faceOf(glass))
 	local depth = math.abs(normal:Dot(glass.Size)) / 2
+	local front = glass.CFrame:PointToWorldSpace(normal * (depth + settings.Offset))
+	local out = flatten(glass.CFrame:VectorToWorldSpace(normal), -Vector3.zAxis)
+	local floor = floorBelow(glass.Position + out * SETTINGS.Transit.StandOff, include)
+	local height = if floor then floor + settings.Height else glass.Position.Y - verticalExtent(glass)
+	return Vector3.new(front.X, math.min(height, glass.Position.Y), front.Z)
+end
+
+local function promptPosition(prompt: ProximityPrompt?, glass: BasePart): Vector3
+	local anchor = if prompt then prompt.Parent else nil
+	return if anchor and anchor:IsA("Attachment") then anchor.WorldPosition else glass.Position
+end
+
+local function makePrompt(glass: BasePart, action: string, include: { Instance }): ProximityPrompt
+	local settings = SETTINGS.Prompt
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "SaferoomPrompt"
-	anchor.Position = normal * (depth + settings.Offset)
+	anchor.Position = glass.CFrame:PointToObjectSpace(promptPoint(glass, include))
 	anchor.Parent = glass
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "SaferoomPrompt"
@@ -105,6 +135,7 @@ local function makePrompt(glass: BasePart, action: string): ProximityPrompt
 	prompt.MaxActivationDistance = settings.Distance
 	prompt.RequiresLineOfSight = false
 	prompt.Style = Enum.ProximityPromptStyle.Custom
+	prompt:SetAttribute(Config.Prompts.OffsetAttribute, Vector3.new(0, settings.Lift, 0))
 	prompt.Parent = anchor
 	return prompt
 end
@@ -254,7 +285,7 @@ local function begin(player: Player, direction: Direction, door: Door?)
 		if inside or not door then
 			return
 		end
-		if (root.Position - door.glass.Position).Magnitude > SETTINGS.Prompt.Distance + 6 then
+		if (root.Position - promptPosition(door.prompt, door.glass)).Magnitude > SETTINGS.Prompt.Distance + 6 then
 			return
 		end
 		local arrival = arrivalFeet()
@@ -264,7 +295,7 @@ local function begin(player: Player, direction: Direction, door: Door?)
 		end
 	else
 		local glass = exitGlass
-		if not inside or not glass or (root.Position - glass.Position).Magnitude > SETTINGS.Prompt.Distance + 6 then
+		if not inside or not glass or (root.Position - promptPosition(exitPrompt, glass)).Magnitude > SETTINGS.Prompt.Distance + 6 then
 			return
 		end
 		local back = lastDoor[player]
@@ -299,7 +330,7 @@ local function begin(player: Player, direction: Direction, door: Door?)
 	task.delay(SETTINGS.Transit.InSeconds, finish, player, transit)
 end
 
-local function bindDoor(model: Model)
+local function bindDoor(model: Model, level: Model)
 	if doors[model] then
 		return
 	end
@@ -308,7 +339,7 @@ local function bindDoor(model: Model)
 		warn(("SaferoomSystem: door %s has no %s"):format(model:GetFullName(), SETTINGS.Screen.GlassName))
 		return
 	end
-	local prompt = makePrompt(glass, SETTINGS.Prompt.EnterAction)
+	local prompt = makePrompt(glass, SETTINGS.Prompt.EnterAction, { level, Workspace.Terrain })
 	local door: Door = {
 		model = model,
 		glass = glass,
@@ -321,14 +352,14 @@ local function bindDoor(model: Model)
 	end))
 end
 
-local function bindExit(model: Model)
+local function bindExit(model: Model, placed: Model)
 	local glass = glassOf(model)
 	if not glass then
 		warn(("SaferoomSystem: %s has no %s"):format(model:GetFullName(), SETTINGS.Screen.GlassName))
 		return
 	end
 	exitGlass = glass
-	local prompt = makePrompt(glass, SETTINGS.Prompt.LeaveAction)
+	local prompt = makePrompt(glass, SETTINGS.Prompt.LeaveAction, { placed, Workspace.Terrain })
 	exitPrompt = prompt
 	table.insert(connections, prompt.Triggered:Connect(function(player)
 		begin(player, "Leave", nil)
@@ -364,7 +395,7 @@ local function resolve()
 	roomLevel = SETTINGS.Level
 	for _, model in placed:GetDescendants() do
 		if model:IsA("Model") and CollectionService:HasTag(model, SETTINGS.ExitTag) then
-			bindExit(model)
+			bindExit(model, placed)
 			break
 		end
 	end
@@ -373,7 +404,7 @@ local function resolve()
 	end
 	for _, model in level.model:GetDescendants() do
 		if model:IsA("Model") and CollectionService:HasTag(model, SETTINGS.DoorTag) then
-			bindDoor(model)
+			bindDoor(model, level.model)
 		end
 	end
 	if next(doors) == nil then

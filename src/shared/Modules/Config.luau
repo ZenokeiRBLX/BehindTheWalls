@@ -958,6 +958,10 @@ Config.Hammer = {
 		MinStoveDistance = 45,
 		MaxStoveDistance = 140,
 		MinEntryDistance = 40,
+		Corner = {
+			Enabled = true,
+			RadiusCells = 1.25,
+		},
 		MaxGlassHeight = 4,
 		FloorProbe = 30,
 		DropLift = 3,
@@ -1662,6 +1666,8 @@ Config.Saferoom = {
 		HoldSeconds = 0.5,
 		Distance = 7,
 		Offset = 0.8,
+		Height = 3.2,
+		Lift = 0.3,
 	},
 	Transit = {
 		InSeconds = 0.8,
@@ -2155,6 +2161,7 @@ Config.Prompts = {
 	GlyphScale = 1.15,
 	GlyphGap = 0.025,
 	Offset = { 0, 2.4, 0 },
+	OffsetAttribute = "PromptOffset",
 }
 
 Config.Noise = {

@@ -240,7 +240,10 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	gui.ResetOnSpawn = false
-	gui.StudsOffset = Vector3.new(SETTINGS.Offset[1], SETTINGS.Offset[2], SETTINGS.Offset[3])
+	local offset = prompt:GetAttribute(SETTINGS.OffsetAttribute)
+	gui.StudsOffset = if typeof(offset) == "Vector3"
+		then offset
+		else Vector3.new(SETTINGS.Offset[1], SETTINGS.Offset[2], SETTINGS.Offset[3])
 	gui.Adornee = prompt.Parent
 	local keyTop = SETTINGS.ActionSize
 	local barTop = keyTop + SETTINGS.KeySize + 0.04
