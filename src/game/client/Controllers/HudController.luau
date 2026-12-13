@@ -2046,6 +2046,14 @@ function HudController.start()
 		local wanted = wantsHud()
 		if wanted ~= shown then
 			setShown(wanted)
+			if not wanted and player:GetAttribute(Config.Monsters.CaughtAttribute) == true then
+				if mainView then
+					mainView.gui.Enabled = false
+				end
+				if hotbarView then
+					hotbarView.gui.Enabled = false
+				end
+			end
 		end
 	end))
 	RunService:BindToRenderStep(GUIDE_BIND, Enum.RenderPriority.Camera.Value + 10, updateGuide)

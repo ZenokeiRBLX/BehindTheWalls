@@ -6,8 +6,8 @@
 | **Session ID** | `f5abf05e-6054-42aa-8f76-04235dfc419b` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/13/2026, 12:06:47 AM |
-| **Last Updated** | 12/13/2026, 12:30:19 AM |
-| **Messages** | 191 |
+| **Last Updated** | 12/13/2026, 1:03:10 AM |
+| **Messages** | 352 |
 
 ---
 
@@ -3279,6 +3279,2482 @@ You may not have seen this part of the file. Its first lines and the lines aroun
 ```
 
 </details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:30:26 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:30:26 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:30:26 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "label": "eyelids",
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\saferoom\\eyelids-v2.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:30:30 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "target": "edit",
+  "timeout_s": 120,
+  "code": "local recipe = require(workspace.LumenPreview.eyelids[\"eyelids-v2\"])\nlocal skin\nfor _, d in game.ServerStorage.Saferoom_Original:GetDescendants() do\n  if d:IsA(\"SurfaceAppearance\") and d.Name == \"FleshSkin\" then skin = d break end\nend\nlocal r = recipe(\"preview\", {\n  uploaded = true,\n  origin = Vector3.new(-3400, 4300, 2600),\n  skin = skin,\n  wallMaterial = Enum.Material.Salt,\n  wallVariant = \"Flesh_WetFolds_V9\",\n  wallColor = Color3.fromRGB(255, 215, 208),\n  lightScale = 0.45,\n  lightColor = Color3.fromRGB(255, 196, 182),\n})\nlocal lids = workspace.LumenPreview.Eyelids_Preview.Eyes.Eye_01.Lids\nlocal bones = {}\nfor _, b in lids:GetChildren() do if b:IsA(\"Bone\") then bones[#bones+1] = b.Name end end\nreturn r .. \" meshId=\" .. lids.MeshId .. \" size=\" .. tostring(lids.Size) .. \" bones=\" .. table.concat(bones, \",\")"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:30:31 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__capture_views</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "views": [
+    {
+      "camera_position": [
+        -3400,
+        4302.5,
+        2621
+      ],
+      "look_at": [
+        -3400,
+        4302.5,
+        2600
+      ],
+      "label": "uploaded row"
+    },
+    {
+      "camera_position": [
+        -3397,
+        4301,
+        2607.5
+      ],
+      "look_at": [
+        -3400,
+        4300.2,
+        2600
+      ],
+      "label": "uploaded half and closed"
+    }
+  ],
+  "hide_gui": true,
+  "max_width": 1100
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:30:31 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview.eyelids","roots":["game.Workspace.LumenPreview.eyelids[\"eyelids-v2\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:30:33 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"{\"parent\":\"Workspace.LumenPreview.Eyelids_Preview\",\"mode\":\"preview\",\"version\":2,\"origin\":\"-3400, 4300, 2600\"} meshId=rbxassetid://134525269855476 size=6.013510227203369, 5.901886940002441, 2.9196879863739014 bones=LidRoot,LidU1,LidU2,LidU3,LidL1,LidL2,LidL3"}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:30:36 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\f5abf05e-6054-42aa-8f76-04235dfc419b\tool-results\mcp-lumen-blob-1797139836480-gbjqxx.jpg]
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\f5abf05e-6054-42aa-8f76-04235dfc419b\tool-results\mcp-lumen-blob-1797139836481-oaxelo.jpg]
+{"every_image":{"width":1100,"height":549,"originalWidth":2204,"originalHeight":1100,"scale":{"x":2.0036,"y":2.0036},"format":"jpeg","mimeType":"image/jpeg","quality":92,"message":"For simulate_mouse_input, multiply x read off this image by 2.0036 and y by 2.0036.","source":"CaptureService"},"images":[{"image":1,"label":"uploaded row"},{"image":2,"label":"uploaded half and closed"}],"message":"Image blocks follow in the order of images[].image. Mouse input takes original viewport pixels of the client in instance_id, so multiply image coordinates by scale when it is present.","look":[{"peer":"edit","note":"StarterGui stayed shown, sinc
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:30:39 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:30:39 AM</sup>
+
+The first frame caught the meshes still loading. Re-capturing now that they've streamed in.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:30:41 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__capture_views</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "views": [
+    {
+      "camera_position": [
+        -3400,
+        4302.5,
+        2621
+      ],
+      "look_at": [
+        -3400,
+        4302.5,
+        2600
+      ],
+      "label": "uploaded row"
+    },
+    {
+      "camera_position": [
+        -3389,
+        4300.8,
+        2608
+      ],
+      "look_at": [
+        -3389.5,
+        4300,
+        2600
+      ],
+      "label": "gaze down eye"
+    }
+  ],
+  "hide_gui": true,
+  "max_width": 1100
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:30:44 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\f5abf05e-6054-42aa-8f76-04235dfc419b\tool-results\mcp-lumen-blob-1797139844466-giw2px.jpg]
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\f5abf05e-6054-42aa-8f76-04235dfc419b\tool-results\mcp-lumen-blob-1797139844466-rei97d.jpg]
+{"every_image":{"width":1100,"height":549,"originalWidth":2204,"originalHeight":1100,"scale":{"x":2.0036,"y":2.0036},"format":"jpeg","mimeType":"image/jpeg","quality":92,"message":"For simulate_mouse_input, multiply x read off this image by 2.0036 and y by 2.0036.","source":"CaptureService"},"images":[{"image":1,"label":"uploaded row"},{"image":2,"label":"gaze down eye"}],"message":"Image blocks follow in the order of images[].image. Mouse input takes original viewport pixels of the client in instance_id, so multiply image coordinates by scale when it is present.","look":[{"peer":"edit","note":"StarterGui stayed shown, since others ar
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:16 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:16 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:20 AM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\np='src/game/client/Controllers/SaferoomController.luau'\ns=open(p,encoding='utf-8').read()\nrep=[\n(\"\"\"type Eye = {\n\tmodel: Model,\n\tball: BasePart,\n\tsocket: BasePart?,\n\tupper: BasePart?,\n\tlower: BasePart?,\"\"\",\"\"\"type LidBone = {\n\tbone: Bone,\n\tupper: boolean,\n\tfraction: number,\n}\n\ntype Eye = {\n\tmodel: Model,\n\tball: BasePart,\n\tsocket: BasePart?,\n\tupper: BasePart?,\n\tlower: BasePart?,\n\tlids: BasePart?,\n\tlashes: BasePart?,\n\tlidBones: { LidBone },\"\"\"),\n(\"\"\"\tupperRest: CFrame,\n\tlowerRest: CFrame,\n\tlook: Vector3,\"\"\",\"\"\"\tupperRest: CFrame,\n\tlowerRest: CFrame,\n\tlidsRest: CFrame,\n\tlashesRest: CFrame,\n\tupperClose: number,\n\tlowerClose: number,\n\taperture: number,\n\twiden: number,\n\tlastUpper: number,\n\tlastLower: number,\n\tseed: number,\n\tlook: Vector3,\"\"\"),\n(\"\"\"\tblinkStart: number,\n\tnextBlinkAt: number,\n\tdoubleBlink: boolean,\"\"\",\"\"\"\tblinkStart: number,\n\tblinkDepth: number,\n\tnextBlinkAt: number,\n\tdoubleBlink: boolean,\"\"\"),\n(\"\"\"local EYES = SETTINGS.Eyes\n\"\"\",\"\"\"local EYES = SETTINGS.Eyes\nlocal LIDS = EYES.Lids\n\"\"\"),\n]\nfor a,b in rep:\n    assert s.count(a)==1,a[:70]\n    s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF",
+  "description": "Add lid rig fields to the Eye type"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:20 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+(Bash completed with no output)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:22 AM</sup>
+
+Now the bind step: find the lid bones and read the per-eye close angles.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:27 AM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau",
+  "old_string": "\tlocal socket = model:FindFirstChild(\"Socket\")\n\tlocal upper = model:FindFirstChild(\"UpperLid\")\n\tlocal lower = model:FindFirstChild(\"LowerLid\")\n\tlocal glintAnchor = ball:FindFirstChild(\"Glint\")",
+  "new_string": "\tlocal socket = model:FindFirstChild(\"Socket\")\n\tlocal upper = model:FindFirstChild(\"UpperLid\")\n\tlocal lower = model:FindFirstChild(\"LowerLid\")\n\tlocal lidsPart = model:FindFirstChild(\"Lids\")\n\tlocal lashesPart = model:FindFirstChild(\"Lashes\")\n\tlocal lids = if lidsPart and lidsPart:IsA(\"BasePart\") then lidsPart else nil\n\tlocal lashes = if lashesPart and lashesPart:IsA(\"BasePart\") then lashesPart else nil\n\tlocal steps = model:GetAttribute(\"LidSteps\")\n\tlocal stepCount = if type(steps) == \"number\" and steps > 0 then steps else 3\n\tlocal lidBones: { LidBone } = {}\n\tlocal rigged: { BasePart } = {}\n\tif lids then\n\t\ttable.insert(rigged, lids)\n\tend\n\tif lashes then\n\t\ttable.insert(rigged, lashes)\n\tend\n\tfor _, part in rigged do\n\t\tfor _, child in part:GetChildren() do\n\t\t\tif child:IsA(\"Bone\") then\n\t\t\t\tlocal half, step = string.match(child.Name, \"^Lid([UL])(%d+)$\")\n\t\t\t\tlocal index = tonumber(step)\n\t\t\t\tif half and index then\n\t\t\t\t\ttable.insert(lidBones, { bone = child, upper = half == \"U\", fraction = index / stepCount })\n\t\t\t\tend\n\t\t\tend\n\t\tend\n\tend\n\tlocal upperDegrees = model:GetAttribute(\"UpperLidDegrees\")\n\tlocal lowerDegrees = model:GetAttribute(\"LowerLidDegrees\")\n\tlocal glintAnchor = ball:FindFirstChild(\"Glint\")"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:29 AM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau",
+  "old_string": "\t\tupper = if upper and upper:IsA(\"BasePart\") then upper else nil,\n\t\tlower = if lower and lower:IsA(\"BasePart\") then lower else nil,\n\t\tglint = glint,",
+  "new_string": "\t\tupper = if upper and upper:IsA(\"BasePart\") then upper else nil,\n\t\tlower = if lower and lower:IsA(\"BasePart\") then lower else nil,\n\t\tlids = lids,\n\t\tlashes = lashes,\n\t\tlidBones = lidBones,\n\t\tglint = glint,"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:32 AM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau",
+  "old_string": "\t\tlowerRest = if lower and lower:IsA(\"BasePart\") then rest:ToObjectSpace(lower.CFrame) else CFrame.identity,\n\t\tlook = rest.LookVector,",
+  "new_string": "\t\tlowerRest = if lower and lower:IsA(\"BasePart\") then rest:ToObjectSpace(lower.CFrame) else CFrame.identity,\n\t\tlidsRest = if lids then rest:ToObjectSpace(lids.CFrame) else CFrame.identity,\n\t\tlashesRest = if lashes then rest:ToObjectSpace(lashes.CFrame) else CFrame.identity,\n\t\tupperClose = math.rad(if type(upperDegrees) == \"number\" then upperDegrees else EYES.UpperLidDegrees),\n\t\tlowerClose = math.rad(if type(lowerDegrees) == \"number\" then lowerDegrees else EYES.LowerLidDegrees),\n\t\taperture = between(LIDS.Aperture),\n\t\twiden = 0,\n\t\tlastUpper = math.huge,\n\t\tlastLower = math.huge,\n\t\tseed = rng:NextNumber(0, 1000),\n\t\tlook = rest.LookVector,"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:34 AM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau",
+  "old_string": "\t\tblinkStart = -math.huge,\n\t\tnextBlinkAt = now + between(EYES.BlinkInterval),",
+  "new_string": "\t\tblinkStart = -math.huge,\n\t\tblinkDepth = 1,\n\t\tnextBlinkAt = now + between(EYES.BlinkInterval),"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:34 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\src\game\client\Controllers\SaferoomController.luau has been updated successfully. (note: the file had been modified on disk since you last read it — the edit applied cleanly, but the file contains other changes not in your context. Read it before edits that depend on surrounding content.)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:34 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\src\game\client\Controllers\SaferoomController.luau has been updated successfully.
+
+You may not have seen this part of the file. Its first lines and the lines around your edit:
+1	local CollectionService = game:GetService("CollectionService")
+2	local Debris = game:GetService("Debris")
+3	local Players = game:GetService("Players")
+...
+508			socket = if socket and socket:IsA("BasePart") then socket else nil,
+509			upper = if upper and upper:IsA("BasePart") then upper else nil,
+510			lower = if lower and lower:IsA("BasePart") then lower else nil,
+[your edit]
+514			glint = glint,
+515			glintBase = if type(glintBase) == "number" then glintBase elseif glint then glint.Brightness else 0,
+516			wall = nil,
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:34 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\src\game\client\Controllers\SaferoomController.luau has been updated successfully.
+
+You may not have seen this part of the file. Its first lines and the lines around your edit:
+1	local CollectionService = game:GetService("CollectionService")
+2	local Debris = game:GetService("Debris")
+3	local Players = game:GetService("Players")
+...
+525			socketRest = if socket and socket:IsA("BasePart") then rest:ToObjectSpace(socket.CFrame) else CFrame.identity,
+526			upperRest = if upper and upper:IsA("BasePart") then rest:ToObjectSpace(upper.CFrame) else CFrame.identity,
+527			lowerRest = if lower and lower:IsA("BasePart") then rest:ToObjectSpace(lower.CFrame) else CFrame.identity,
+[your edit]
+537			look = rest.LookVector,
+538			saccade = Vector2.zero,
+539			saccadeTarget = Vector2.zero,
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:34 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\src\game\client\Controllers\SaferoomController.luau has been updated successfully.
+
+You may not have seen this part of the file. Its first lines and the lines around your edit:
+1	local CollectionService = game:GetService("CollectionService")
+2	local Debris = game:GetService("Debris")
+3	local Players = game:GetService("Players")
+...
+539			saccadeTarget = Vector2.zero,
+540			nextSaccadeAt = now + between(EYES.SaccadeInterval),
+541			blinkStart = -math.huge,
+[your edit]
+543			nextBlinkAt = now + between(EYES.BlinkInterval),
+544			doubleBlink = false,
+545			waveDone = true,
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:37 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:37 AM</sup>
+
+The tool says the controller changed on disk since I read it. Checking whether that's someone else's edit before I go further.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:38 AM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git log --oneline -3 && git diff --stat && git diff src/game/client/Controllers/SaferoomController.luau | head -150",
+  "description": "Show diff of controller against HEAD"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:38 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+0995da1 twooks
+4af0f76 Tweaks
+5ebd471 Tweaks
+warning: in the working copy of '.cc-history/2026-12-12_225926_Need-alot-of-frontend-tweaks-and-additio_a9a02760.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.cc-history/2026-12-13_000647_can-you-make-the-eyelids-look-alot-more-_f5abf05e.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/game/client/Controllers/SaferoomController.luau', LF will be replaced by CRLF the next time Git touches it
+ ...alot-of-frontend-tweaks-and-additio_a9a02760.md | 137 ++++++-
+ ...ou-make-the-eyelids-look-alot-more-_f5abf05e.md | 438 ++++++++++++++++++++-
+ .../client/Controllers/SaferoomController.luau     |  60 +++
+ 3 files changed, 631 insertions(+), 4 deletions(-)
+warning: in the working copy of 'src/game/client/Controllers/SaferoomController.luau', LF will be replaced by CRLF the next time Git touches it
+diff --git a/src/game/client/Controllers/SaferoomControll
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:42 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:42 AM</sup>
+
+Only my own edits; the on-disk change was my scripted edit. Continuing with the rest-pose reset and the per-frame lid driver.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:42 AM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau",
+  "offset": 596,
+  "limit": 24
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:43 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+596	
+597	local function restEyes(room: Room)
+598		local parts: { BasePart } = {}
+599		local frames: { CFrame } = {}
+600		for _, eye in room.eyes do
+601			table.insert(parts, eye.ball)
+602			table.insert(frames, eye.rest * eye.correction)
+603			for _, pair in { { eye.socket, eye.socketRest }, { eye.upper, eye.upperRest }, { eye.lower, eye.lowerRest } } do
+604				local part = pair[1] :: BasePart?
+605				if part then
+606					table.insert(parts, part)
+607					table.insert(frames, eye.rest * (pair[2] :: CFrame))
+608				end
+609			end
+610			if eye.glint then
+611				eye.glint.Brightness = eye.glintBase
+612			end
+613		end
+614		if #parts > 0 then
+615			Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+616		end
+617	end
+618	
+619	local function deactivateRoom(room: Room)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:48 AM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau",
+  "old_string": "\t\tfor _, pair in { { eye.socket, eye.socketRest }, { eye.upper, eye.upperRest }, { eye.lower, eye.lowerRest } } do\n\t\t\tlocal part = pair[1] :: BasePart?\n\t\t\tif part then\n\t\t\t\ttable.insert(parts, part)\n\t\t\t\ttable.insert(frames, eye.rest * (pair[2] :: CFrame))\n\t\t\tend\n\t\tend\n\t\tif eye.glint then\n\t\t\teye.glint.Brightness = eye.glintBase\n\t\tend\n\tend",
+  "new_string": "\t\tfor _, pair in\n\t\t\t{\n\t\t\t\t{ eye.socket, eye.socketRest },\n\t\t\t\t{ eye.upper, eye.upperRest },\n\t\t\t\t{ eye.lower, eye.lowerRest },\n\t\t\t\t{ eye.lids, eye.lidsRest },\n\t\t\t\t{ eye.lashes, eye.lashesRest },\n\t\t\t}\n\t\tdo\n\t\t\tlocal part = pair[1] :: BasePart?\n\t\t\tif part then\n\t\t\t\ttable.insert(parts, part)\n\t\t\t\ttable.insert(frames, eye.rest * (pair[2] :: CFrame))\n\t\t\tend\n\t\tend\n\t\tfor _, entry in eye.lidBones do\n\t\t\tentry.bone.Transform = CFrame.identity\n\t\tend\n\t\teye.lastUpper = math.huge\n\t\teye.lastLower = math.huge\n\t\tif eye.glint then\n\t\t\teye.glint.Brightness = eye.glintBase\n\t\tend\n\tend"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:48 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\src\game\client\Controllers\SaferoomController.luau has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:50 AM</sup>
+
+Now the blink curve, the lid driver, and the per-frame changes in `eyeFrames`.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:31:51 AM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau",
+  "offset": 806,
+  "limit": 70
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:31:51 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+806		end
+807	end
+808	
+809	local function eyeFrames(eye: Eye, room: Room, now: number, dt: number, stamp: number, camera: Vector3, parts: { BasePart }, frames: { CFrame })
+810		local base = eye.rest
+811		if eye.wall then
+812			local surface = surfaceBase(eye, stamp)
+813			if surface then
+814				base = surface * eye.drift
+815			end
+816		end
+817		local center = base.Position
+818		local normal = base.LookVector
+819		local desired = normal
+820		local toCamera = camera - center
+821		if toCamera.Magnitude > EPSILON then
+822			desired = toCamera.Unit
+823			local cone = math.rad(EYES.ConeDegrees)
+824			local dot = desired:Dot(normal)
+825			if dot < math.cos(cone) then
+826				local across = desired - normal * dot
+827				desired = if across.Magnitude > EPSILON then normal * math.cos(cone) + across.Unit * math.sin(cone) else normal
+828			end
+829		end
+830		local look = eye.look:Lerp(desired, 1 - math.exp(-EYES.Smoothing * dt))
+831		eye.look = if look.Magnitude > EPSILON then look.Unit else normal
+8
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:08 AM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\np='src/game/client/Controllers/SaferoomController.luau'\ns=open(p,encoding='utf-8').read()\nrep=[\n(\"\"\"local function eyeFrames(eye: Eye, room: Room, now: number, dt: number, stamp: number, camera: Vector3, parts: { BasePart }, frames: { CFrame })\n\tlocal base = eye.rest\"\"\",\"\"\"local function blinkCurve(u: number): number\n\tif u < 0 or u >= 1 then\n\t\treturn 0\n\tend\n\tlocal close = EYES.BlinkClose\n\tlocal hold = EYES.BlinkHold\n\tif u < close then\n\t\tlocal s = u / close\n\t\treturn s * s * (3 - 2 * s)\n\tend\n\tif u < close + hold then\n\t\treturn 1\n\tend\n\treturn (1 - (u - close - hold) / (1 - close - hold)) ^ EYES.BlinkOpenPower\nend\n\nlocal function startBlink(eye: Eye, now: number, full: boolean)\n\teye.blinkStart = now\n\teye.blinkDepth = if not full and rng:NextNumber() < EYES.PartialBlinkChance then between(EYES.PartialBlinkDepth) else 1\nend\n\nlocal function updateLids(eye: Eye, base: CFrame, look: Vector3, closed: number, now: number, dt: number, distance: number)\n\tlocal gaze = base:VectorToObjectSpace(look)\n\tlocal pitch = math.asin(math.clamp(gaze.Y, -1, 1))\n\tlocal widenTarget = math.clamp(1 - distance / LIDS.WidenDistance, 0, 1)\n\teye.widen += (widenTarget - eye.widen) * (1 - math.exp(-LIDS.WidenSmoothing * dt))\n\tlocal open = 1 - closed\n\tlocal raise = math.rad(LIDS.UpperRaiseDegrees)\n\tlocal widen = math.rad(LIDS.WidenDegrees) * eye.widen\n\tlocal tremor = math.rad(LIDS.TremorDegrees) * math.noise(now * LIDS.TremorSpeed, eye.seed, 0.5)\n\tlocal upperGaze = math.clamp(-pitch * LIDS.UpperFollow, -raise, math.rad(LIDS.UpperDropDegrees))\n\tlocal upper = eye.upperClose * (eye.aperture + (1 - eye.aperture) * closed) + (upperGaze + tremor - widen) * open\n\tupper = math.clamp(upper, -raise - math.rad(LIDS.WidenDegrees), eye.upperClose)\n\tlocal lowerDrop = math.rad(LIDS.LowerDropDegrees)\n\tlocal lowerGaze = math.clamp(pitch * LIDS.LowerFollow, -lowerDrop, math.rad(LIDS.LowerRaiseDegrees))\n\tloc
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:32:08 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+(Bash completed with no output)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:11 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:11 AM</sup>
+
+Now the settings in `Config.Saferoom.Eyes`.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:16 AM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\shared\\Modules\\Config.luau",
+  "old_string": "\t\tBlinkInterval = { 3, 9 },\n\t\tBlinkSeconds = 0.2,\n\t\tDoubleBlinkChance = 0.2,\n\t\tUpperLidDegrees = 74,\n\t\tLowerLidDegrees = 28,\n\t\tWaveInterval = { 14, 26 },\n\t\tWaveSpeed = 24,\n\t},",
+  "new_string": "\t\tBlinkInterval = { 3, 9 },\n\t\tBlinkSeconds = 0.3,\n\t\tBlinkClose = 0.3,\n\t\tBlinkHold = 0.08,\n\t\tBlinkOpenPower = 2.2,\n\t\tPartialBlinkChance = 0.18,\n\t\tPartialBlinkDepth = { 0.55, 0.85 },\n\t\tDoubleBlinkChance = 0.2,\n\t\tUpperLidDegrees = 74,\n\t\tLowerLidDegrees = 28,\n\t\tWaveInterval = { 14, 26 },\n\t\tWaveSpeed = 24,\n\t\tLids = {\n\t\t\tUpperFollow = 0.7,\n\t\t\tLowerFollow = 0.3,\n\t\t\tUpperRaiseDegrees = 6,\n\t\t\tUpperDropDegrees = 20,\n\t\t\tLowerRaiseDegrees = 3,\n\t\t\tLowerDropDegrees = 5,\n\t\t\tLowerLag = 1.6,\n\t\t\tAperture = { 0, 0.14 },\n\t\t\tTremorDegrees = 0.5,\n\t\t\tTremorSpeed = 2.2,\n\t\t\tWidenDistance = 9,\n\t\t\tWidenDegrees = 5,\n\t\t\tWidenSmoothing = 3,\n\t\t\tEpsilon = 0.0015,\n\t\t},\n\t},"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:17 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__check_luau</code></summary>
+
+```json
+{
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau",
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\shared\\Modules\\Config.luau",
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\saferoom\\eyelids-v2.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:32:17 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\src\shared\Modules\Config.luau has been updated successfully.
+
+You may not have seen this part of the file. Its first lines and the lines around your edit:
+1	local ReplicatedFirst = game:GetService("ReplicatedFirst")
+2	
+3	local PlaceIds = require(ReplicatedFirst:WaitForChild("PlaceIds"))
+...
+1740			SaccadeInterval = { 0.5, 2.4 },
+1741			SaccadeDegrees = 6,
+1742			BlinkInterval = { 3, 9 },
+[your edit]
+1749			DoubleBlinkChance = 0.2,
+1750			UpperLidDegrees = 74,
+1751			LowerLidDegrees = 28,
+1752			WaveInterval = { 14, 26 },
+1753			WaveSpeed = 24,
+[your edit]
+1770		},
+1771		Broken = {
+1772			SparkInterval = { 1.2, 4.5 },
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:32:20 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"checked":["src/game/client/Controllers/SaferoomController.luau","src/shared/Modules/Config.luau","assets/saferoom/eyelids-v2.luau"],"errors":0,"warnings":0,"inRequiredModules":{"problems":1,"files":1},"ms":2682}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:23 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:24 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__check_luau</code></summary>
+
+```json
+{
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\client\\Controllers\\SaferoomController.luau"
+  ],
+  "include_dependencies": true
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:32:27 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"checked":["src/game/client/Controllers/SaferoomController.luau"],"errors":1,"warnings":0,"problems":{"src/vendor/Replica/ReplicaShared/Signal.luau":["107:2 TypeError: Expected this to be\n\t'Signal<T...>'\nbut got\n\t'setmetatable<{| head: any |}, Signal>'"]},"ms":2652}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:49 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:49 AM</sup>
+
+Type check is clean apart from an old error in the vendored Replica `Signal` module. Next is runtime verification, which needs a playtest. Reading my playtest notes for this place first.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:49 AM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "C:\\Users\\donte\\.claude\\projects\\c--Users-donte-Documents-BehindTheWalls\\memory\\game-place-playtest-workflow.md"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:32:49 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+1	---
+2	name: game-place-playtest-workflow
+3	description: How to get edited code into a game place playtest (Rojo Team Create plugin staging) and reach the sewer fast
+4	metadata:
+5	  node_type: memory
+6	  type: project
+7	  originSessionId: 89a033df-0bb0-484e-8c2f-420af819f6a1
+8	  modified: 2026-12-10T03:52:38.250Z
+9	---
+10	
+11	As of 2026-11-16 the game place Studio window syncs through the "Rojo Team Create 7.7.1" plugin, not plain Rojo: disk edits arrive as *staged* changes, and a playtest only runs them once the plugin's loader is set up or the user presses Deploy (Deploy writes into the shared Team Create place, so ask the user rather than clicking it). `verify_sync` reports this under `staging` (`loader: ok` means the next playtest runs staged code).
+12	
+13	Lumen refuses `datastores=refuse` starts because Studio API access is on, but `DataConfig.UseMockProfileStoreInStudio = true` makes `DataService` use the mock ProfileStore in Studio, so `datastores=allow` is safe.
+14	
+15	To skip
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:52 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__verify_sync</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "paths": [
+    "src/game/client/Controllers/SaferoomController.luau",
+    "src/shared/Modules/Config.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:32:52 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"all_in_sync":false,"next_playtest":"current","sourcemap":{"origin":"rojo","path":"c:\\Users\\donte\\Documents\\BehindTheWalls\\default.project.json","age_s":141,"scripts":84},"checked":2,"peers":{"edit":{"in_sync":2,"stale":0,"missing_in_studio":0},"server":{"in_sync":0,"stale":2,"missing_in_studio":0,"stale_scripts":[{"path":"game.ReplicatedStorage.Shared.Modules.Config","file":"src/shared/Modules/Config.luau","disk_bytes":91034,"live_bytes":90561},{"path":"game.StarterPlayer.StarterPlayerScripts.Client.Controllers.Game.SaferoomController","file":"src/game/client/Controllers/SaferoomController.luau","disk_bytes":46388,"live_bytes":42225}]},"client-1":{"in_sync":0,"stale":2,"missing_in_studio":0,"stale_scripts":[{"path":"game.ReplicatedStorage.Shared.Modules.Config","file":"src/shared/Modules/Config.luau","disk_bytes":91034,"live_bytes":90561},{"path":"game.StarterPlayer.StarterPlayerScripts.Client.Controllers.Game.SaferoomController","file":"src/game/client/Controllers/SaferoomContr
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:55 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:32:55 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "action": "status",
+  "instance_id": "instance:qm9-8gn"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:32:56 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"status","running":true,"roles":["edit","server","client-1"],"playtest":{"started_by":"other_session","session":"BehindTheWalls [20e95e]","tool":"playtest_scenario","started_at":"2026-12-13T05:31:24.974Z","running_s":91,"yours":false},"lease":{"held_by":"BehindTheWalls [20e95e]","purpose":"Jumpscare framing tests (playtest, ~10 min)","expires_in_s":440,"yours":false}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:01 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:01 AM</sup>
+
+Another session holds the Studio lease for about 7 more minutes (jumpscare tests), so I'll update the docs meanwhile and run my playtest after.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:02 AM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "Eye_NN|blinks by rotating its lids",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls",
+  "glob": "*.md",
+  "output_mode": "content",
+  "-o": true
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:33:02 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+.cc-history\2026-12-12_215806_ide_opened_fileThe-user-opened-the-fil_a46a4963.md:3777:Eye_NN
+.cc-history\2026-12-12_215806_ide_opened_fileThe-user-opened-the-fil_a46a4963.md:5694:Eye_NN
+.cc-history\2026-12-12_215806_ide_opened_fileThe-user-opened-the-fil_a46a4963.md:5833:Eye_NN
+.cc-history\2026-12-12_215806_ide_opened_fileThe-user-opened-the-fil_a46a4963.md:9014:Eye_NN
+.cc-history\2026-12-12_215806_ide_opened_fileThe-user-opened-the-fil_a46a4963.md:9014:Eye_NN
+.cc-history\2026-12-12_215806_ide_opened_fileThe-user-opened-the-fil_a46a4963.md:9014:Eye_NN
+.cc-history\2026-12-12_215806_ide_opened_fileThe-user-opened-the-fil_a46a4963.md:9014:Eye_NN
+.cc-history\2026-12-13_000647_can-you-make-the-eyelids-look-alot-more-_f5abf05e.md:470:Eye_NN
+AGENTS.md:78:Eye_NN
+AGENTS.md:78:blinks by rotating its lids
+CLAUDE.md:78:Eye_NN
+CLAUDE.md:78:blinks by rotating its lids
+assets\saferoom\README.md:15:Eye_NN
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:05 AM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -n '78p' CLAUDE.md | grep -o \"Its \\`Furnishings\\` model holds[^.]*\\.[^.]*\\.\" ; sed -n '78p' CLAUDE.md | grep -o \"Each eye rides[^.]*\\.\" ; diff <(sed -n '78p' CLAUDE.md) <(sed -n '78p' AGENTS.md) && echo same-line",
+  "description": "Show the saferoom eye sentences in CLAUDE.md"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:33:06 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+Its `Furnishings` model holds a moving skinned flesh `Couch` against the far back wall, a `Nightstand` with a flesh `Lamp`, a white-static `ExitTv` (tagged `SaferoomExit`) on a `TvStand` in front of them facing the couch, an `Arrival` marker, a hammer-smashed `BrokenTv` in a back corner, about 27 large `Eye_NN` eyes (up to about 5.6 studs across) set into the walls and ceiling, a soft shadowless `RoomLight` fill light under the ceiling, and invisible `Collision` parts.
+Each eye rides its flesh wall through `FleshSurface`, turns toward the camera within `ConeDegrees` with saccades, and blinks by rotating its lids around the ball.
+same-line
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:18 AM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\nfor p in ['CLAUDE.md','AGENTS.md']:\n    s=open(p,encoding='utf-8').read()\n    a=\"about 27 large `Eye_NN` eyes (up to about 5.6 studs across) set into the walls and ceiling, a soft shadowless `RoomLight` fill light under the ceiling, and invisible `Collision` parts.\"\n    b=\"about 27 large `Eye_NN` eyes (up to about 5.6 studs across) set into the walls and ceiling, a soft shadowless `RoomLight` fill light under the ceiling, and invisible `Collision` parts. The edit-mode recipe `assets/saferoom/eyelids-v2.luau` (`plan`, `preview`, `pose`, `upload`, `apply`, `revert`, described in the same README) then rebuilds each eye's lids in place, keeping the version 1 `Eyes` model as `ServerStorage.Saferoom_EyelidBackup`: every eye gets a `Socket` (a flesh-textured mound that blends into the wall and folds over the upper lid), a skinned `Lids` mesh (Salt skin with a thick rounded margin, an almond opening, and a tear-duct caruncle in the inner corner), and a skinned `Lashes` mesh, all generated at unit eye radius, uploaded once, and scaled by the eye's `Radius`. Both skinned meshes carry the bones `LidRoot`, `LidU1..3`, and `LidL1..3` at the ball centre, and each vertex is weighted by how far its column of the lid travels, so rotating `LidUk` by `k/3` of the upper angle (`LidLk` likewise) closes the lids exactly onto their seam with the corners fixed. The eye stores `UpperLidDegrees`, `LowerLidDegrees`, `LidSteps`, and `EyelidVersion`, and gets a small random roll about its axis.\"\n    c=\"Each eye rides its flesh wall through `FleshSurface`, turns toward the camera within `ConeDegrees` with saccades, and blinks by rotating its lids around the ball.\"\n    d=\"Each eye rides its flesh wall through `FleshSurface`, turns toward the camera within `ConeDegrees` with saccades, and blinks: a blink closes over `BlinkClose` of `BlinkSeconds`, holds for `BlinkHold`, and opens with an ease-out (`BlinkOpenPower`), some blinks stop short (`PartialBlin
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:33:18 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+ AGENTS.md | 2 +-
+ CLAUDE.md | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:20 AM</sup>
+
+Now the saferoom README.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:34 AM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\np='assets/saferoom/README.md'\ns=open(p,encoding='utf-8').read()\na=\"- `Eyes`: about 27 large `Eye_NN` models, up to about 5.6 studs across, set into the walls and ceiling. Each has a `Ball`, a `Socket`, an `UpperLid`, a `LowerLid`, and an optional `Glint` light. Each one stores its wall (the `Wall` ObjectValue) and its surface point (the `Side`, `At`, `Up`, `Radius`, `Embed`, and `Correction` attributes).\"\nb=\"- `Eyes`: about 27 large `Eye_NN` models, up to about 5.6 studs across, set into the walls and ceiling. Each has a `Ball`, a `Socket`, an `UpperLid`, a `LowerLid`, and an optional `Glint` light. Each one stores its wall (the `Wall` ObjectValue) and its surface point (the `Side`, `At`, `Up`, `Radius`, `Embed`, and `Correction` attributes). Run `eyelids-v2.luau` afterwards to replace the plain lids (see below).\"\nassert s.count(a)==1\ns=s.replace(a,b)\na2=\"## Runtime\"\nb2=\"\"\"## Eyelids (version 2)\n\n`eyelids-v2.luau` is a second edit-mode recipe for the game place. It replaces the plain sphere lids of every eye in `Workspace.Saferoom.Furnishings.Eyes` with realistic ones and changes nothing else. Run it again after any `saferoom-v1.luau` `apply`, since that rebuilds the eyes with the version 1 lids.\n\nEach eye gets three parts. All of them are generated at a unit eye radius, uploaded once, and scaled by the eye's `Radius`:\n\n- `Socket`: a mound of the room's `FleshSkin` texture. Its lower edge sinks into the wall, so it blends in. Its inner edge folds over the upper lid like the skin under a brow, and the lid slides out from under that fold when it closes.\n- `Lids`: one skinned mesh for both lids. It uses the Salt material in a skin colour and has the following:\n  - a thick, rounded margin\n  - an almond opening with a rounder inner corner\n  - a slight bulge over the lid plate\n  - a pink caruncle in the inner corner\n- `Lashes`: a skinned mesh of tapered, curling lashes. The upper lashes are longer and grow in t
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:33:35 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+(Bash completed with no output)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:51 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:52 AM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "^Config.Saferoom|^\\tRadius = |UpdateRate",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\shared\\Modules\\Config.luau",
+  "output_mode": "content",
+  "-n": true
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:33:52 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+487:	Radius = 140,
+852:	Radius = 140,
+1213:	UpdateRate = 30,
+1339:	Radius = 90,
+1340:	UpdateRate = 45,
+1641:Config.Saferoom = {
+1653:	Radius = 90,
+1654:	UpdateRate = 30,
+3184:	Radius = 1200,
+3185:	UpdateRate = 30,
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:55 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:55 AM</sup>
+
+Docs are done. Waiting for the other session to release Studio so I can run a short playtest of the real controller.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:56 AM</sup>
+
+<details>
+<summary>Tool: <code>ToolSearch</code></summary>
+
+```json
+{
+  "query": "select:mcp__lumen__studio_lease"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:33:56 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:33:59 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "wait",
+  "instance_id": "instance:qm9-8gn",
+  "purpose": "Saferoom eyelid runtime check (short playtest, ~6 min)",
+  "ttl_s": 480,
+  "wait_s": 300
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:38:59 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"expires_in_ms":497173,"kind":"lease","purpose":"Jumpscare recordings (playtest, ~5 min)","by":"BehindTheWalls [20e95e]"},"waiting":1,"message":"BehindTheWalls [20e95e] holds Studio for Jumpscare recordings (playtest, ~5 min) for 8m more.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:39:06 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:39:06 AM</sup>
+
+Still held: they extended it for recordings, about 8 more minutes. Queuing again.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:39:07 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "wait",
+  "instance_id": "instance:qm9-8gn",
+  "purpose": "Saferoom eyelid runtime check (short playtest, ~6 min)",
+  "ttl_s": 480,
+  "wait_s": 300
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:44:07 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"expires_in_ms":189768,"kind":"lease","purpose":"Jumpscare recordings (playtest, ~5 min)","by":"BehindTheWalls [20e95e]"},"waiting":1,"message":"BehindTheWalls [20e95e] holds Studio for Jumpscare recordings (playtest, ~5 min) for 3m more.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:44:11 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "wait",
+  "instance_id": "instance:qm9-8gn",
+  "purpose": "Saferoom eyelid runtime check (short playtest, ~6 min)",
+  "ttl_s": 480,
+  "wait_s": 300
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:49:11 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"expires_in_ms":241946,"kind":"lease","purpose":"TV jumpscare retest (playtest, ~4 min), then releasing","by":"BehindTheWalls [20e95e]"},"waiting":1,"message":"BehindTheWalls [20e95e] holds Studio for TV jumpscare retest (playtest, ~4 min), then releasing for 4m more.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:49:14 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:49:14 AM</sup>
+
+They say they'll release after one more ~4 minute retest. Waiting once more.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:49:15 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "wait",
+  "instance_id": "instance:qm9-8gn",
+  "purpose": "Saferoom eyelid runtime check (short playtest, ~6 min)",
+  "ttl_s": 480,
+  "wait_s": 300
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:54:15 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"expires_in_ms":170856,"kind":"lease","purpose":"TV jumpscare retest 2 (playtest, ~3 min), then releasing","by":"BehindTheWalls [20e95e]"},"waiting":1,"message":"BehindTheWalls [20e95e] holds Studio for TV jumpscare retest 2 (playtest, ~3 min), then releasing for 3m more.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:54:18 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "wait",
+  "instance_id": "instance:qm9-8gn",
+  "purpose": "Saferoom eyelid runtime check (short playtest, ~6 min)",
+  "ttl_s": 480,
+  "wait_s": 300
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:59:19 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"expires_in_ms":292801,"kind":"lease","purpose":"TV grab end-to-end test (playtest, ~3 min), then releasing","by":"BehindTheWalls [20e95e]"},"waiting":1,"message":"BehindTheWalls [20e95e] holds Studio for TV grab end-to-end test (playtest, ~3 min), then releasing for 5m more.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:59:31 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:59:31 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:59:31 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__verify_sync</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "paths": [
+    "src/game/client/Controllers/SaferoomController.luau",
+    "src/shared/Modules/Config.luau",
+    "src/client/Modules/FleshSurface.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:59:31 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"all_in_sync":true,"next_playtest":"current","sourcemap":{"origin":"rojo","path":"c:\\Users\\donte\\Documents\\BehindTheWalls\\default.project.json","age_s":0,"scripts":84,"rebuilt_because":"the map is over 300s old"},"checked":3,"peers":{"edit":{"in_sync":3,"stale":0,"missing_in_studio":0}},"staging":{"rojo":"connected","project":"BehindTheWalls","refreshed_s":49,"loader":"ok","overlay":{"replace":5,"remove":0,"add":0},"staged_changes":5,"deployed":1,"staged":2,"missing":0,"deleted":0},"hint":"2 scripts are staged, so the next playtest runs them through Rojo Team Create's loader without a Deploy, while edit Source keeps the deployed code."}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:59:43 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:59:43 AM</sup>
+
+The lobby is in sync and its next playtest runs the staged code. Starting a lobby playtest. A lobby playtest touches nothing in the game place.
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:59:44 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "action": "start",
+  "mode": "play",
+  "instance_id": "instance:5da-y0q",
+  "datastores": "allow"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:59:53 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"start","message":"Playtest started.","roles":["edit","server","client-1"],"waited_s":6,"code":{"status":"current","checked":20},"datastores":"live","warnings":["Data stores are live in this playtest, since Studio API access is on, so anything that saves player data writes to the real store. Pass datastores=refuse to have such a start refused."]}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:59:57 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "server",
+  "label": "eyelids",
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\saferoom\\eyelids-v2.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 12:59:58 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__eval_client_runtime</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "client-1",
+  "code": "local cam = workspace.CurrentCamera\nreturn tostring(cam.CFrame.Position) .. \" look \" .. tostring(cam.CFrame.LookVector)"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:59:59 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"server","folder":"game.ServerStorage.eyelids","roots":["game.ServerStorage.eyelids[\"eyelids-v2\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 12:59:59 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"-58.567874908447266, 15.37558364868164, 1265.257568359375 look 0.9740474224090576, 0.036618415266275406, 0.2233627885580063"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:03 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:07 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__eval_server_runtime</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "timeout_s": 90,
+  "code": "local CollectionService = game:GetService(\"CollectionService\")\nlocal container = Instance.new(\"Folder\")\ncontainer.Name = \"LumenPreview\"\ncontainer.Parent = workspace\nlocal recipe = require(game.ServerStorage.eyelids[\"eyelids-v2\"])\nlocal origin = Vector3.new(0, 900, 0)\nlocal report = recipe(\"preview\", {\n  uploaded = true,\n  origin = origin,\n  lightScale = 0.5,\n  lightColor = Color3.fromRGB(255, 196, 182),\n  wallMaterial = Enum.Material.Slate,\n  wallColor = Color3.fromRGB(120, 52, 48),\n  eyes = {\n    { x = -7, y = 0, r = 2.4 },\n    { x = 0, y = 0, r = 2.4 },\n    { x = 7, y = 0, r = 2.4 },\n    { x = -3.5, y = 6.5, r = 1.6 },\n    { x = 3.5, y = 6.5, r = 1.6 },\n    { x = 0, y = -5.5, r = 1.4 },\n  },\n})\nlocal preview = container.Eyelids_Preview\nlocal furnishings = Instance.new(\"Model\")\nfurnishings.Name = \"Furnishings\"\npreview.Eyes.Parent = furnishings\nfurnishings.Parent = preview\npreview.Name = \"EyelidTestRoom\"\npreview.ModelStreamingMode = Enum.ModelStreamingMode.Persistent\npreview.Parent = workspace\nCollectionService:AddTag(preview, \"Saferoom\")\ncontainer:Destroy()\nreturn report .. \" eyes=\" .. #furnishings.Eyes:GetChildren()"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:00:08 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"error":"The current thread cannot write 'ColorMapContent' (lacking capability Plugin)\nServerStorage.eyelids.eyelids-v2:635 function makeSkin\nServerStorage.eyelids.eyelids-v2:917"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:14 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:14 AM</sup>
+
+SurfaceAppearance maps can't be set from game scripts, only from edit mode. For this controller test the socket's texture doesn't matter, so I'll pass a blank one.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:19 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__eval_server_runtime</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "timeout_s": 90,
+  "code": "local CollectionService = game:GetService(\"CollectionService\")\nfor _, old in { workspace:FindFirstChild(\"LumenPreview\"), workspace:FindFirstChild(\"EyelidTestRoom\") } do old:Destroy() end\nlocal container = Instance.new(\"Folder\")\ncontainer.Name = \"LumenPreview\"\ncontainer.Parent = workspace\nlocal recipe = require(game.ServerStorage.eyelids[\"eyelids-v2\"])\nlocal skin = Instance.new(\"SurfaceAppearance\")\nskin.Name = \"FleshSkin\"\nlocal report = recipe(\"preview\", {\n  uploaded = true,\n  origin = Vector3.new(0, 900, 0),\n  skin = skin,\n  lightScale = 0.5,\n  lightColor = Color3.fromRGB(255, 196, 182),\n  wallMaterial = Enum.Material.Slate,\n  wallColor = Color3.fromRGB(120, 52, 48),\n  eyes = {\n    { x = -7, y = 0, r = 2.4 },\n    { x = 0, y = 0, r = 2.4 },\n    { x = 7, y = 0, r = 2.4 },\n    { x = -3.5, y = 6.5, r = 1.6 },\n    { x = 3.5, y = 6.5, r = 1.6 },\n    { x = 0, y = -5.5, r = 1.4 },\n  },\n})\nlocal preview = container.Eyelids_Preview\nlocal furnishings = Instance.new(\"Model\")\nfurnishings.Name = \"Furnishings\"\npreview.Eyes.Parent = furnishings\nfurnishings.Parent = preview\npreview.Name = \"EyelidTestRoom\"\npreview.ModelStreamingMode = Enum.ModelStreamingMode.Persistent\npreview.Parent = workspace\nCollectionService:AddTag(preview, \"Saferoom\")\ncontainer:Destroy()\nreturn report .. \" eyes=\" .. #furnishings.Eyes:GetChildren()"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:00:20 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"{\"parent\":\"Workspace.LumenPreview.Eyelids_Preview\",\"mode\":\"preview\",\"version\":2,\"origin\":\"0, 900, 0\"} eyes=6"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:24 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:24 AM</sup>
+
+Test eyes are built on the server. Now on the client I'll hold the camera in front of the wall and start the real `SaferoomController`.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:30 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__eval_client_runtime</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "client-1",
+  "timeout_s": 40,
+  "code": "local RunService = game:GetService(\"RunService\")\nlocal room = workspace:WaitForChild(\"EyelidTestRoom\", 20)\nassert(room, \"room did not replicate\")\nlocal eyes = room:WaitForChild(\"Furnishings\"):WaitForChild(\"Eyes\")\nlocal deadline = os.clock() + 15\nwhile #eyes:GetChildren() < 6 and os.clock() < deadline do task.wait(0.2) end\n_G.EyelidCamera = CFrame.lookAt(Vector3.new(0, 901, 14), Vector3.new(0, 901, 0))\npcall(function() RunService:UnbindFromRenderStep(\"EyelidTestCamera\") end)\nRunService:BindToRenderStep(\"EyelidTestCamera\", Enum.RenderPriority.Last.Value + 5, function()\n  local camera = workspace.CurrentCamera\n  camera.CameraType = Enum.CameraType.Scriptable\n  camera.CFrame = _G.EyelidCamera\nend)\nlocal controllers = game.Players.LocalPlayer.PlayerScripts:FindFirstChild(\"Controllers\", true)\nlocal module = controllers:FindFirstChild(\"SaferoomController\", true)\nlocal controller = require(module)\ncontroller.start()\ntask.wait(1)\nlocal lids = eyes.Eye_02:FindFirstChild(\"Lids\")\nlocal bones = {}\nfor _, b in lids:GetChildren() do if b:IsA(\"Bone\") then bones[#bones+1] = b.Name end end\nreturn module:GetFullName() .. \" | bones \" .. table.concat(bones, \",\") .. \" | LidU3 \" .. tostring(lids.LidU3.Transform)"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:00:31 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"Players.Zenokei.PlayerScripts.Client.Controllers.Game.SaferoomController | bones LidRoot,LidU1,LidU2,LidU3,LidL1,LidL2,LidL3 | LidU3 0, 0, 0, 1, -0, 0, 0, 0.999938309, -0.0111095989, 0, 0.0111095989, 0.999938309","hint":"This code waits inside a loop. wait_for waits until a condition holds and watch samples values over a window, each in one call with a structured result, and playtest_scenario chains them with input, screenshots and record steps."}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:36 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:36 AM</sup>
+
+The controller binds the rigged eyes and is driving the bones. Sampling the lid angles for 8 seconds to catch blinks and check gaze-following.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:00:38 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__watch</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "peer": "client-1",
+  "duration_ms": 8000,
+  "interval_ms": 50,
+  "define": "local eyes = workspace.EyelidTestRoom.Furnishings.Eyes\nlocal function angle(eye, bone)\n  local t = eyes[eye].Lids[bone].Transform\n  local x = t:ToEulerAnglesXYZ()\n  return math.floor(math.deg(x) * 10 + 0.5) / 10\nend",
+  "expressions": {
+    "mid_upper": "-angle('Eye_02', 'LidU3')",
+    "mid_lower": "angle('Eye_02', 'LidL3')",
+    "high_upper": "-angle('Eye_04', 'LidU3')",
+    "low_upper": "-angle('Eye_06', 'LidU3')",
+    "low_lower": "angle('Eye_06', 'LidL3')"
+  }
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:00:46 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"client-1","vm":"plugin","interval_ms":50,"samples":153,"t":[0,0.055,0.108,0.159,0.209,0.264,0.318,0.371,0.424,0.476,0.529,0.579,0.631,0.685,0.738,0.792,0.847,0.901,0.952,1.004,1.059,1.113,1.164,1.216,1.271,1.324,1.375,1.429,1.479,1.533,1.584,1.638,1.689,1.743,1.795,1.847,1.9,1.951,2.004,2.056,2.109,2.163,2.218,2.272,2.323,2.375,2.433,2.486,2.538,2.59,2.643,2.697,2.751,2.806,2.861,2.915,2.967,3.019,3.07,3.123,3.174,3.229,3.281,3.335,3.386,3.438,3.488,3.542,3.597,3.651,3.703,3.755,3.809,3.861,3.914,3.964,4.016,4.073,4.124,4.177,4.231,4.282,4.337,4.388,4.441,4.492,4.542,4.595,4.647,4.7,4.752,4.804,4.859,4.913,4.965,5.024,5.075,5.126,5.18,5.231,5.285,5.337,5.39,5.442,5.493,5.546,5.601,5.657,5.711,5.762,5.818,5.87,5.927,5.979,6.029,6.084,6.137,6.19,6.245,6.297,6.352,6.404,6.459,6.512,6.564,6.619,6.67,6.724,6.777,6.833,6.893,6.944,6.994,7.045,7.096,7.149,7.201,7.254,7.307,7.361,7.416,7.47,7.524,7.575,7.627,7.682,7.733,7.787,7.837,7.888,7.939,7.994,8.047],"series":{"mid_lower":[0.1,6
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:01:52 AM</sup>
+
+---
+
+**⟫ Conversation compacted (auto) — 367,124 tokens before compact**
+
+---
+
+
+---
+
+## User <sup>12/13/2026, 1:01:52 AM</sup>
+
+<details>
+<summary><b>Compact Summary (auto-generated context from previous conversation)</b></summary>
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Edit, Grep, Read, ToolSearch, Write, mcp__lumen__capture_views, mcp__lumen__check_luau, mcp__lumen__eval_client_runtime, mcp__lumen__eval_server_runtime, mcp__lumen__execute_luau, mcp__lumen__get_connected_instances, mcp__lumen__load_modules, mcp__lumen__solo_playtest, mcp__lumen__studio_lease, mcp__lumen__verify_sync, mcp__lumen__watch, mcp__roblox-studio__get_best_practices, mcp__roblox-studio__list_roblox_studios</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   The user's only message: "can you make the eyelids look alot more realistic". I took this to mean the Flesh World saferoom wall eyes: 27 `Eye_NN` models in `Workspace.Saferoom.Furnishings.Eyes`, whose lids were two scaled sphere Parts (`UpperLid`, `LowerLid`) plus an ellipsoid `Socket`. I chose this from the history (the user had asked for these eyes to be "alot huger"; memory notes "saferoom eyes huge"). The flesh pot eyeball (`FleshPotController`, `Contents.Lids`) also has lids but was not touched. The goal is realistic eyelids, both in geometry and in animation.
+
+   Standing project rules from CLAUDE.md (must be followed):
+   - Never edit script source in Studio. Studio MCP tools are for read-only inspection and runtime verification only. Edit files on disk and let Rojo sync them.
+   - Do not add comments to any code.
+   - Keep CLAUDE.md and AGENTS.md as identical mirrors (only the title differs).
+   - Use Blink for networking; never raw RemoteEvents.
+   - Before finishing: run `git status --short`, `& "$env:USERPROFILE\.rokit\tool-storage\rojo-rbx\rojo\7.7.0\rojo.exe" sourcemap default.project.json`, and `git diff --check`. Verify in Studio when possible, and mention any commands that could not be run.
+   - Commit or push only when the user asks.
+   - Do not commit .rbxl/.rbxm files.
+
+   Privacy and memory constraints:
+   - Never send the user's name, email, or project details to outside services.
+   - Parallel sessions share the worktree: stage only your own files by name and do not check out branches (memory).
+   - Uploads must not contain gore (memory: Roblox gore moderation).
+   - UI style: plain white Oswald.
+
+2. Key Technical Concepts:
+   - Roblox Luau, Rojo (Team Create plugin stages changes; `loader: ok` means the next playtest runs staged code), and the lumen Studio MCP tools (`load_modules`, `execute_luau`, `capture_views`, `verify_sync`, `studio_lease`, `solo_playtest`, `eval_server_runtime`, `eval_client_runtime`).
+   - EditableMesh skinned mesh generation:
+     - `AddBone`, `SetVertexBones`, `SetVertexBoneWeights`, `AddUV`, `SetFaceUVs`.
+     - `AssetService:CreateAssetAsync(editable, Enum.AssetType.Mesh, …)` uploads a mesh.
+     - `CreateMeshPartAsync(Content.fromUri / Content.fromObject)` builds a MeshPart. It creates no Bone instances, so Bones with matching names are added, at positions scaled by the eye radius.
+   - Lid rig design:
+     - Lid coordinates: `dir(a,e) = (sin a, cos a sin e, -cos a cos e)` in the eye base frame (X right, Y up, outward is -Z, the wall plane at z=-0.28 because `Embed` is 0.28). Rotating about X shifts `e`.
+     - Bones `LidRoot`, `LidU1..3`, `LidL1..3` all sit at the ball centre.
+     - "Fraction ladder" weights: each vertex's travel fraction `w(a)` = `upperHeight(x)/Upper` (or the lower equivalent) blends between adjacent ladder bones. Rotating `LidUk` by `-θu*k/3` and `LidLk` by `+θl*k/3` closes both lids exactly onto the seam while the canthi stay fixed. Linear blend skinning shrinks the surface very little because adjacent ladder bones differ by small angles.
+   - `SurfaceAppearance` Content properties (`ColorMapContent` and the others) can only be set from Plugin or edit context, not from game scripts.
+   - Bone.Transform is driven on the client every frame, and writes are skipped when the angle change is below an epsilon.
+
+3. Files and Code Sections:
+
+   - **assets/saferoom/eyelids-v2.luau** (NEW, my file, about 950 lines, type-checks with 0 errors and 0 warnings). An edit-mode recipe with modes `plan | preview | pose | upload | apply | revert`.
+     - Key constants:
+       - `VERSION = 2`
+       - `MESH_IDS = { Lids = "134525269855476", Lashes = "123738443825879", Socket = "96155498256254" }` (uploaded successfully)
+       - `BACKUP_NAME = "Saferoom_EyelidBackup"`
+       - `PREVIEW_NAME = "Eyelids_Preview"`, `PREVIEW_ORIGIN = Vector3.new(-3400, 4300, 2600)`
+       - `ROOM_PREVIEW_NAME = "Eyelids_RoomPreview"`, `ROOM_PREVIEW_OFFSET = (0,600,0)`
+       - `LID_COLOR = Color3.fromRGB(178,108,96)`, `LID_MATERIAL = Enum.Material.Salt`, `LID_REFLECTANCE = 0.02`
+       - `SOCKET_TINT = (240,214,210)` (applied to a clone of the room's FleshSkin SA)
+       - `LASH_COLOR = (44,30,26)`
+       - `TILT_DEGREES = 9`, `EMBED = 0.28`, `STEPS = 3`, `COLUMNS = 72`
+       - `LID_UV_SCALE = 1.8`, `SOCKET_UV_SCALE = 0.9`
+       - `SKIN_MAPS` holds the FleshSkin ids: color 105091535236701, normal 82784481391315, roughness 124892855117012.
+     - Shape tables:
+       - `FISSURE`: Medial 1.08, Lateral 1.13, SeamCenter -0.27, SeamMedial -0.06, SeamLateral 0.03, Upper 0.63, UpperExponent 0.72, UpperSkew 0.17, UpperBias 0.12, Lower 0.15, LowerExponent 0.8, LowerSkew 0.15, LowerBias -0.1.
+       - `RING`: OuterLateral 1.45, OuterSeam -0.1, OuterUp 1.7, OuterDown 1.2, OuterPower 0.85, Rows 14, Power 1.4.
+       - `PROFILE.Upper` and `PROFILE.Lower`: 9 `{d, rho}` rim and inner-surface points each (posterior index 3).
+       - `CARUNCLE`: a blob in the medial corner.
+       - `SOCKET`: UpperLip and LowerLip profiles, EdgeSide 1.62, EdgeUp 1.56, EdgeDown 1.42, EdgeHeight -0.05, a planar Hermite falloff with PuffUp 0.55 and PuffDown 0.75, Clear 1.21, Rows 9, Lumps 0.018, and Skirt `{{1.035,-0.18},{1.05,-0.42}}`.
+       - `LASHES`: Upper has 72 lashes in 3 rows, Length `{0.24, 0.14}`, Bend 1.1, Radius 0.0075. Lower has 36 lashes in 2 rows, Length `{0.09, 0.05}`, Bend 0.45, Radius 0.0055. Segments 5, triangular prisms tapering to a tip.
+     - Functions:
+       - Geometry: `lidsMesh()`, `lashesMesh()`, `socketMesh()`.
+       - Helpers: `ladder(w, upper)`, `lidWeight(a, upper)`, `stitch()` (a global winding check against a probe), `addFacing()` (per-triangle winding hint), `columnUv()`, `toEditable()`.
+       - `makeTemplate(name, useUploaded)`.
+       - `placePart(template, name, rest, radius, parent, look: Look)`: sets size = template size × radius, CFrame = `rest * CFrame.new(center*radius)`, and adds Bones at `-center*radius`.
+       - `upgradeEye()`:
+         - Removes Socket, UpperLid, LowerLid, Lids, and Lashes.
+         - Applies a random roll on first upgrade (`ball.CFrame = rest*tilt*correction`).
+         - Places the Socket (SA), Lids (Salt), and Lashes.
+         - Sets the attributes `EyelidVersion=2`, `UpperLidDegrees=deg(0.63)`, `LowerLidDegrees=deg(0.15)`, `LidSteps=3`.
+       - `pose(root, closed, upperOffset, lowerOffset)`.
+     - Mode options:
+       - `preview` options: `uploaded`, `room`, `origin`, `skin`, `wallMaterial`, `wallVariant`, `wallColor`, `lightScale`, `lightColor`, `eyes`. The default eye list shows open, half-closed (0.5), closed (1), and looking-down poses plus small eyes.
+       - `apply` asserts that MESH_IDS are set, backs up the Eyes model to ServerStorage, uses `findSkin(room)` or `makeSkin()`, and upgrades every eye.
+       - `revert` restores the Eyes model from the backup.
+
+   - **src/game/client/Controllers/SaferoomController.luau** (modified):
+     - Added `type LidBone = { bone: Bone, upper: boolean, fraction: number }`.
+     - New Eye fields: `lids`, `lashes`, `lidBones`, `lidsRest`, `lashesRest`, `upperClose`, `lowerClose`, `aperture`, `widen`, `lastUpper`, `lastLower`, `seed`, `blinkDepth`.
+     - Added `local LIDS = EYES.Lids`.
+     - `bindEye`:
+       - Finds the `Lids` and `Lashes` BaseParts.
+       - Collects Bones matching `^Lid([UL])(%d+)$` with fraction = index / `LidSteps` (default 3).
+       - Reads `UpperLidDegrees` and `LowerLidDegrees` attributes, falling back to `EYES.UpperLidDegrees` / `LowerLidDegrees`.
+       - Picks `aperture = between(LIDS.Aperture)`, sets `lastUpper` and `lastLower` to `math.huge`, and sets `blinkDepth = 1`.
+     - `restEyes`: also moves lids and lashes, resets lid bone Transforms to identity, and sets `lastUpper` and `lastLower` to `math.huge`.
+     - New functions before `eyeFrames`:
+       - `blinkCurve(u)`: smoothstep close over `BlinkClose`, hold for `BlinkHold`, then `(1-s)^BlinkOpenPower` to open.
+       - `startBlink(eye, now, full)`: a partial blink happens by `PartialBlinkChance` with depth from `PartialBlinkDepth`; wave blinks and the second blink of a double are always full.
+       - `updateLids(eye, base, look, closed, now, dt, distance)` computes:
+         - pitch from `base:VectorToObjectSpace(look)`
+         - widen smoothing
+         - `upper = upperClose*(aperture + (1-aperture)*closed) + (upperGaze + tremor - widen)*(1-closed)`, clamped
+         - `lower = lowerClose*closed^LowerLag + lowerGaze*(1-closed)`, clamped
+         - skips the bone writes when both changes are below `Epsilon`; otherwise sets `bone.Transform = CFrame.Angles(upper and -upper*f or lower*f, 0, 0)`.
+     - `eyeFrames`: uses `closed = blinkCurve(...)*eye.blinkDepth`. When `eye.lids` exists it moves lids and lashes with base and calls `updateLids(eye, base, lookFrame.LookVector, closed, now, dt, toCamera.Magnitude)`. Otherwise it falls back to the old rigid UpperLid/LowerLid rotation.
+
+   - **src/shared/Modules/Config.luau** (modified), `Config.Saferoom.Eyes`:
+     - Changed: `BlinkSeconds` 0.2 → 0.3.
+     - Added: `BlinkClose = 0.3`, `BlinkHold = 0.08`, `BlinkOpenPower = 2.2`, `PartialBlinkChance = 0.18`, `PartialBlinkDepth = {0.55, 0.85}`.
+     - Kept: `UpperLidDegrees` 74 and `LowerLidDegrees` 28, for the old lids.
+     - Added `Lids`:
+       - `UpperFollow = 0.7`, `LowerFollow = 0.3`
+       - `UpperRaiseDegrees = 6`, `UpperDropDegrees = 20`
+       - `LowerRaiseDegrees = 3`, `LowerDropDegrees = 5`
+       - `LowerLag = 1.6`, `Aperture = {0, 0.14}`
+       - `TremorDegrees = 0.5`, `TremorSpeed = 2.2`
+       - `WidenDistance = 9`, `WidenDegrees = 5`, `WidenSmoothing = 3`
+       - `Epsilon = 0.0015`
+
+   - **CLAUDE.md and AGENTS.md** (line 78, both edited identically):
+     - Added a sentence after the Furnishings list describing eyelids-v2: the modes, the backup, Socket/Lids/Lashes, the bones, the weighting, and the attributes.
+     - Replaced "blinks by rotating its lids around the ball." with a description of the new blink and lid behaviour and the Config keys. It notes that the old rigid lids still rotate by `UpperLidDegrees` and `LowerLidDegrees`.
+
+   - **assets/saferoom/README.md** (modified):
+     - The Eyes bullet now notes that eyelids-v2 should be run afterwards.
+     - Added a new "## Eyelids (version 2)" section covering the parts, bones, and modes.
+     - The Runtime bullet now describes the lid animation.
+
+   - Examined but not modified: `assets/saferoom/saferoom-v1.luau` (`buildEye`, `ellipsoid`, `skinnedPart`, `toEditable`, the upload pattern) and the memory files `edit-mode-recipes.md` and `game-place-playtest-workflow.md`.
+
+4. Errors and fixes:
+   - Flesh-texture lids looked like red intestine. Fix: Socket keeps the FleshSkin SA so it blends into the wall; Lids use Salt with a skin colour. I compared SmoothPlastic, Salt, SA without a colour map (renders white), and SA tinted; Salt read best.
+   - The lower lid stacked into lip-like rolls. Fix: added a softer `LowerLip` socket profile, blended by `upperShare`, and tapered the lid bulge toward the corners.
+   - High-frequency wrinkle waves would alias on the sparse rows. Fix: removed them, rely on the Salt grain, and raised RING Rows to 14 with Power 1.4.
+   - `makeSkin()` failed in a game-context server ("cannot write 'ColorMapContent' (lacking capability Plugin)"). Fix: passed `opts.skin = Instance.new("SurfaceAppearance")` for the lobby runtime test.
+   - A stray socket stitch probe expression was replaced with `Vector3.new(0,0,-1)`, and an unused local `quarter` was removed.
+   - `check_luau` with dependencies reports one pre-existing error in vendor `src/vendor/Replica/ReplicaShared/Signal.luau:107`. Not mine.
+
+5. Problem Solving:
+   - Previews: lobby edit, then a game-place edit test wall (Salt plus the `Flesh_WetFolds_V9` variant, dim lights, skin from `ServerStorage.Saferoom_Original`). EditableMesh templates and the uploaded meshes both deform correctly at every radius: half-closed, closed, and gaze-down poses verified visually. The first capture after an uploaded build showed bare balls because the assets were still loading; a re-capture was fine.
+   - **Workspace.Saferoom went missing from the game place edit DataModel** (it existed at the start of the session). Only `ServerStorage.Saferoom_Original` remains, and no model with Furnishings exists anywhere. The cause is unknown (another session or a Team Create collaborator). I deliberately did not restore it. As a result `eyelids-v2 apply` cannot run yet; it needs the user's decision.
+   - The game Studio (instance:qm9-8gn) lease is held repeatedly by session BehindTheWalls [20e95e] (jumpscare tests). I waited about 25 minutes, then switched runtime verification to the lobby Studio (instance:5da-y0q).
+   - Lobby runtime test:
+     - `verify_sync` on the lobby: all in sync, loader ok.
+     - Started a lobby solo playtest (play; datastores were reported live).
+     - Loaded the recipe on the server (`game.ServerStorage.eyelids["eyelids-v2"]`) and built `Workspace.EyelidTestRoom` (tagged Saferoom, Persistent streaming, Furnishings/Eyes holding 6 eyes, origin (0,900,0), uploaded meshes).
+     - On client-1: bound a camera render step "EyelidTestCamera" at `_G.EyelidCamera = CFrame.lookAt((0,901,14),(0,901,0))`, then required and started SaferoomController.
+     - Result: bones are present (`LidRoot`, `LidU1..3`, `LidL1..3`), and Eye_02's LidU3.Transform after 1 second shows a small X rotation (about -0.011 rad, i.e. aperture, tremor, and gaze). The controller drives the lid bones.
+
+6. All user messages:
+   - "can you make the eyelids look alot more realistic"
+
+7. Pending Tasks:
+   - Finish runtime verification in the lobby playtest:
+     - `watch` sampling of the lid bone Transforms over about 10 s to confirm blinks and partial blinks.
+     - Move the camera closer than 9 studs to confirm widening, and above or below to confirm gaze following.
+     - `capture_screenshot` of client-1.
+     - `get_errors` for client errors.
+     - Then stop the playtest and clean up: unbind the camera, destroy EyelidTestRoom, `load_modules` clear on the server.
+   - Clean up local previews: `Workspace.LumenPreview.Eyelids_Preview` in the game place and the lobby, and the `eyelids` module folders (`load_modules action=clear`).
+   - Ask the user about the missing `Workspace.Saferoom` in the game place. Once it is back (e.g. via saferoom-v1 `revert` then `apply`, only with their OK), run `eyelids-v2 apply` in game-place edit mode, which will need the game Studio lease.
+   - Before finishing:
+     - `git status --short`
+     - the Rojo sourcemap command
+     - `git diff --check`
+   - Do not commit unless asked. If asked, stage only my files: `assets/saferoom/eyelids-v2.luau`, `assets/saferoom/README.md`, `src/game/client/Controllers/SaferoomController.luau`, `src/shared/Modules/Config.luau`, `CLAUDE.md`, `AGENTS.md`.
+   - In the final message, report:
+     - the uploaded asset ids
+     - the missing room
+     - that apply has not been run
+     - that the lashes and caruncle can be removed or tuned
+     - that the medial corner is on the same side (+X) for every eye
+     - the commands not run
+
+8. Current Work:
+   I was verifying the new SaferoomController lid logic at runtime in the lobby Studio playtest (instance:5da-y0q). The last call, `eval_client_runtime` on client-1, started the controller on the test room and returned:
+   `"Players.Zenokei.PlayerScripts.Client.Controllers.Game.SaferoomController | bones LidRoot,LidU1,LidU2,LidU3,LidL1,LidL2,LidL3 | LidU3 0, 0, 0, 1, -0, 0, 0, 0.999938309, -0.0111095989, 0, 0.0111095989, 0.999938309"`
+   This confirms the bones bind and get driven. The test room `Workspace.EyelidTestRoom` exists on the lobby playtest server with 6 eyes at x = -7, 0, 7 (r 2.4), (-3.5, 6.5) and (3.5, 6.5) (r 1.6), and (0, -5.5) (r 1.4), around origin (0,900,0). The wall faces +Z, and the camera is held at (0,901,14) through `_G.EyelidCamera`.
+
+9. Optional Next Step:
+   Continue the lobby runtime check:
+   1. Use lumen `watch` on client-1 to sample `workspace.EyelidTestRoom.Furnishings.Eyes.Eye_02.Lids.LidU3.Transform` and the LidL3 angle for about 10 s, confirming blinks, partial blinks, and lower-lid lag.
+   2. Set `_G.EyelidCamera` closer (within 9 studs) and lower or higher to confirm widening and gaze following.
+   3. `capture_screenshot target=client-1`, then `get_errors`.
+   4. Stop the lobby playtest and clean up the previews and module folders.
+   5. Run `git status --short`, the Rojo sourcemap command, and `git diff --check`.
+   6. Report to the user: the new eyelids are built and verified in previews, and the meshes are uploaded (Lids 134525269855476, Lashes 123738443825879, Socket 96155498256254). `Workspace.Saferoom` is missing from the game place, so `eyelids-v2 apply` has not been run. End with the question, in its own paragraph: whether they want me to restore the saferoom (saferoom-v1 revert + apply) and then apply the new eyelids.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\f5abf05e-6054-42aa-8f76-04235dfc419b.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:03 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:03 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:05 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__eval_client_runtime</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "client-1",
+  "code": "local eyes = workspace.EyelidTestRoom.Furnishings.Eyes\nlocal function angle(bone)\n  local x = eyes.Eye_02.Lids[bone].Transform:ToEulerAnglesXYZ()\n  return math.deg(x)\nend\nlocal far = {}\nfor i = 1, 10 do table.insert(far, -angle(\"LidU3\")) task.wait(0.05) end\n_G.EyelidCamera = CFrame.lookAt(Vector3.new(0, 901, 5.5), Vector3.new(0, 901, 0))\ntask.wait(2)\nlocal near = {}\nfor i = 1, 10 do table.insert(near, -angle(\"LidU3\")) task.wait(0.05) end\ntable.sort(far) table.sort(near)\nreturn string.format(\"far median %.1f  near median %.1f\", far[5], near[5])"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:08 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"far median 2.0  near median -5.3"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:10 AM</sup>
+
+Moving the camera in close lifts the upper lid by about 7°, which is the widen effect. Taking a client screenshot now.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:11 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__capture_screenshot</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "client-1",
+  "max_width": 1100
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:12 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\f5abf05e-6054-42aa-8f76-04235dfc419b\tool-results\mcp-lumen-blob-1797141732783-wcjfhm.jpg]
+{"shows":"client-1","playtest":{"started_by":"this_session","session":"BehindTheWalls [49ec71]","started_at":"2026-12-13T05:59:47.064Z"},"width":1100,"height":537,"originalWidth":2255,"originalHeight":1100,"scale":{"x":2.05,"y":2.0484},"format":"jpeg","mimeType":"image/jpeg","quality":92,"message":"For simulate_mouse_input, multiply x read off this image by 2.05 and y by 2.0484.","source":"CaptureService"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:18 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:18 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:18 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__get_errors</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "level": "both"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:18 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"from":"start","cursor":"eyJ2IjoxLCJwZWVycyI6eyJwZWVyOm9vei1wMmIiOjE2NywicGVlcjoxNXAtczdwIjoxOSwicGVlcjpsc3UtZzU2IjoyMH19","peers":["edit","server","client-1"],"totals":{"errors":0,"warnings":3},"groups":[{"level":"warning","message":"[lumen-mcp] /ready failed for instance:5da-y0q/edit: RequestAsync threw for http://localhost:58761/ready: HttpError: ConnectFail","count":1,"peers":["edit"],"firstTs":1797123609.57,"lastTs":1797123609.57},{"level":"warning","message":"[Rojo-Warn] Disconnected from an error: Couldn't connect to the Rojo server.\n[Rojo-Warn] Make sure the server is running — use 'rojo serve' to run it!","count":1,"peers":["edit"],"firstTs":1797123687.961,"lastTs":1797123687.961},{"level":"warning","message":"DataStore request was added to queue. If request queue fills, further requests will be dropped. Try sending fewer requests.Key = ____PS","count":1,"peers":["server"],"firstTs":1797141588.007,"lastTs":1797141588.007}],"noise":{"hidden":193,"kinds":{"asset_load":145,"plu
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:20 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:20 AM</sup>
+
+No errors on any peer. The three warnings are old: a Rojo disconnect from before this test, plus a queued DataStore request. Stopping the playtest I started.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:21 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "action": "stop"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:23 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"stop","message":"Playtest stopped."}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:24 AM</sup>
+
+<details>
+<summary>Tool: <code>ToolSearch</code></summary>
+
+```json
+{
+  "query": "select:mcp__lumen__load_modules,mcp__lumen__studio_lease"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:24 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:27 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:27 AM</sup>
+
+Cleaning up the lobby: the loaded recipe modules, the preview build, and any lease I hold.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:28 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "action": "clear",
+  "label": "eyelids"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:30 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "code": "local removed = {}\nfor _, root in { workspace:FindFirstChild(\"LumenPreview\"), workspace, game:GetService(\"ServerStorage\") } do\n  if root then\n    for _, name in { \"Eyelids_Preview\", \"Eyelids_RoomPreview\", \"EyelidTestRoom\", \"eyelids\" } do\n      local item = root:FindFirstChild(name)\n      if item then\n        table.insert(removed, item:GetFullName())\n        item:Destroy()\n      end\n    end\n  end\nend\nreturn table.concat(removed, \", \")"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:30 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "action": "status"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:33 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","removed":true}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:33 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"Workspace.LumenPreview.Eyelids_Preview"}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:33 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"you":"BehindTheWalls [49ec71]","last_playtest":{"ended_at":"2026-12-13T06:02:22.995Z","ended_s_ago":10,"stopped_by":"this session","tool":"solo_playtest","started_by":"this session","ran_s":156,"yours":true}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:35 AM</sup>
+
+Lobby is clean, and no lease is held there. Doing the same in the game place's edit session, where the other session's work lives.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:35 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "action": "clear",
+  "label": "eyelids"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:38 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "code": "local removed = {}\nlocal preview = workspace:FindFirstChild(\"LumenPreview\")\nif preview then\n  for _, name in { \"Eyelids_Preview\", \"Eyelids_RoomPreview\" } do\n    local item = preview:FindFirstChild(name)\n    if item then\n      table.insert(removed, item:GetFullName())\n      item:Destroy()\n    end\n  end\nend\nreturn {\n  removed = table.concat(removed, \", \"),\n  saferoom = workspace:FindFirstChild(\"Saferoom\") ~= nil,\n  original = game:GetService(\"ServerStorage\"):FindFirstChild(\"Saferoom_Original\") ~= nil,\n  eyelidBackup = game:GetService(\"ServerStorage\"):FindFirstChild(\"Saferoom_EyelidBackup\") ~= nil,\n}"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:38 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","removed":true}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:38 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"removed":"Workspace.LumenPreview.Eyelids_Preview","original":true,"eyelidBackup":false,"saferoom":false}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:40 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:40 AM</sup>
+
+The game-place previews are removed. `Workspace.Saferoom` is still missing there, and only `ServerStorage.Saferoom_Original` remains. Running the repo checks now.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:42 AM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "git status --short; & \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json --output sourcemap.json; if ($?) { \"sourcemap ok\" }; git diff --check -- assets/saferoom src/game/client/Controllers/SaferoomController.luau src/shared/Modules/Config.luau CLAUDE.md AGENTS.md; if ($?) { \"diff-check ok\" }; git diff --no-index --stat -- CLAUDE.md AGENTS.md",
+  "description": "Show worktree status, rebuild sourcemap, check whitespace, compare mirror docs"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:43 AM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__check_luau</code></summary>
+
+```json
+{
+  "paths": [
+    "assets/saferoom/eyelids-v2.luau",
+    "src/game/client/Controllers/SaferoomController.luau",
+    "src/shared/Modules/Config.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:44 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+M .cc-history/2026-12-12_225926_Need-alot-of-frontend-tweaks-and-additio_a9a02760.md
+ M .cc-history/2026-12-13_000647_can-you-make-the-eyelids-look-alot-more-_f5abf05e.md
+ M AGENTS.md
+ M CLAUDE.md
+ M assets/saferoom/README.md
+ M src/client/Modules/MonsterJumpscare.luau
+ M src/game/client/Controllers/HudController.luau
+ M src/game/client/Controllers/MonsterController.luau
+ M src/game/client/Controllers/SaferoomController.luau
+ M src/game/server/Systems/MonsterSystem.luau
+ M src/shared/Modules/Config.luau
+Created sourcemap at sourcemap.json
+sourcemap ok
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'assets/saferoom/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/game/client/Controllers/SaferoomController.luau', LF will be replaced by CRLF the
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:46 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"checked":["assets/saferoom/eyelids-v2.luau","src/game/client/Controllers/SaferoomController.luau","src/shared/Modules/Config.luau"],"errors":0,"warnings":0,"inRequiredModules":{"problems":1,"files":1},"ms":2366}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:49 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:49 AM</sup>
+
+`eyelids-v2.luau` doesn't appear in `git status`, so I'm checking whether git is ignoring it.
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:02:50 AM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "git ls-files assets/saferoom; git check-ignore -v assets/saferoom/eyelids-v2.luau; git log --oneline -3 -- assets/saferoom/eyelids-v2.luau",
+  "description": "Check whether the eyelid recipe is tracked or ignored"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 1:02:50 AM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+assets/saferoom/README.md
+assets/saferoom/eyelids-v2.luau
+assets/saferoom/saferoom-v1.luau
+0995da1 twooks
+4af0f76 Tweaks
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:03:05 AM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 1:03:10 AM</sup>
+
+I've rebuilt the saferoom eyelids so they look and move much more like real ones. The new version works in previews and a test playtest, but it isn't in the actual saferoom yet: `Workspace.Saferoom` has gone missing from the game place.
+
+**How they look now**
+- **Socket:** each eye sits in a mound of the room's flesh that blends into the wall and folds over the upper lid. The old lids were two plain spheres.
+- **Lids:** real lids with a thick rounded edge, an almond-shaped opening and a tear duct in the inner corner. They're skin-coloured; the flesh texture made them look like intestine.
+- **Lashes:** a long, curved upper row and a short, sparse lower row.
+- **Closing:** the lids close exactly onto their seam with the corners staying put, at any eye size.
+
+**How they move now** (settings are in `Config.Saferoom.Eyes`)
+- Blinks shut quickly, hold for a moment and open more slowly. About one in five stops partway, and the lower lid lags behind.
+- The upper lid follows where the eye looks: it drops when the eye looks down and lifts when it looks up.
+- Each eye rests slightly hooded by its own amount and trembles a little. The eyes widen when you come within 9 studs.
+
+**What I tested**
+- **Game-place previews:** in edit mode, open, half-closed, closed and looking-down poses all look right at every eye size.
+- **Lobby test playtest:** I used the lobby Studio because another session kept the game place busy. In a test room of 6 eyes:
+  - Blinks went fully shut, and I also saw a partial blink and a double blink.
+  - The eye above the camera dropped its upper lid about 15°, and the eye below raised it about 5°.
+  - Moving the camera close lifted the lids about 7°.
+  - There were no errors.
+  - The sockets showed up white there because the lobby can't load the flesh texture. The game-place previews show them in flesh.
+- **Repo checks:** the sourcemap builds, whitespace checks are clean and the type check finds no errors. I removed the test room and previews from both places.
+
+**Still to do**
+- The new meshes are uploaded: Lids 134525269855476, Lashes 123738443825879 and Socket 96155498256254.
+- The recipe that installs them, [eyelids-v2.luau](assets/saferoom/eyelids-v2.luau), hasn't been run on the real room because the room is gone. Only the untouched copy, `ServerStorage.Saferoom_Original`, is left. I don't know what removed it, perhaps another session or a collaborator, so I didn't restore it myself.
+- Until the recipe runs, the room's eyes keep the old sphere lids. The new code still animates those the old way.
+
+**Worth knowing**
+- The tear duct sits on the same side of every eye.
+- The lashes and tear duct are easy to remove or resize if they look like too much.
+- Another session's commits ("twooks", "Tweaks") already included `eyelids-v2.luau`. The changes to [SaferoomController.luau](src/game/client/Controllers/SaferoomController.luau), [Config.luau](src/shared/Modules/Config.luau), the saferoom README, `CLAUDE.md` and `AGENTS.md` are not committed.
+
+Do you want me to rebuild `Workspace.Saferoom` in the game place from `ServerStorage.Saferoom_Original` with the saferoom-v1 recipe, then put the new eyelids on its eyes?
 
 
 ---

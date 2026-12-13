@@ -2453,6 +2453,7 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 	local first = monster.spots[1]
 	model:PivotTo(frame(first.glass - first.normal * settings.Tv.Depth, first.normal, UP))
 	model.Parent = monstersFolder()
+	armGrab(monster)
 	setState(monster, HIDDEN, nil)
 	return monster
 end

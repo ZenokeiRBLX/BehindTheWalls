@@ -55,12 +55,21 @@ type Lamp = {
 	seed: number,
 }
 
+type LidBone = {
+	bone: Bone,
+	upper: boolean,
+	fraction: number,
+}
+
 type Eye = {
 	model: Model,
 	ball: BasePart,
 	socket: BasePart?,
 	upper: BasePart?,
 	lower: BasePart?,
+	lids: BasePart?,
+	lashes: BasePart?,
+	lidBones: { LidBone },
 	glint: Light?,
 	glintBase: number,
 	wall: any?,
@@ -75,11 +84,21 @@ type Eye = {
 	socketRest: CFrame,
 	upperRest: CFrame,
 	lowerRest: CFrame,
+	lidsRest: CFrame,
+	lashesRest: CFrame,
+	upperClose: number,
+	lowerClose: number,
+	aperture: number,
+	widen: number,
+	lastUpper: number,
+	lastLower: number,
+	seed: number,
 	look: Vector3,
 	saccade: Vector2,
 	saccadeTarget: Vector2,
 	nextSaccadeAt: number,
 	blinkStart: number,
+	blinkDepth: number,
 	nextBlinkAt: number,
 	doubleBlink: boolean,
 	waveDone: boolean,
@@ -159,6 +178,7 @@ local SCREEN = SETTINGS.Screen
 local COUCH = SETTINGS.Couch
 local LAMP = SETTINGS.Lamp
 local EYES = SETTINGS.Eyes
+local LIDS = EYES.Lids
 local BROKEN = SETTINGS.Broken
 local AUDIO = SETTINGS.Audio
 local TRANSIT = SETTINGS.Transit
@@ -444,6 +464,33 @@ local function bindEye(model: Model, stamp: number): Eye?
 	local socket = model:FindFirstChild("Socket")
 	local upper = model:FindFirstChild("UpperLid")
 	local lower = model:FindFirstChild("LowerLid")
+	local lidsPart = model:FindFirstChild("Lids")
+	local lashesPart = model:FindFirstChild("Lashes")
+	local lids = if lidsPart and lidsPart:IsA("BasePart") then lidsPart else nil
+	local lashes = if lashesPart and lashesPart:IsA("BasePart") then lashesPart else nil
+	local steps = model:GetAttribute("LidSteps")
+	local stepCount = if type(steps) == "number" and steps > 0 then steps else 3
+	local lidBones: { LidBone } = {}
+	local rigged: { BasePart } = {}
+	if lids then
+		table.insert(rigged, lids)
+	end
+	if lashes then
+		table.insert(rigged, lashes)
+	end
+	for _, part in rigged do
+		for _, child in part:GetChildren() do
+			if child:IsA("Bone") then
+				local half, step = string.match(child.Name, "^Lid([UL])(%d+)$")
+				local index = tonumber(step)
+				if half and index then
+					table.insert(lidBones, { bone = child, upper = half == "U", fraction = index / stepCount })
+				end
+			end
+		end
+	end
+	local upperDegrees = model:GetAttribute("UpperLidDegrees")
+	local lowerDegrees = model:GetAttribute("LowerLidDegrees")
 	local glintAnchor = ball:FindFirstChild("Glint")
 	local glint = if glintAnchor then glintAnchor:FindFirstChildOfClass("PointLight") else nil
 	local glintBase = if glint then glint:GetAttribute("BaseBrightness") else nil
@@ -461,6 +508,9 @@ local function bindEye(model: Model, stamp: number): Eye?
 		socket = if socket and socket:IsA("BasePart") then socket else nil,
 		upper = if upper and upper:IsA("BasePart") then upper else nil,
 		lower = if lower and lower:IsA("BasePart") then lower else nil,
+		lids = lids,
+		lashes = lashes,
+		lidBones = lidBones,
 		glint = glint,
 		glintBase = if type(glintBase) == "number" then glintBase elseif glint then glint.Brightness else 0,
 		wall = nil,
@@ -475,11 +525,21 @@ local function bindEye(model: Model, stamp: number): Eye?
 		socketRest = if socket and socket:IsA("BasePart") then rest:ToObjectSpace(socket.CFrame) else CFrame.identity,
 		upperRest = if upper and upper:IsA("BasePart") then rest:ToObjectSpace(upper.CFrame) else CFrame.identity,
 		lowerRest = if lower and lower:IsA("BasePart") then rest:ToObjectSpace(lower.CFrame) else CFrame.identity,
+		lidsRest = if lids then rest:ToObjectSpace(lids.CFrame) else CFrame.identity,
+		lashesRest = if lashes then rest:ToObjectSpace(lashes.CFrame) else CFrame.identity,
+		upperClose = math.rad(if type(upperDegrees) == "number" then upperDegrees else EYES.UpperLidDegrees),
+		lowerClose = math.rad(if type(lowerDegrees) == "number" then lowerDegrees else EYES.LowerLidDegrees),
+		aperture = between(LIDS.Aperture),
+		widen = 0,
+		lastUpper = math.huge,
+		lastLower = math.huge,
+		seed = rng:NextNumber(0, 1000),
 		look = rest.LookVector,
 		saccade = Vector2.zero,
 		saccadeTarget = Vector2.zero,
 		nextSaccadeAt = now + between(EYES.SaccadeInterval),
 		blinkStart = -math.huge,
+		blinkDepth = 1,
 		nextBlinkAt = now + between(EYES.BlinkInterval),
 		doubleBlink = false,
 		waveDone = true,
@@ -540,13 +600,26 @@ local function restEyes(room: Room)
 	for _, eye in room.eyes do
 		table.insert(parts, eye.ball)
 		table.insert(frames, eye.rest * eye.correction)
-		for _, pair in { { eye.socket, eye.socketRest }, { eye.upper, eye.upperRest }, { eye.lower, eye.lowerRest } } do
+		for _, pair in
+			{
+				{ eye.socket, eye.socketRest },
+				{ eye.upper, eye.upperRest },
+				{ eye.lower, eye.lowerRest },
+				{ eye.lids, eye.lidsRest },
+				{ eye.lashes, eye.lashesRest },
+			}
+		do
 			local part = pair[1] :: BasePart?
 			if part then
 				table.insert(parts, part)
 				table.insert(frames, eye.rest * (pair[2] :: CFrame))
 			end
 		end
+		for _, entry in eye.lidBones do
+			entry.bone.Transform = CFrame.identity
+		end
+		eye.lastUpper = math.huge
+		eye.lastLower = math.huge
 		if eye.glint then
 			eye.glint.Brightness = eye.glintBase
 		end
@@ -733,6 +806,52 @@ local function updateBroken(broken: Broken, now: number, camera: Vector3)
 	end
 end
 
+local function blinkCurve(u: number): number
+	if u < 0 or u >= 1 then
+		return 0
+	end
+	local close = EYES.BlinkClose
+	local hold = EYES.BlinkHold
+	if u < close then
+		local s = u / close
+		return s * s * (3 - 2 * s)
+	end
+	if u < close + hold then
+		return 1
+	end
+	return (1 - (u - close - hold) / (1 - close - hold)) ^ EYES.BlinkOpenPower
+end
+
+local function startBlink(eye: Eye, now: number, full: boolean)
+	eye.blinkStart = now
+	eye.blinkDepth = if not full and rng:NextNumber() < EYES.PartialBlinkChance then between(EYES.PartialBlinkDepth) else 1
+end
+
+local function updateLids(eye: Eye, base: CFrame, look: Vector3, closed: number, now: number, dt: number, distance: number)
+	local gaze = base:VectorToObjectSpace(look)
+	local pitch = math.asin(math.clamp(gaze.Y, -1, 1))
+	local widenTarget = math.clamp(1 - distance / LIDS.WidenDistance, 0, 1)
+	eye.widen += (widenTarget - eye.widen) * (1 - math.exp(-LIDS.WidenSmoothing * dt))
+	local open = 1 - closed
+	local raise = math.rad(LIDS.UpperRaiseDegrees)
+	local widen = math.rad(LIDS.WidenDegrees) * eye.widen
+	local tremor = math.rad(LIDS.TremorDegrees) * math.noise(now * LIDS.TremorSpeed, eye.seed, 0.5)
+	local upperGaze = math.clamp(-pitch * LIDS.UpperFollow, -raise, math.rad(LIDS.UpperDropDegrees))
+	local upper = eye.upperClose * (eye.aperture + (1 - eye.aperture) * closed) + (upperGaze + tremor - widen) * open
+	upper = math.clamp(upper, -raise - math.rad(LIDS.WidenDegrees), eye.upperClose)
+	local lowerDrop = math.rad(LIDS.LowerDropDegrees)
+	local lowerGaze = math.clamp(pitch * LIDS.LowerFollow, -lowerDrop, math.rad(LIDS.LowerRaiseDegrees))
+	local lower = math.clamp(eye.lowerClose * closed ^ LIDS.LowerLag + lowerGaze * open, -lowerDrop, eye.lowerClose)
+	if math.abs(upper - eye.lastUpper) < LIDS.Epsilon and math.abs(lower - eye.lastLower) < LIDS.Epsilon then
+		return
+	end
+	eye.lastUpper = upper
+	eye.lastLower = lower
+	for _, entry in eye.lidBones do
+		entry.bone.Transform = CFrame.Angles(if entry.upper then -upper * entry.fraction else lower * entry.fraction, 0, 0)
+	end
+end
+
 local function eyeFrames(eye: Eye, room: Room, now: number, dt: number, stamp: number, camera: Vector3, parts: { BasePart }, frames: { CFrame })
 	local base = eye.rest
 	if eye.wall then
@@ -764,11 +883,11 @@ local function eyeFrames(eye: Eye, room: Room, now: number, dt: number, stamp: n
 	local wave = room.waveStart
 	if wave and not eye.waveDone and now >= wave + (center - room.waveOrigin).Magnitude / EYES.WaveSpeed then
 		eye.waveDone = true
-		eye.blinkStart = now
+		startBlink(eye, now, true)
 		eye.nextBlinkAt = now + between(EYES.BlinkInterval)
 	end
 	if now >= eye.nextBlinkAt then
-		eye.blinkStart = now
+		startBlink(eye, now, eye.doubleBlink)
 		if not eye.doubleBlink and rng:NextNumber() < EYES.DoubleBlinkChance then
 			eye.doubleBlink = true
 			eye.nextBlinkAt = now + EYES.BlinkSeconds * 1.6
@@ -777,8 +896,7 @@ local function eyeFrames(eye: Eye, room: Room, now: number, dt: number, stamp: n
 			eye.nextBlinkAt = now + between(EYES.BlinkInterval)
 		end
 	end
-	local u = (now - eye.blinkStart) / EYES.BlinkSeconds
-	local closed = if u >= 0 and u < 1 then math.sin(math.pi * u) ^ 0.7 else 0
+	local closed = blinkCurve((now - eye.blinkStart) / EYES.BlinkSeconds) * eye.blinkDepth
 	local lookFrame = CFrame.lookAt(center, center + eye.look, base.UpVector) * CFrame.Angles(math.rad(eye.saccade.Y), math.rad(eye.saccade.X), 0)
 	table.insert(parts, eye.ball)
 	table.insert(frames, lookFrame * eye.correction)
@@ -786,13 +904,23 @@ local function eyeFrames(eye: Eye, room: Room, now: number, dt: number, stamp: n
 		table.insert(parts, eye.socket)
 		table.insert(frames, base * eye.socketRest)
 	end
-	if eye.upper then
-		table.insert(parts, eye.upper)
-		table.insert(frames, base * CFrame.Angles(-math.rad(EYES.UpperLidDegrees) * closed, 0, 0) * eye.upperRest)
-	end
-	if eye.lower then
-		table.insert(parts, eye.lower)
-		table.insert(frames, base * CFrame.Angles(math.rad(EYES.LowerLidDegrees) * closed, 0, 0) * eye.lowerRest)
+	if eye.lids then
+		table.insert(parts, eye.lids)
+		table.insert(frames, base * eye.lidsRest)
+		if eye.lashes then
+			table.insert(parts, eye.lashes)
+			table.insert(frames, base * eye.lashesRest)
+		end
+		updateLids(eye, base, lookFrame.LookVector, closed, now, dt, toCamera.Magnitude)
+	else
+		if eye.upper then
+			table.insert(parts, eye.upper)
+			table.insert(frames, base * CFrame.Angles(-math.rad(EYES.UpperLidDegrees) * closed, 0, 0) * eye.upperRest)
+		end
+		if eye.lower then
+			table.insert(parts, eye.lower)
+			table.insert(frames, base * CFrame.Angles(math.rad(EYES.LowerLidDegrees) * closed, 0, 0) * eye.lowerRest)
+		end
 	end
 	if eye.glint then
 		eye.glint.Brightness = eye.glintBase * (1 - closed)

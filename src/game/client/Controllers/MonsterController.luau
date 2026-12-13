@@ -1004,7 +1004,8 @@ local function collapse(view: View, meshCFrame: CFrame)
 	if not warp then
 		return
 	end
-	local glass = warp.glass
+	local act = view.act
+	local glass = if act and act.funnel then act.funnel else warp.glass
 	local normal = warp.normal
 	local depth = view.settings.Warp.CollapseDepth
 	local frames = view.frames
@@ -2258,6 +2259,14 @@ local function startJumpscare(view: View)
 	local glass = view.model:GetAttribute(SETTINGS.TvGlassAttribute)
 	local normal = view.model:GetAttribute(SETTINGS.TvNormalAttribute)
 	local atTv = caughtAtTv(view) and typeof(glass) == "Vector3" and typeof(normal) == "Vector3"
+	local frame: Vector2? = nil
+	if atTv then
+		local tv = findTv(glass, view.settings.Warp.SurgeDistance)
+		local glassPart = if tv then tv:FindFirstChild(SETTINGS.TvGlassName) else nil
+		if glassPart and glassPart:IsA("BasePart") then
+			frame = Vector2.new(glassPart.Size.X, glassPart.Size.Y) / 2
+		end
+	end
 	local started = MonsterJumpscare.start({
 		mesh = view.mesh,
 		root = view.root,
@@ -2268,6 +2277,7 @@ local function startJumpscare(view: View)
 		audio = view.settings.Audio,
 		glass = if atTv then glass else nil,
 		normal = if atTv then normal else nil,
+		frame = frame,
 	}, if atTv then TV_KIND else "Ground")
 	if not started then
 		return

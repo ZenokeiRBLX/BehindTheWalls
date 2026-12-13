@@ -19,6 +19,7 @@ local EPSILON = 0.001
 local SNAP_FRAMES = 3
 local SOUND_LIFETIME = 12
 local UP = Vector3.yAxis
+local STAGE_ANGLES = { 0, 30, -30, 60, -60, 95, -95, 135, -135, 180 }
 
 export type Act = {
 	root: CFrame?,
@@ -30,6 +31,7 @@ export type Act = {
 	grip: number,
 	shake: CFrame?,
 	pitchLimit: { number }?,
+	funnel: Vector3?,
 }
 
 export type Subject = {
@@ -42,6 +44,7 @@ export type Subject = {
 	audio: { [string]: any },
 	glass: Vector3?,
 	normal: Vector3?,
+	frame: Vector2?,
 }
 
 type Key = { any }
@@ -68,7 +71,8 @@ type Scene = {
 	anchor: Vector3,
 	toward: Vector3,
 	rootFrame: CFrame,
-	depth: number,
+	out: number,
+	lastOut: number,
 	focus: Vector3?,
 	view: CFrame,
 	fieldOfView: number,
@@ -329,6 +333,10 @@ end
 local function handTargets(current: Scene, t: number): { [number]: Vector3 }
 	local hands = SETTINGS.Hands
 	local view = current.view
+	local plan = current.plan
+	local subject = current.subject
+	local glass = subject.glass
+	local normal = subject.normal
 	local targets: { [number]: Vector3 } = {}
 	for _, side in { 1, -1 } do
 		local tremble = Vector3.new(
@@ -336,9 +344,40 @@ local function handTargets(current: Scene, t: number): { [number]: Vector3 }
 			math.noise(t * hands.TrembleSpeed, side * 5.7, current.seed),
 			math.noise(t * hands.TrembleSpeed, side * 7.3, current.seed)
 		) * hands.Tremble
-		targets[side] = view * (Vector3.new(-side * hands.Spread, -hands.Drop, -hands.Forward) + tremble)
+		local lens = view * (Vector3.new(-side * hands.Spread, -hands.Drop, -hands.Forward) + tremble)
+		if current.kind == TV_KIND and glass and normal then
+			local grip = plan.Grip
+			local frame = subject.frame or Vector2.new(grip.DefaultFrame[1], grip.DefaultFrame[2])
+			local right = normal:Cross(UP)
+			local edge = glass + right * side * (frame.X + grip.Overhang) + UP * frame.Y * grip.Height + normal * grip.Lift
+			targets[side] = (edge + view:VectorToWorldSpace(tremble)):Lerp(lens, channel(plan, "Reach", t, 0))
+		else
+			targets[side] = lens
+		end
 	end
 	return targets
+end
+
+local function openDirection(origin: Vector3, preferred: Vector3, ignore: { Instance }, reach: number): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	local best = preferred
+	local bestClear = -1
+	for _, degrees in STAGE_ANGLES do
+		local direction = CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(preferred)
+		local hit = Workspace:Raycast(origin, direction * reach, params)
+		local clear = if hit then hit.Distance else reach
+		if clear >= reach then
+			return direction
+		end
+		if clear > bestClear then
+			best = direction
+			bestClear = clear
+		end
+	end
+	return best
 end
 
 function MonsterJumpscare.isActive(): boolean
@@ -365,19 +404,29 @@ function MonsterJumpscare.start(subject: Subject, kind: string): boolean
 	local plan = if useTv then SETTINGS.Tv else SETTINGS.Ground
 	local rootFrame = subject.root.CFrame
 	local toward = flat(rootFrame.Position - anchor) or flat(-rootFrame.LookVector) or -Vector3.zAxis
-	local depth = 0
+	local character = Players.LocalPlayer.Character
+	local out = 0
+	local lastOut = 0
 	if useTv and glass and normal then
 		local ahead = (anchor - glass):Dot(normal)
-		depth = math.clamp(ahead - plan.FaceLead - plan.FaceGap, plan.DepthRange[1], plan.DepthRange[2])
-		local position = glass + normal * depth
+		out = math.clamp(ahead - plan.FaceGap, plan.OutRange[1], plan.OutRange[2])
+		lastOut = out * channel(plan, "Emerge", 0, 1) - channel(plan, "Retreat", 0, 0)
+		local position = glass + normal * (lastOut - plan.FaceLead) + UP * (plan.Rise - plan.FaceHeight)
 		rootFrame = CFrame.lookAt(position, position + normal, UP)
 	else
+		local ignore: { Instance } = { subject.mesh }
+		if character then
+			table.insert(ignore, character)
+		end
+		if subject.root.Parent then
+			table.insert(ignore, subject.root.Parent)
+		end
+		toward = openDirection(anchor, toward, ignore, plan.Clearance)
 		local distance = math.max((Vector3.new(rootFrame.X, anchor.Y, rootFrame.Z) - anchor).Magnitude, plan.MinDistance)
 		local position = Vector3.new(anchor.X, rootFrame.Y, anchor.Z) + toward * distance
 		rootFrame = CFrame.lookAt(position, position - toward, UP)
 	end
 	local body: { BasePart } = {}
-	local character = Players.LocalPlayer.Character
 	if character then
 		for _, descendant in character:GetDescendants() do
 			if descendant:IsA("BasePart") then
@@ -394,7 +443,8 @@ function MonsterJumpscare.start(subject: Subject, kind: string): boolean
 		anchor = anchor,
 		toward = toward,
 		rootFrame = rootFrame,
-		depth = depth,
+		out = out,
+		lastOut = lastOut,
 		focus = nil,
 		view = eye,
 		fieldOfView = camera.FieldOfView,
@@ -414,12 +464,13 @@ function MonsterJumpscare.direct(_: number): Act?
 		return nil
 	end
 	local plan = current.plan
-	local subject = current.subject
 	local t = os.clock() - current.started
 	local act = current.act
-	if current.kind == TV_KIND and subject.glass and subject.normal then
-		local position = subject.glass + subject.normal * (current.depth - channel(plan, "Retreat", t, 0))
-		current.rootFrame = CFrame.lookAt(position, position + subject.normal, UP)
+	local glass = current.subject.glass
+	local normal = current.subject.normal
+	if current.kind == TV_KIND and glass and normal then
+		local offset = current.rootFrame.Position - glass
+		act.funnel = glass + offset - normal * offset:Dot(normal)
 	end
 	act.root = current.rootFrame
 	act.rear = channel(plan, "Rear", t, 0)
@@ -474,7 +525,15 @@ function MonsterJumpscare.shoot(dt: number)
 	local staticFloor = 0
 	local glass = subject.glass
 	local normal = subject.normal
+	local rootAlpha = if snap then 1 else 1 - math.exp(-SETTINGS.RootSmoothing * dt)
 	if current.kind == TV_KIND and glass and normal then
+		local out = current.out * channel(plan, "Emerge", t, 1) - channel(plan, "Retreat", t, 0)
+		if out >= plan.MinOut then
+			current.rootFrame += (glass + normal * out + UP * plan.Rise - actual) * rootAlpha
+		else
+			current.rootFrame += normal * (out - current.lastOut)
+		end
+		current.lastOut = out
 		local away = current.anchor - focus
 		local line = if away.Magnitude > EPSILON then away.Unit else normal
 		line = line:Lerp(normal, channel(plan, "Square", t, 0))
@@ -489,8 +548,7 @@ function MonsterJumpscare.shoot(dt: number)
 		end
 	else
 		local wanted = current.anchor + current.toward * channel(plan, "Distance", t, 3) + UP * channel(plan, "Rise", t, 0)
-		local alpha = if snap then 1 else 1 - math.exp(-SETTINGS.RootSmoothing * dt)
-		current.rootFrame += (wanted - actual) * alpha
+		current.rootFrame += (wanted - actual) * rootAlpha
 	end
 	local look = if (target - position).Magnitude > EPSILON then CFrame.lookAt(position, target) else current.view
 	local rotation = current.eye.Rotation:Lerp(look.Rotation, channel(plan, "Turn", t, 1))
