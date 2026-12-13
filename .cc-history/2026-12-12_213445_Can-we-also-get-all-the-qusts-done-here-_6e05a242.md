@@ -6,8 +6,8 @@
 | **Session ID** | `6e05a242-f4ec-4012-9427-04bf0f6c3ab3` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/12/2026, 9:34:45 PM |
-| **Last Updated** | 12/12/2026, 9:45:04 PM |
-| **Messages** | 161 |
+| **Last Updated** | 12/12/2026, 9:45:16 PM |
+| **Messages** | 164 |
 
 ---
 
@@ -3165,6 +3165,58 @@ function Noise.target(speed: number, wading: boolean): number
 	local value: number
 	if speed <= walk then
 		value = SETTINGS.WalkLoudness * (speed - idle) / math.max(walk - i
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:11 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:12 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "grep -n \"LureLoudness\\|HearRange\\|HearMinimum\\|HearThroughWalls\" src/shared/Modules/Config.luau src/game/server/Systems/MonsterSystem.luau | head; grep -n \"noiseStates\\[\" src/game/server/Systems/MonsterSystem.luau; sed -n 1353,1370p src/game/server/Systems/MonsterSystem.luau; grep -n \"Noise\\.\\|noise\" src/game/client/Controllers/HudController.luau | head -20"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:12 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+src/shared/Modules/Config.luau:1628:				HearRange = 80,
+src/shared/Modules/Config.luau:1629:				HearThroughWalls = 0.55,
+src/shared/Modules/Config.luau:1630:				HearMinimum = 0.08,
+src/shared/Modules/Config.luau:1633:				LureLoudness = 0.8,
+src/game/server/Systems/MonsterSystem.luau:489:		if loudness < senses.HearMinimum then
+src/game/server/Systems/MonsterSystem.luau:492:		local reach = Noise.hearDistance(loudness, senses.HearRange)
+src/game/server/Systems/MonsterSystem.luau:498:			reach *= senses.HearThroughWalls
+src/game/server/Systems/MonsterSystem.luau:1081:			if loudnessOf(victim.player) >= senses.LureLoudness then
+419:	local state = noiseStates[player]
+1360:		local state = noiseStates[player]
+1363:			noiseStates[player] = state
+1556:	noiseStates[player] = nil
+1595:		noiseStates[player] = nil
+local function updateNoise(dt: number, now: number)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild(R
 ...(truncated)
 ```
 
