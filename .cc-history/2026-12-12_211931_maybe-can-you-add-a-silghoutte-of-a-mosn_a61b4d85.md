@@ -6,8 +6,8 @@
 | **Session ID** | `a61b4d85-3a64-4175-9c2e-d229b141a316` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/12/2026, 9:19:31 PM |
-| **Last Updated** | 12/12/2026, 10:39:51 PM |
-| **Messages** | 547 |
+| **Last Updated** | 12/12/2026, 10:53:11 PM |
+| **Messages** | 578 |
 
 ---
 
@@ -8895,6 +8895,508 @@ I couldn't finish testing the flashlight change with two players, so it's still 
 - **To test the flashlight yourself:** start a 2-player test, take the flashlight out on one player, and shine it at the other up close. Your own beam should ease down to about a quarter brightness on them at point-blank, back to full by 40 studs. If it's still too bright, lower `Config.Flashlight.Local.PlayerDim.Scale`.
 
 The moon monsters and the steam were both checked in the lobby, and the lobby place still needs saving or publishing in Studio to keep them.
+
+
+---
+
+## User <sup>12/12/2026, 10:50:51 PM</sup>
+
+can you make them a bit bigger
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:03 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:03 PM</sup>
+
+I'm taking "them" as the two moon monsters and making each about 25% bigger.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:07 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\ndef edit(p, pairs):\n    s = open(p, encoding='utf-8', newline='').read()\n    for old, new in pairs:\n        assert s.count(old) == 1, (p, old, s.count(old))\n        s = s.replace(old, new)\n    open(p, 'w', encoding='utf-8', newline='').write(s)\nedit('assets/lobby-horror/lobby-horror.luau', [\n    ('MoonWatcher = { scale = 1.8,', 'MoonWatcher = { scale = 2.25,'),\n    ('\t\tscale = 0.7,\\n', '\t\tscale = 0.9,\\n') if '\\t\\tscale = 0.7,\\n' in open('assets/lobby-horror/lobby-horror.luau', encoding='utf-8', newline='').read() else ('\t\tscale = 0.7,\\r\\n', '\t\tscale = 0.9,\\r\\n'),\n])\nedit('assets/lobby-horror/README.md', [\n    ('| `MoonWatcher` | `Boiled_One` | 1.8 |', '| `MoonWatcher` | `Boiled_One` | 2.25 |'),\n    ('| `MoonCrawler` | `Father Fester` | 0.7 times its base scale (0.05), so 0.035 |', '| `MoonCrawler` | `Father Fester` | 0.9 times its base scale (0.05), so 0.045 |'),\n])\nprint('ok')\nEOF\ngrep -n \"scale = \" assets/lobby-horror/lobby-horror.luau | head",
+  "description": "Make both moon monsters about 25% bigger"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:51:08 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+ok
+52:	FatherFester = { scale = 1.7, spot = Vector3.new(2, 40, -212), facesAway = true, pitch = -40 },
+53:	BoiledOne = { scale = 1.6, spot = Vector3.new(-58, 33, -203), facesAway = false, pitch = 0 },
+54:	Locust = { scale = 1, spot = Vector3.new(52, 30, -188), facesAway = false, pitch = 0 },
+81:	MoonWatcher = { scale = 2.25, distance = 320, offset = Vector3.new(0, -27, 0), turn = 0, clips = {} },
+83:		scale = 0.9,
+568:				scale = child:GetScale(),
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:10 PM</sup>
+
+Rebuilding the two rigs in the lobby Studio at the new sizes.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:11 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "label": "lobby-horror",
+  "paths": [
+    "c:/Users/donte/Documents/BehindTheWalls/assets/lobby-horror/lobby-horror.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:12 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "action": "status"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:51:12 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview[\"lobby-horror\"]","roots":["game.Workspace.LumenPreview[\"lobby-horror\"][\"lobby-horror\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:51:12 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"status","running":false,"roles":["edit"],"last_playtest":{"ended_at":"2026-12-13T03:48:46.015Z","ended_s_ago":146,"stopped_by":"BehindTheWalls [118111]","tool":"playtest_scenario","started_by":"BehindTheWalls [118111]","ran_s":40,"yours":false}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:16 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "undo": "Enlarge moon monsters",
+  "code": "local recipe = require(workspace.LumenPreview[\"lobby-horror\"][\"lobby-horror\"])\nlocal report = game:GetService(\"HttpService\"):JSONDecode(recipe(\"moon\"))\nlocal out = {}\nfor _, name in { \"MoonWatcher\", \"MoonCrawler\" } do\n\tlocal m = report.monsters[name]\n\tout[name] = m and { scale = m.scale, size = m.size }\nend\nreturn out"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:51:16 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"MoonWatcher":{"scale":2.25,"size":"41.83238983154297, 71.98184204101562, 14.444594383239746"},"MoonCrawler":{"scale":0.04500000178813934,"size":"28.983449935913086, 12.681839942932129, 33.26356506347656"}},"undo":{"step":"MCP: Enlarge moon monsters","state":"committed"}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:21 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:21 PM</sup>
+
+Both rigs are rebuilt at the bigger sizes. At the new size, Father Fester's widest circle would push his body past the moon's edge, so I'm pulling his circling path in slightly.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:23 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\np = 'src/shared/Modules/Config.luau'\ns = open(p, encoding='utf-8', newline='').read()\nold = 'OrbitRadius = { 28, 40 },'\nassert s.count(old) == 1\ns = s.replace(old, 'OrbitRadius = { 25, 35 },')\nopen(p, 'w', encoding='utf-8', newline='').write(s)\nprint('ok')\nEOF",
+  "description": "Tighten Father Fester's moon orbit for his larger size"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:24 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "action": "acquire",
+  "purpose": "Check bigger moon monsters in a lobby playtest",
+  "ttl_s": 300
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:51:24 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+ok
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:51:24 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":true,"lease":{"held_by":"BehindTheWalls [1a6a85]","purpose":"Check bigger moon monsters in a lobby playtest","expires_in_s":300,"yours":true},"you":"BehindTheWalls [1a6a85]"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:27 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__verify_sync</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "paths": [
+    "src/shared/Modules/Config.luau"
+  ],
+  "wait_s": 15
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:51:27 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"all_in_sync":true,"next_playtest":"current","sourcemap":{"origin":"rojo","path":"c:\\Users\\donte\\Documents\\BehindTheWalls\\default.project.json","age_s":16,"scripts":82},"checked":1,"waited_s":0,"peers":{"edit":{"in_sync":1,"stale":0,"missing_in_studio":0}},"staging":{"rojo":"connected","project":"BehindTheWalls","refreshed_s":3,"loader":"ok","overlay":{"replace":2,"remove":0,"add":0},"staged_changes":2,"deployed":0,"staged":1,"missing":0,"deleted":0},"hint":"1 script is staged, so the next playtest runs them through Rojo Team Create's loader without a Deploy, while edit Source keeps the deployed code."}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:51:36 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__playtest_scenario</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "keep_running": true,
+  "ready": false,
+  "stop_on_failure": false,
+  "steps": [
+    {
+      "wait": 9
+    },
+    {
+      "click": {
+        "x": 1200,
+        "y": 600
+      }
+    },
+    {
+      "wait": 4
+    },
+    {
+      "click": {
+        "x": 1200,
+        "y": 600
+      }
+    },
+    {
+      "wait": 4
+    },
+    {
+      "click": {
+        "x": 1200,
+        "y": 600
+      }
+    },
+    {
+      "wait": 4
+    },
+    {
+      "run": "local Config = require(game.ReplicatedStorage.Shared.Modules.Config)\nlocal moon = Config.Lobby.Monsters.Moon\nmoon.Gap = { 1, 2 }\nmoon.Flicker.Off = { 0.05, 0.1 }\nmoon.Flicker.On = { 6, 8 }\nmoon.Flicker.Strength = { 1, 1 }\nConfig.Lobby.Moon.Silhouette.Opacity = 1.6\nlocal cam = workspace.CurrentCamera\nlocal dir = game:GetService('Lighting'):GetMoonDirection()\nlocal eye = Vector3.new(-2, 3, 46)\ncam.CameraType = Enum.CameraType.Scriptable\ncam.CFrame = CFrame.lookAt(eye, eye + dir)\ncam.FieldOfView = 30\nreturn true",
+      "peer": "client-1",
+      "vm": "game"
+    },
+    {
+      "wait_for": "local c = require(game.Players.LocalPlayer.PlayerScripts.Client.Controllers.LobbyMonstersController) return (c.getMoonVeil(workspace.LobbyMonsters.MoonWatcher) or 1) < 0.5",
+      "peer": "client-1",
+      "vm": "game",
+      "timeout_s": 70,
+      "interval_ms": 100,
+      "label": "watcher"
+    },
+    {
+      "wait": 7
+    },
+    {
+      "screenshot": {
+        "label": "watcher",
+        "crop": [
+          880,
+          60,
+          800,
+          800
+        ]
+      }
+    },
+    {
+      "wait_for": "local c = require(game.Players.LocalPlayer.PlayerScripts.Client.Controllers.LobbyMonstersController) return (c.getMoonVeil(workspace.LobbyMonsters.MoonCrawler) or 1) < 0.5",
+      "peer": "client-1",
+      "vm": "game",
+      "timeout_s": 70,
+      "interval_ms": 100,
+      "label": "crawler"
+    },
+    {
+      "wait": 4
+    },
+    {
+      "screenshot": {
+        "label": "crawler",
+        "crop":
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:52:53 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\a61b4d85-3a64-4175-9c2e-d229b141a316\tool-results\mcp-lumen-blob-1797133973159-ualuqa.png]
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\a61b4d85-3a64-4175-9c2e-d229b141a316\tool-results\mcp-lumen-blob-1797133973160-k9tfz7.png]
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\a61b4d85-3a64-4175-9c2e-d229b141a316\tool-results\mcp-lumen-blob-1797133973160-k7l5tt.png]
+{"ok":true,"steps":[{"index":1,"kind":"wait","ok":true,"ms_offset":7822,"duration_ms":9007},{"index":2,"kind":"click","ok":true,"ms_offset":16860,"duration_ms":299,"value":{"x":1200,"y":600}},{"index":3,"kind":"wait","ok":true,"ms_offset":17159,"duration_ms":4005},{"index":4,"kind":"click","ok":true,"ms_offset":21183,"duration_ms":259,"value":{"x":1200,"y":600}},{"index":5,"kind":"wait","ok":true,"ms_offset":21442,"duration_ms":4006},{"index":6,"kind":"click"
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:52:58 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:52:58 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:52:58 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "action": "stop"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:52:59 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git diff --check -- assets/lobby-horror src/shared/Modules/Config.luau && git status --short -- assets/lobby-horror src/shared/Modules/Config.luau"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:53:03 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"stop","message":"Playtest stopped."}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:53:03 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+warning: in the working copy of 'assets/lobby-horror/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'assets/lobby-horror/lobby-horror.luau', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/shared/Modules/Config.luau', LF will be replaced by CRLF the next time Git touches it
+ M assets/lobby-horror/README.md
+ M assets/lobby-horror/lobby-horror.luau
+ M src/shared/Modules/Config.luau
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:53:06 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "action": "release"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:53:06 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"released":true}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:53:11 PM</sup>
+
+I made both moon monsters about 25% bigger and checked them in a lobby playtest. The Boiled One now rises a bit higher out of the rocks, and Father Fester is easier to make out as he crawls across.
+
+- **Boiled One:** scale 1.8 → 2.25. He's now about 72 studs tall in the moon instead of 58.
+- **Father Fester:** scale 0.035 → 0.045, about 33 studs long instead of 26.
+- **Fester's circling path:** pulled in a little (radius 28–40 → 25–35) so he doesn't hang off the moon's edge at the new size.
+
+They're still as faint and flickery as before.
+
+To keep this, save or publish the lobby place: I rebuilt the two monster copies there in Studio. The file changes are in [lobby-horror.luau](assets/lobby-horror/lobby-horror.luau), `Config.luau` and the README, not committed yet. To go bigger later, change `scale` in `MOON_MONSTERS` in that file, then run the recipe's `moon` mode again.
 
 
 ---

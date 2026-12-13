@@ -12,7 +12,8 @@ Everything goes into a `Furnishings` model inside `Workspace.Saferoom`. The reci
 - `ExitTv` on a `TvStand`: a white-screen, white-static TV in front of the couch, facing it. It is tagged `SaferoomExit` and `SaferoomScreen`.
 - `Arrival`: an invisible marker between the TV and the couch, facing the couch. Players arrive here.
 - `BrokenTv`: a TV in the back-left corner, smashed with a claw hammer. It has a holed and cracked screen, edge and floor shards, a `Hole` attachment (with `Sparks`, `Smoke`, `DyingLight`, and `SparkLight`), and the `Broken` attribute.
-- `Eyes`: about 40 `Eye_NN` models (`Ball`, `Socket`, `UpperLid`, `LowerLid`, and an optional `Glint` light) set into the walls and ceiling. Each one stores its wall (the `Wall` ObjectValue) and its surface point (the `Side`, `At`, `Up`, `Radius`, `Embed`, and `Correction` attributes).
+- `Eyes`: about 27 large `Eye_NN` models, up to about 5.6 studs across, set into the walls and ceiling. Each has a `Ball`, a `Socket`, an `UpperLid`, a `LowerLid`, and an optional `Glint` light. Each one stores its wall (the `Wall` ObjectValue) and its surface point (the `Side`, `At`, `Up`, `Radius`, `Embed`, and `Correction` attributes).
+- `RoomLight`: an invisible part under the ceiling with a soft, shadowless `Fill` light that lifts the whole room.
 - `Collision`: invisible floor, ceiling, wall, and furniture colliders.
 
 The recipe also does the following:

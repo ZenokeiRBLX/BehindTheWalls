@@ -1167,7 +1167,7 @@ local function beginTransit(character: Model)
 		current.anchored = true
 	end
 	local info = TweenInfo.new(TRANSIT.InSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	TweenService:Create(backdrop, info, { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(backdrop, TweenInfo.new(TRANSIT.InSeconds, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { BackgroundTransparency = 0 }):Play()
 	TweenService:Create(static, info, { ImageTransparency = OVERLAY.StaticTransparency }):Play()
 	TweenService:Create(roll, info, { BackgroundTransparency = OVERLAY.RollTransparency }):Play()
 	FirstPersonCameraController.shake(OVERLAY.ShakeDegrees, TRANSIT.InSeconds)

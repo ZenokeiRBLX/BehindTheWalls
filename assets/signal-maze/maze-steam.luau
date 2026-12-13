@@ -24,27 +24,34 @@ local COLOR = Color3.fromRGB(204, 184, 180)
 local WATER_TOP = 1.3
 
 local WISP = {
-	count = 30,
+	count = 24,
 	litShare = 0.65,
-	spacing = 30,
+	spacing = 32,
 	jitter = 4,
 	lift = 0.15,
 	litReach = 14,
 	litMaxGlass = 16,
 }
 
+local SEEP = {
+	count = 18,
+	spacing = 28,
+	ahead = 1.2,
+	lift = 0.15,
+	maxGlass = 10,
+	minWidth = 2.5,
+	maxWidth = 6,
+	widthShare = 0.6,
+}
+
 local VENT = {
-	count = 24,
-	litCount = 16,
-	spacing = 26,
-	jitter = 5,
+	count = 12,
+	spacing = 30,
+	step = 4,
 	depth = 1.2,
 	height = 0.6,
-	endMargin = 6,
-	tvMargin = 1.5,
-	litReach = 9,
-	litMaxGlass = 20,
-	faceSlack = 3.5,
+	endMargin = 7,
+	tvMargin = 1,
 }
 
 local CLEAR = {
@@ -65,6 +72,7 @@ type Kind = {
 	rate: number,
 	spread: number,
 	acceleration: Vector3,
+	outward: number,
 	drag: number,
 	rotSpeed: number,
 	lightInfluence: number,
@@ -77,32 +85,51 @@ local KINDS: { [string]: Kind } = {
 		partSize = Vector3.new(5, 0.2, 5),
 		direction = Enum.NormalId.Top,
 		size = { { 0, 1.2 }, { 0.4, 3.6 }, { 1, 7 } },
-		transparency = { { 0, 1 }, { 0.15, 0.82 }, { 0.6, 0.88 }, { 1, 1 } },
+		transparency = { { 0, 1 }, { 0.15, 0.52 }, { 0.6, 0.7 }, { 1, 1 } },
 		lifetime = { 6, 9 },
 		speed = { 0.9, 1.6 },
 		rate = 1.4,
 		spread = 10,
 		acceleration = Vector3.new(0.12, 0.28, 0.08),
+		outward = 0,
 		drag = 0.25,
 		rotSpeed = 10,
-		lightInfluence = 1,
-		brightness = 1.6,
+		lightInfluence = 0.4,
+		brightness = 2.5,
 		zOffset = 0.5,
+	},
+	Seep = {
+		partSize = Vector3.new(5, 0.2, 1),
+		direction = Enum.NormalId.Top,
+		size = { { 0, 0.8 }, { 0.35, 2.6 }, { 1, 5.5 } },
+		transparency = { { 0, 1 }, { 0.12, 0.5 }, { 0.6, 0.68 }, { 1, 1 } },
+		lifetime = { 5, 7.5 },
+		speed = { 1.2, 2 },
+		rate = 2.6,
+		spread = 6,
+		acceleration = Vector3.new(0, 0.4, 0),
+		outward = 0.18,
+		drag = 0.3,
+		rotSpeed = 12,
+		lightInfluence = 0.4,
+		brightness = 2.5,
+		zOffset = 1,
 	},
 	Vent = {
 		partSize = Vector3.new(3, 1.2, 0.3),
 		direction = Enum.NormalId.Front,
 		size = { { 0, 0.6 }, { 0.3, 2.2 }, { 1, 4.5 } },
-		transparency = { { 0, 1 }, { 0.1, 0.78 }, { 0.55, 0.87 }, { 1, 1 } },
+		transparency = { { 0, 1 }, { 0.1, 0.55 }, { 0.55, 0.72 }, { 1, 1 } },
 		lifetime = { 3.5, 5.5 },
 		speed = { 2.5, 4 },
 		rate = 2.4,
 		spread = 18,
 		acceleration = Vector3.new(0, 1.2, 0),
+		outward = 0,
 		drag = 0.9,
 		rotSpeed = 16,
-		lightInfluence = 1,
-		brightness = 1.6,
+		lightInfluence = 0.4,
+		brightness = 2.5,
 		zOffset = 1.5,
 	},
 }
@@ -115,11 +142,14 @@ type Box = {
 type Screen = {
 	position: Vector3,
 	normal: Vector3,
+	width: number,
 }
 
 type Spot = {
 	kind: string,
 	cframe: CFrame,
+	normal: Vector3,
+	width: number?,
 	lit: boolean,
 }
 
@@ -149,6 +179,15 @@ local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
 end
 
+local function flatUnit(vector: Vector3): Vector3
+	local value = flat(vector)
+	return if value.Magnitude > 0.001 then value.Unit else Vector3.zAxis
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return flat(a - b).Magnitude
+end
+
 local function boxOf(instance: Instance): Box?
 	if instance:IsA("Model") then
 		local cframe, size = instance:GetBoundingBox()
@@ -174,10 +213,6 @@ local function nearAny(boxes: { Box }, point: Vector3, margin: number): boolean
 		end
 	end
 	return false
-end
-
-local function flatDistance(a: Vector3, b: Vector3): number
-	return flat(a - b).Magnitude
 end
 
 local function readLevel(map: Model): Level
@@ -206,7 +241,11 @@ local function readLevel(map: Model): Level
 			end
 			local glass = descendant:FindFirstChild("BroadcastGlass", true)
 			if glass and glass:IsA("BasePart") then
-				table.insert(level.screens, { position = glass.Position, normal = glass.CFrame.LookVector })
+				table.insert(level.screens, {
+					position = glass.Position,
+					normal = flatUnit(glass.CFrame.LookVector),
+					width = glass.Size.X,
+				})
 			end
 		end
 	end
@@ -259,20 +298,7 @@ end
 
 local function wispLit(level: Level, point: Vector3): boolean
 	for _, screen in level.screens do
-		if screen.position.Y - WATER_TOP <= WISP.litMaxGlass and flatDistance(screen.position, point) <= WISP.litReach then
-			return true
-		end
-	end
-	return false
-end
-
-local function ventLit(level: Level, face: Vector3, normal: Vector3): boolean
-	for _, screen in level.screens do
-		if screen.position.Y - WATER_TOP > VENT.litMaxGlass or screen.normal:Dot(normal) < 0.7 then
-			continue
-		end
-		local offset = flat(screen.position - face)
-		if math.abs(offset:Dot(normal)) <= VENT.faceSlack and (offset - normal * offset:Dot(normal)).Magnitude <= VENT.litReach then
+		if screen.position.Y - level.min.Y - WATER_TOP <= WISP.litMaxGlass and flatDistance(screen.position, point) <= WISP.litReach then
 			return true
 		end
 	end
@@ -289,13 +315,34 @@ local function wispCandidates(level: Level, random: Random): { Spot }
 			if blockedFloor(level, point) or nearAny(level.tvBoxes, point, 2) then
 				continue
 			end
-			table.insert(list, { kind = "Wisp", cframe = CFrame.new(point), lit = wispLit(level, point) })
+			table.insert(list, { kind = "Wisp", cframe = CFrame.new(point), normal = Vector3.zero, lit = wispLit(level, point) })
 		end
 	end
 	return list
 end
 
-local function ventCandidates(level: Level, random: Random): { Spot }
+local function seepCandidates(level: Level): { Spot }
+	local list = {}
+	for _, screen in level.screens do
+		if screen.position.Y - level.min.Y - WATER_TOP > SEEP.maxGlass then
+			continue
+		end
+		local point = flat(screen.position) + screen.normal * SEEP.ahead + Vector3.new(0, level.min.Y + WATER_TOP + SEEP.lift, 0)
+		if blockedFloor(level, point) then
+			continue
+		end
+		table.insert(list, {
+			kind = "Seep",
+			cframe = CFrame.lookAt(point, point + screen.normal),
+			normal = screen.normal,
+			width = math.clamp(screen.width * SEEP.widthShare, SEEP.minWidth, SEEP.maxWidth),
+			lit = true,
+		})
+	end
+	return list
+end
+
+local function ventCandidates(level: Level): { Spot }
 	local list = {}
 	local collision = level.map:FindFirstChild(COLLISION_NAME)
 	if not collision then
@@ -316,21 +363,14 @@ local function ventCandidates(level: Level, random: Random): { Spot }
 			local normal = across * sign
 			local faceCenter = flat(part.Position) + normal * (thickness / 2)
 			local acrossValue = faceCenter:Dot(across)
-			local lowest = level.min:Dot(across)
-			local highest = level.max:Dot(across)
-			if acrossValue <= lowest + 1 or acrossValue >= highest - 1 then
+			if acrossValue <= level.min:Dot(across) + 1 or acrossValue >= level.max:Dot(across) - 1 then
 				continue
 			end
-			local startValue = part.Position:Dot(axis) - reach
-			local lowValue = level.min:Dot(axis)
-			for index = 0, level.grid - 1 do
-				local centerValue = lowValue + (index + 0.5) * level.cell
-				local value = centerValue + random:NextNumber(-VENT.jitter, VENT.jitter)
-				if value < startValue or value > startValue + reach * 2 then
-					continue
-				end
-				local face = faceCenter + axis * (value - part.Position:Dot(axis)) + Vector3.new(0, y, 0)
+			local distance = -reach
+			while distance <= reach do
+				local face = faceCenter + axis * distance + Vector3.new(0, y, 0)
 				local probe = face + normal * 0.5
+				distance += VENT.step
 				if nearAny(level.tvBoxes, probe, VENT.tvMargin) or blockedFloor(level, probe) then
 					continue
 				end
@@ -338,7 +378,8 @@ local function ventCandidates(level: Level, random: Random): { Spot }
 				table.insert(list, {
 					kind = "Vent",
 					cframe = CFrame.lookAt(position, position + normal),
-					lit = ventLit(level, face, normal),
+					normal = normal,
+					lit = false,
 				})
 			end
 		end
@@ -347,6 +388,16 @@ local function ventCandidates(level: Level, random: Random): { Spot }
 end
 
 local function shuffle(list: { Spot }, random: Random)
+	table.sort(list, function(a: Spot, b: Spot): boolean
+		local first, second = a.cframe.Position, b.cframe.Position
+		if math.abs(first.X - second.X) > 0.01 then
+			return first.X < second.X
+		end
+		if math.abs(first.Z - second.Z) > 0.01 then
+			return first.Z < second.Z
+		end
+		return first.Y < second.Y
+	end)
 	for index = #list, 2, -1 do
 		local other = random:NextInteger(1, index)
 		list[index], list[other] = list[other], list[index]
@@ -357,7 +408,7 @@ local function pick(candidates: { Spot }, chosen: { Spot }, total: number, litTa
 	local added = 0
 	local function spaced(spot: Spot): boolean
 		for _, other in chosen do
-			if other.kind == spot.kind and flatDistance(other.cframe.Position, spot.cframe.Position) < spacing then
+			if flatDistance(other.cframe.Position, spot.cframe.Position) < spacing then
 				return false
 			end
 		end
@@ -384,12 +435,15 @@ end
 local function layout(map: Model): ({ Spot }, { [string]: number })
 	local level = readLevel(map)
 	local random = Random.new(SEED)
-	local vents = ventCandidates(level, random)
+	local seeps = seepCandidates(level)
+	local vents = ventCandidates(level)
 	local wisps = wispCandidates(level, random)
+	shuffle(seeps, random)
 	shuffle(vents, random)
 	shuffle(wisps, random)
 	local chosen: { Spot } = {}
-	local ventCount = pick(vents, chosen, VENT.count, VENT.litCount, VENT.spacing)
+	local seepCount = pick(seeps, chosen, SEEP.count, SEEP.count, SEEP.spacing)
+	local ventCount = pick(vents, chosen, VENT.count, 0, VENT.spacing)
 	local wispCount = pick(wisps, chosen, WISP.count, math.floor(WISP.count * WISP.litShare + 0.5), WISP.spacing)
 	local lit = 0
 	for _, spot in chosen do
@@ -399,8 +453,10 @@ local function layout(map: Model): ({ Spot }, { [string]: number })
 	end
 	return chosen,
 		{
+			seepCandidates = #seeps,
 			ventCandidates = #vents,
 			wispCandidates = #wisps,
+			seeps = seepCount,
 			vents = ventCount,
 			wisps = wispCount,
 			lit = lit,
@@ -416,7 +472,7 @@ local function sequence(points: { { number } }): NumberSequence
 	return NumberSequence.new(keypoints)
 end
 
-local function buildEmitter(anchor: BasePart, kind: Kind)
+local function buildEmitter(anchor: BasePart, kind: Kind, normal: Vector3)
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "Steam"
 	emitter.Texture = TEXTURE
@@ -433,7 +489,7 @@ local function buildEmitter(anchor: BasePart, kind: Kind)
 	emitter.EmissionDirection = kind.direction
 	emitter.Shape = Enum.ParticleEmitterShape.Box
 	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	emitter.Acceleration = kind.acceleration
+	emitter.Acceleration = kind.acceleration + normal * kind.outward
 	emitter.Drag = kind.drag
 	emitter.Rotation = NumberRange.new(0, 360)
 	emitter.RotSpeed = NumberRange.new(-kind.rotSpeed, kind.rotSpeed)
@@ -456,7 +512,7 @@ local function build(map: Model, spots: { Spot }, offset: Vector3): Model
 		counters[spot.kind] = (counters[spot.kind] or 0) + 1
 		local anchor = Instance.new("Part")
 		anchor.Name = string.format("%s_%02d", spot.kind, counters[spot.kind])
-		anchor.Size = kind.partSize
+		anchor.Size = if spot.width then Vector3.new(spot.width, kind.partSize.Y, kind.partSize.Z) else kind.partSize
 		anchor.CFrame = spot.cframe + offset
 		anchor.Anchored = true
 		anchor.CanCollide = false
@@ -465,8 +521,7 @@ local function build(map: Model, spots: { Spot }, offset: Vector3): Model
 		anchor.CastShadow = false
 		anchor.Transparency = 1
 		anchor:SetAttribute("SteamKind", spot.kind)
-		anchor:SetAttribute("SteamLit", spot.lit)
-		buildEmitter(anchor, kind)
+		buildEmitter(anchor, kind, spot.normal)
 		anchor.Parent = model
 	end
 	model.Parent = map
@@ -510,7 +565,6 @@ return function(mode: "plan" | "preview" | "clear" | "apply" | "revert"): string
 		copy:PivotTo(copy:GetPivot() + Vector3.new(0, PREVIEW_LIFT, 0))
 		copy.Parent = container
 		build(copy, spots, Vector3.new(0, PREVIEW_LIFT, 0))
-		report.preview = copy:GetFullName()
 		report.lift = PREVIEW_LIFT
 		return encode(report)
 	elseif mode == "clear" then

@@ -27,6 +27,7 @@ local RETREATING = "Retreating"
 local ENTERING = "Entering"
 local CLIMBING = "Climbing"
 local DROPPING = "Dropping"
+local VANISHED = "Vanished"
 local ROOT_NAME = "HumanoidRootPart"
 local COLLISION_NAME = "Collision"
 local FLOOR_NAME = "Floor"
@@ -132,6 +133,11 @@ type Monster = {
 	thinkElapsed: number,
 	kinematic: Kinematic?,
 	pathId: number,
+	trickAt: number,
+	trickArmed: Player?,
+	trickBehindSince: number?,
+	trickUntil: number,
+	revealing: boolean,
 	rng: Random,
 }
 
@@ -209,7 +215,17 @@ local function findTemplate(name: string): Model?
 	return nil
 end
 
+local function setTrick(monster: Monster, player: Player?)
+	monster.trickArmed = player
+	monster.trickBehindSince = nil
+	monster.model:SetAttribute(SETTINGS.TrickAttribute, if player then player.UserId else nil)
+end
+
 local function setState(monster: Monster, state: string, target: Player?)
+	if state ~= CHASING and monster.trickArmed then
+		setTrick(monster, nil)
+	end
+	monster.revealing = false
 	monster.state = state
 	monster.stateStart = os.clock()
 	monster.target = target

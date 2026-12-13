@@ -1,6 +1,6 @@
 # Lobby horror
 
-`lobby-horror.luau` is an edit-mode recipe for the lobby place (`118916171408858`). It gives the original night lobby a blood moon and a slightly redder tint, places the monsters that lurk behind the three front houses behind the portals, prepares the monsters that appear in the moon, and adds steam rising from the street and the yards. The map, the lighting, and the monster models are Studio-owned. Save or publish the lobby place after running it.
+`lobby-horror.luau` is an edit-mode recipe for the lobby place (`118916171408858`). It gives the original night lobby a blood moon and a slightly redder tint, places the monsters that lurk behind the three front houses behind the portals, prepares the monsters that appear in the moon, and adds faint steam rising outside the barrier around the street. The map, the lighting, and the monster models are Studio-owned. Save or publish the lobby place after running it.
 
 ## Running it
 
@@ -78,8 +78,8 @@ Now and then a faint black monster appears in the blood moon, flickers in and ou
 
 | Model | Source | Scale | Act |
 | --- | --- | --- | --- |
-| `MoonWatcher` | `Boiled_One` | 1.8 | `Rise`: rises from behind the rocks in front of the moon, holds poses, and sinks again. |
-| `MoonCrawler` | `Father Fester` | 0.7 times its base scale (0.05), so 0.035 | `Cross`: crawls flat across the moon as if seen from above, either straight across or circling the disc. Keeps only the `SM_FatherFester|3_Moving` clip. |
+| `MoonWatcher` | `Boiled_One` | 2.25 | `Rise`: rises from behind the rocks in front of the moon, holds poses, and sinks again. |
+| `MoonCrawler` | `Father Fester` | 0.9 times its base scale (0.05), so 0.045 | `Cross`: crawls flat across the moon as if seen from above, either straight across or circling the disc. Keeps only the `SM_FatherFester|3_Moving` clip. |
 
 For each model in `MOON_MONSTERS`, `moon`:
 
@@ -107,12 +107,12 @@ To change a moon monster's size, edit its `scale` in `MOON_MONSTERS`, run `recip
 
 ## Steam
 
-`steam` builds `Workspace.Map.Steam`, a folder of invisible anchor parts, each with a `Steam` `ParticleEmitter`. The emitters use the built-in `smoke_main` texture in a pale mauve that the red moonlight tints (`LightInfluence` 0.55).
+`steam` builds `Workspace.Map.Steam`, a folder of invisible anchor parts, each with a `Steam` `ParticleEmitter`. The emitters use the built-in `smoke_main` texture in a pale mauve that the red moonlight tints (`LightInfluence` 0.55). Every anchor is outside the invisible walls in `Workspace.Terrain.BARRIERS` (about x -40 to 37 and z -84 to 86), so no steam rises inside the play area, and the steam is kept faint.
 
 | Kind | Where | Look |
 | --- | --- | --- |
-| `Plume` | Five spots in the yards between the houses and at the tree line | Slow columns that widen to about 34 studs as they rise and drift with the wind. |
-| `Vent` | Six spots along the street edges, two of them beside the portals | Short wisps that puff up from the ground. |
+| `Plume` | Five spots in the yards between the houses and at the tree line | Slow, faint columns that widen to about 26 studs as they rise and drift with the wind. |
+| `Vent` | Six spots just outside the barrier: two on each side and one beyond each front corner | Short, faint wisps that puff up from the ground. |
 
 `STEAM_KINDS` holds each kind's size, lifetime, speed, rate, transparency, spread, wind, and drag. `STEAM_SPOTS` lists every anchor's name, kind, and position. Running `steam` again updates every listed anchor and deletes anything else in the folder. The map's two original `SmokeBeam` columns are left as they are.
 

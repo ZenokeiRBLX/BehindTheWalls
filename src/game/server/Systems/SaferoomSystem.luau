@@ -26,7 +26,12 @@ type Transit = {
 }
 
 local SETTINGS = Config.Saferoom
-local RAGDOLL_ATTRIBUTE = "Ragdolled"
+local BLOCK_ATTRIBUTES = {
+	"Ragdolled",
+	Config.IntroHole.FallingAttribute,
+	Config.Quests.Exit.ExitingAttribute,
+	SETTINGS.TransitAttribute,
+}
 local SPREAD = { 0, 2.4, -2.4, 4.8, -4.8, 7.2 }
 local EPSILON = 1e-4
 
@@ -122,10 +127,13 @@ local function blocked(player: Player, character: Model): boolean
 	if player:GetAttribute(Config.Monsters.CaughtAttribute) then
 		return true
 	end
-	return character:GetAttribute(RAGDOLL_ATTRIBUTE) ~= nil
-		or character:GetAttribute(Config.IntroHole.FallingAttribute) ~= nil
-		or character:GetAttribute(Config.Quests.Exit.ExitingAttribute) ~= nil
-		or character:GetAttribute(SETTINGS.TransitAttribute) ~= nil
+	for _, name in BLOCK_ATTRIBUTES do
+		local value = character:GetAttribute(name)
+		if value ~= nil and value ~= false then
+			return true
+		end
+	end
+	return false
 end
 
 local function occupants(): number

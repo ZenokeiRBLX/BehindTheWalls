@@ -23,19 +23,20 @@ local DOOR_TAG = "SaferoomDoor"
 local EXIT_TAG = "SaferoomExit"
 local MONSTER_TV_TAG = "MonsterTV"
 local FLESH_TAG = "SignalMazeFlesh"
-local MESH_IDS = { Couch = "", LampBase = "", LampShade = "" }
+local MESH_IDS = { Couch = "111795435085743", LampBase = "106104575677279", LampShade = "126731074013055" }
 local FLESH_VARIANT = "Flesh_WetFolds_V9"
 local FLESH_PART_COLOR = Color3.fromRGB(255, 215, 208)
 local SOCKET_COLOR = Color3.fromRGB(214, 140, 136)
 local COUCH_TINT = Color3.fromRGB(240, 206, 198)
 local LAMP_TINT = Color3.fromRGB(255, 214, 190)
 local SHADE_TINT = Color3.fromRGB(255, 226, 206)
-local SHADE_EMISSIVE = { Strength = 1.4, Tint = Color3.fromRGB(255, 128, 78) }
+local SHADE_EMISSIVE = { Strength = 5, Tint = Color3.fromRGB(255, 128, 78) }
 local WOOD_COLOR = Color3.fromRGB(62, 41, 30)
 local WOOD_DARK = Color3.fromRGB(40, 26, 20)
 local BRASS_COLOR = Color3.fromRGB(140, 110, 62)
-local IRON_COLOR = Color3.fromRGB(70, 68, 66)
-local HANDLE_COLOR = Color3.fromRGB(104, 72, 46)
+local IRON_COLOR = Color3.fromRGB(112, 110, 106)
+local HANDLE_COLOR = Color3.fromRGB(150, 104, 62)
+local HAMMER_SCALE = 1.4
 local TILE = 4.5
 local TAU = 2 * math.pi
 local UP = Vector3.yAxis
@@ -46,7 +47,7 @@ local EYE_MESH = "rbxassetid://15266375179"
 local EYE_TEXTURE = "rbxassetid://15266427873"
 local EYE_CORRECTION = CFrame.Angles(0, math.pi, 0)
 local FEMUR_MESH = "rbxassetid://16593126598"
-local FEMUR_COLOR = Color3.fromRGB(198, 182, 148)
+local FEMUR_COLOR = Color3.fromRGB(168, 148, 112)
 local STATIC_IMAGE = "rbxassetid://79102717337929"
 
 local SCREEN = {
@@ -79,18 +80,27 @@ local LAYOUT = {
 }
 
 local EYES = {
-	PerWall = 7,
-	Ceiling = 4,
-	Spacing = 3.4,
-	CornerMargin = 2.4,
-	FloorMargin = 1.4,
-	CeilingMargin = 2,
+	PerWall = 4,
+	Ceiling = 3,
+	Spacing = 2.6,
+	CornerMargin = 3.4,
+	FloorMargin = 2.4,
+	CeilingMargin = 2.8,
 	FurnitureMargin = 1.4,
-	ClusterChance = 0.3,
+	ClusterChance = 0.35,
+	ClusterOffset = Vector2.new(5.2, 4.2),
+	ClusterRadius = { 0.55, 0.9 },
 	GlintMinRadius = 0.3,
-	Sizes = { { 0.62, 0.42, 0.75 }, { 0.3, 0.8, 1.15 }, { 0.08, 1.4, 1.85 } },
+	Sizes = { { 0.45, 1.8, 2.6 }, { 0.38, 2.8, 3.8 }, { 0.17, 4.4, 5.6 } },
 	Embed = 0.28,
 	Tries = 900,
+}
+
+local ROOM_LIGHT = {
+	Brightness = 0.55,
+	Range = 45,
+	Color = Color3.fromRGB(255, 196, 182),
+	Drop = 3.5,
 }
 
 local DOORS = {
@@ -983,7 +993,7 @@ local function buildLamp(spot: CFrame, parent: Instance, skin: SurfaceAppearance
 	bulb.MaterialVariant = ""
 	bulb.Transparency = 0.05
 	bulb:SetAttribute("BaseColor", bulb.Color)
-	lampLight("Glow", bulb, Color3.fromRGB(255, 150, 104), 1.5, 20, true)
+	lampLight("Glow", bulb, Color3.fromRGB(255, 150, 104), 1.8, 24, true)
 	local fill = Instance.new("Attachment")
 	fill.Name = "FillAnchor"
 	fill.Parent = bulb
@@ -1123,10 +1133,6 @@ local function buildExitTv(room: Room, couchDepth: number, parent: Instance, col
 	local tvFrame = frame * CFrame.new(0, LAYOUT.StandSize.Y, 0)
 	local model, housing, glass = standingTv("ExitTv", LAYOUT.ExitWidth, tvFrame, parent)
 	whiteScreen(glass)
-	local light = glass:FindFirstChildOfClass("SurfaceLight")
-	if light then
-		light.Shadows = true
-	end
 	local audio = Instance.new("Attachment")
 	audio.Name = "ScreenAudio"
 	audio.Parent = glass
@@ -1146,6 +1152,25 @@ local function buildExitTv(room: Room, couchDepth: number, parent: Instance, col
 	CollectionService:AddTag(model, SCREEN_TAG)
 	local arrivalFeet = roomPoint(room, 0, 0, depth + housing.Size.Z / 2 + LAYOUT.ArrivalDistance)
 	return model, arrivalFeet, { cframe = frame * CFrame.new(0, 3.6, 0), size = Vector3.new(LAYOUT.StandSize.X + 1, 7.2, LAYOUT.StandSize.Z + 2.6) }
+end
+
+local function buildRoomLight(room: Room, parent: Instance)
+	local height = room.ceilingY - room.floorY
+	local part = newPart("RoomLight", {
+		Size = Vector3.new(1, 1, 1),
+		CFrame = roomPoint(room, (room.right - room.left) / 2, height - ROOM_LIGHT.Drop, (room.back - room.front) / 2),
+		Transparency = 1,
+		CastShadow = false,
+	}, parent)
+	part.CanQuery = false
+	local light = Instance.new("PointLight")
+	light.Name = "Fill"
+	light.Color = ROOM_LIGHT.Color
+	light.Brightness = ROOM_LIGHT.Brightness
+	light.Range = ROOM_LIGHT.Range
+	light.Shadows = false
+	light:SetAttribute("BaseBrightness", light.Brightness)
+	light.Parent = part
 end
 
 local function buildArrival(feet: CFrame, parent: Instance)
@@ -1179,11 +1204,11 @@ local function crackLines(gui: SurfaceGui, aspect: number, rng: Random, count: n
 			line.Name = "Crack"
 			line.AnchorPoint = Vector2.new(0.5, 0.5)
 			line.Position = UDim2.fromScale(x + dx / 2, y + dy / 2)
-			line.Size = UDim2.fromScale(math.sqrt(dx * dx + dy * dy), rng:NextNumber(0.008, 0.018))
+			line.Size = UDim2.fromScale(math.sqrt(dx * dx + dy * dy), rng:NextNumber(0.005, 0.012))
 			line.Rotation = math.deg(math.atan2(dy, dx))
 			line.BorderSizePixel = 0
 			line.BackgroundColor3 = Color3.fromRGB(226, 232, 245)
-			line.BackgroundTransparency = rng:NextNumber(0.05, 0.3)
+			line.BackgroundTransparency = rng:NextNumber(0.2, 0.45)
 			line.ZIndex = 21
 			line.Parent = cracks
 			x += dx
@@ -1258,7 +1283,7 @@ local function buildHammer(cframe: CFrame, parent: Instance)
 	model.Name = "Hammer"
 	local handle = cylinder("Handle", 1.75, 0.15, cframe * CFrame.new(0, 0, 0.88) * CFrame.Angles(0, math.rad(90), 0), HANDLE_COLOR, Enum.Material.Wood, model)
 	handle.CastShadow = true
-	cylinder("Grip", 0.55, 0.18, cframe * CFrame.new(0, 0, 1.45) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(30, 26, 24), Enum.Material.Fabric, model)
+	cylinder("Grip", 0.55, 0.18, cframe * CFrame.new(0, 0, 1.45) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(54, 44, 38), Enum.Material.Fabric, model)
 	local head = newPart("Head", {
 		Size = Vector3.new(0.24, 0.24, 0.42),
 		CFrame = cframe * CFrame.new(0, 0.12, 0) * CFrame.Angles(math.rad(90), 0, 0),
@@ -1275,6 +1300,9 @@ local function buildHammer(cframe: CFrame, parent: Instance)
 			Material = Enum.Material.CorrodedMetal,
 		}, model, "WedgePart")
 	end
+	local anchor = head.Position
+	model:ScaleTo(HAMMER_SCALE)
+	model:PivotTo(model:GetPivot() + (anchor - head.Position))
 	model.Parent = parent
 end
 
@@ -1289,7 +1317,7 @@ local function buildBrokenTv(room: Room, parent: Instance, collision: Instance):
 	local gui = glass:FindFirstChild("Signal") :: SurfaceGui
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = SCREEN.PixelsPerStud
-	gui.Brightness = 1.4
+	gui.Brightness = 1.15
 	gui.LightInfluence = 0.2
 	for _, child in gui:GetChildren() do
 		if child.Name == "RedSilhouette" or child.Name == "RollBar" then
@@ -1297,9 +1325,9 @@ local function buildBrokenTv(room: Room, parent: Instance, collision: Instance):
 		end
 	end
 	local static = gui:FindFirstChild("Static") :: ImageLabel
-	static.ImageTransparency = 0.7
+	static.ImageTransparency = 0.55
 	static.ImageColor3 = Color3.fromRGB(200, 205, 220)
-	static.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+	static.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
 	static.BackgroundTransparency = 0
 	static:SetAttribute("BaseTransparency", static.ImageTransparency)
 	glass.Color = Color3.fromRGB(8, 8, 10)
@@ -1376,8 +1404,8 @@ local function buildBrokenTv(room: Room, parent: Instance, collision: Instance):
 	local dying = Instance.new("PointLight")
 	dying.Name = "DyingLight"
 	dying.Color = Color3.fromRGB(176, 190, 255)
-	dying.Brightness = 0.3
-	dying.Range = 7
+	dying.Brightness = 0.9
+	dying.Range = 10
 	dying.Shadows = false
 	dying:SetAttribute("BaseBrightness", dying.Brightness)
 	dying.Parent = hole
@@ -1390,7 +1418,7 @@ local function buildBrokenTv(room: Room, parent: Instance, collision: Instance):
 	spark.Parent = hole
 	local holeWorld = glass.CFrame * CFrame.new(hole.Position)
 	local look = glass.CFrame.LookVector
-	local strike = (-look - glass.CFrame.UpVector * 0.25).Unit
+	local strike = (-look * 0.8 - glass.CFrame.UpVector * 0.6).Unit
 	local hang = -glass.CFrame.UpVector * 0.72 + glass.CFrame.RightVector * 0.42 + look * 0.55
 	hang = (hang - strike * hang:Dot(strike)).Unit
 	buildHammer(CFrame.fromMatrix(holeWorld.Position + strike * 0.05, strike:Cross(hang), strike, hang), model)
@@ -1526,8 +1554,8 @@ local function buildEyes(room: Room, parent: Instance, surface: any, avoid: { Bo
 			table.insert(placed, { position = position, radius = radius })
 			if rng:NextNumber() < EYES.ClusterChance and not isCeiling then
 				for _ = 1, rng:NextInteger(1, 2) do
-					local offset = Vector2.new(rng:NextNumber(-2.4, 2.4), rng:NextNumber(-2, 2))
-					local small = rng:NextNumber(0.18, 0.28)
+					local offset = Vector2.new(rng:NextNumber(-EYES.ClusterOffset.X, EYES.ClusterOffset.X), rng:NextNumber(-EYES.ClusterOffset.Y, EYES.ClusterOffset.Y))
+					local small = rng:NextNumber(EYES.ClusterRadius[1], EYES.ClusterRadius[2])
 					local spot = at + offset
 					if math.abs(spot.X) > extent.X or math.abs(spot.Y) > extent.Y then
 						continue
@@ -1749,6 +1777,7 @@ local function furnish(model: Model, report: { [string]: any })
 	buildLamp(lampSpot, furnishings, skin)
 	local _, arrival, exitBox = buildExitTv(room, couchDepth, furnishings, collision)
 	buildArrival(arrival, furnishings)
+	buildRoomLight(room, furnishings)
 	local _, brokenBox = buildBrokenTv(room, furnishings, collision)
 	local eyes = buildEyes(room, furnishings, surface, { couchBox, standBox, exitBox, brokenBox })
 	furnishings.Parent = model
