@@ -35,6 +35,7 @@ local function gameControllers(): { Controller }
 		require(Game:WaitForChild("StanceController")),
 		require(Game:WaitForChild("CutsceneController")),
 		require(Game:WaitForChild("FlashlightController")),
+		require(Game:WaitForChild("HammerController")),
 		require(Game:WaitForChild("HudController")),
 		require(Game:WaitForChild("LivesController")),
 		require(Game:WaitForChild("ObjectiveController")),
@@ -45,6 +46,9 @@ local function gameControllers(): { Controller }
 		require(Game:WaitForChild("FleshPotController")),
 		require(Game:WaitForChild("VerminController")),
 		require(Game:WaitForChild("MonsterController")),
+		require(Game:WaitForChild("SaferoomController")),
+		require(Game:WaitForChild("QuestController")),
+		require(Game:WaitForChild("PromptController")),
 	}
 end
 

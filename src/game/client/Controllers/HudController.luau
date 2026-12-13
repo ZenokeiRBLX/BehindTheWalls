@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mo
 local Noise = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Noise"))
 local FirstPersonCameraController = require(script.Parent:WaitForChild("FirstPersonCameraController"))
 local FlashlightController = require(script.Parent:WaitForChild("FlashlightController"))
+local HammerController = require(script.Parent:WaitForChild("HammerController"))
 local SprintController = require(script.Parent:WaitForChild("SprintController"))
 
 local HudController = {}
@@ -117,6 +118,13 @@ type SlotSettings = {
 	Attribute: string,
 	Active: { string },
 	Lit: { string },
+	Template: string?,
+	OwnerAttribute: string?,
+	Hotkey: string?,
+	Icon: string?,
+	Item: string?,
+	ItemRollDegrees: number?,
+	LayoutOrder: number?,
 }
 
 type Slot = {
@@ -155,8 +163,9 @@ type HotbarView = {
 	slots: { Slot },
 }
 
-local SLOT_ACTIONS: { [string]: () -> () } = {
+local SLOT_ACTIONS: { [string]: () -> any } = {
 	Flashlight = FlashlightController.toggle,
+	StaticHammer = HammerController.toggle,
 }
 
 local isStarted = false
@@ -780,6 +789,7 @@ local function updateNoise(view: MainView, dt: number)
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local level = 0
 	if character and root and root:IsA("BasePart") then
+		Noise.bump(meter.state, Noise.takeLocal())
 		level = Noise.step(meter.state, character, root, dt, now)
 	end
 	meter.shown += (level - meter.shown) * (1 - math.exp(-settings.Smoothing * dt))
@@ -1773,6 +1783,107 @@ local function unbindHotbar()
 	end
 end
 
+local function findItemAsset(name: string): Instance?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local items = if assets then assets:FindFirstChild("Items") else nil
+	local found = if items then items:FindFirstChild(name) else nil
+	return found or ReplicatedStorage:FindFirstChild(name, true)
+end
+
+local function itemViewport(icon: ImageLabel, name: string, rollDegrees: number)
+	local source = findItemAsset(name)
+	if not source or not (source:IsA("Model") or source:IsA("BasePart")) then
+		return
+	end
+	local model = source:Clone()
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("LuaSourceContainer") or descendant:IsA("Sound") or descendant:IsA("Light") or descendant:IsA("ParticleEmitter") then
+			descendant:Destroy()
+		elseif descendant:IsA("BasePart") and descendant.Material == Enum.Material.ForceField then
+			descendant:Destroy()
+		end
+	end
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Name = "HudModel"
+	viewport.BackgroundTransparency = 1
+	viewport.Size = UDim2.fromScale(1, 1)
+	viewport.Ambient = Color3.fromRGB(170, 175, 190)
+	viewport.LightColor = Color3.new(1, 1, 1)
+	viewport.LightDirection = Vector3.new(-1, -1, -0.6)
+	viewport.ZIndex = icon.ZIndex
+	local pivot = if model:IsA("Model") then model:GetPivot() else (model :: BasePart).CFrame
+	local center: Vector3
+	local size: Vector3
+	if model:IsA("Model") then
+		local box, extents = model:GetBoundingBox()
+		center = pivot:PointToObjectSpace(box.Position)
+		size = extents
+	else
+		center = Vector3.zero
+		size = (model :: BasePart).Size
+	end
+	local placed = CFrame.Angles(0, 0, math.rad(rollDegrees)) * CFrame.new(-center)
+	if model:IsA("Model") then
+		model:PivotTo(placed)
+	else
+		(model :: BasePart).CFrame = placed
+	end
+	model.Parent = viewport
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	local radius = size.Magnitude / 2
+	camera.CFrame = CFrame.lookAt(Vector3.new(radius / math.tan(math.rad(15)) * 1.05, 0, 0), Vector3.zero)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	icon.Image = ""
+	viewport.Parent = icon
+end
+
+local function addTemplateSlots(bar: Instance)
+	for name, settings: SlotSettings in Config.Hud.Hotbar.Slots :: any do
+		local templateName = settings.Template
+		if not templateName or bar:FindFirstChild(name) then
+			continue
+		end
+		local template = bar:FindFirstChild(templateName)
+		if not template or not template:IsA("GuiButton") then
+			continue
+		end
+		local button = template:Clone()
+		button.Name = name
+		if settings.LayoutOrder then
+			button.LayoutOrder = settings.LayoutOrder
+		end
+		local hotkey = button:FindFirstChild(Config.Hud.Hotbar.HotkeyName)
+		if hotkey and hotkey:IsA("TextLabel") and settings.Hotkey then
+			hotkey.Text = settings.Hotkey
+		end
+		local icon = button:FindFirstChild(Config.Hud.Hotbar.IconName)
+		if icon and icon:IsA("ImageLabel") then
+			if settings.Icon and settings.Icon ~= "" then
+				icon.Image = settings.Icon
+			elseif settings.Item then
+				itemViewport(icon, settings.Item, settings.ItemRollDegrees or 0)
+			end
+		end
+		button.Parent = bar
+	end
+end
+
+local function refreshOwnership()
+	local view = hotbarView
+	if not view then
+		return
+	end
+	local player = Players.LocalPlayer
+	for _, slot in view.slots do
+		local owner = slot.settings and slot.settings.OwnerAttribute
+		if owner then
+			slot.button.Visible = player:GetAttribute(owner) == true
+		end
+	end
+end
+
 local function bindHotbar(gui: ScreenGui)
 	unbindHotbar()
 	local view: HotbarView = {
@@ -1785,6 +1896,7 @@ local function bindHotbar(gui: ScreenGui)
 	if bar and bar:IsA("GuiObject") then
 		view.bar = bar
 		view.barBase = bar.Position
+		addTemplateSlots(bar)
 		for _, child in bar:GetChildren() do
 			if child:IsA("GuiButton") then
 				local slot = buildSlot(child)
@@ -1797,6 +1909,7 @@ local function bindHotbar(gui: ScreenGui)
 		end)
 	end
 	hotbarView = view
+	refreshOwnership()
 	table.insert(view.connections, gui.AncestryChanged:Connect(function()
 		if not gui:IsDescendantOf(Players.LocalPlayer) and hotbarView == view then
 			unbindHotbar()
@@ -1916,6 +2029,14 @@ function HudController.start()
 		onGuiAdded(child)
 	end
 	table.insert(connections, player:GetAttributeChangedSignal(Config.Hud.Revives.Attribute):Connect(refreshRevives))
+	local owners: { [string]: boolean } = {}
+	for _, settings: SlotSettings in Config.Hud.Hotbar.Slots :: any do
+		local owner = settings.OwnerAttribute
+		if owner and not owners[owner] then
+			owners[owner] = true
+			table.insert(connections, player:GetAttributeChangedSignal(owner):Connect(refreshOwnership))
+		end
+	end
 	table.insert(connections, player.CharacterAdded:Connect(watchCharacter))
 	table.insert(connections, player.CharacterRemoving:Connect(function()
 		watchCharacter(nil)

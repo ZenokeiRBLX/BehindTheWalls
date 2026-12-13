@@ -78,14 +78,66 @@ type MoonSpec = {
 }
 
 local MOON_MONSTERS: { [string]: MoonSpec } = {
-	MoonWatcher = { scale = 4.2, distance = 320, offset = Vector3.new(0, -35, 0), turn = 0, clips = {} },
+	MoonWatcher = { scale = 1.8, distance = 320, offset = Vector3.new(0, -27, 0), turn = 0, clips = {} },
 	MoonCrawler = {
-		scale = 2.2,
+		scale = 0.7,
 		distance = 320,
-		offset = Vector3.new(0, -14, 0),
+		offset = Vector3.new(0, 0, 0),
 		turn = 90,
 		clips = { "SM_FatherFester|3_Moving" },
 	},
+}
+
+type SteamKind = {
+	size: { number },
+	lifetime: { number },
+	speed: { number },
+	rate: number,
+	transparency: { number },
+	spread: number,
+	wind: Vector3,
+	drag: number,
+}
+
+local STEAM_FOLDER = "Steam"
+local STEAM_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local STEAM_COLOR = Color3.fromRGB(205, 190, 200)
+
+local STEAM_KINDS: { [string]: SteamKind } = {
+	Plume = {
+		size = { 6, 18, 34 },
+		lifetime = { 12, 16 },
+		speed = { 4, 6 },
+		rate = 2.6,
+		transparency = { 0.68, 0.78, 1 },
+		spread = 8,
+		wind = Vector3.new(0.9, 0.15, 0.3),
+		drag = 0.15,
+	},
+	Vent = {
+		size = { 2, 7, 14 },
+		lifetime = { 6, 9 },
+		speed = { 2.5, 4 },
+		rate = 7,
+		transparency = { 0.7, 0.8, 1 },
+		spread = 14,
+		wind = Vector3.new(0.6, 0.2, 0.25),
+		drag = 0.35,
+	},
+}
+
+local STEAM_SPOTS: { { name: string, kind: string, position: Vector3 } } = {
+	{ name = "PlumeYardLeft", kind = "Plume", position = Vector3.new(-78, -5, -124) },
+	{ name = "PlumeYardCentre", kind = "Plume", position = Vector3.new(28, -4, -162) },
+	{ name = "PlumeYardRight", kind = "Plume", position = Vector3.new(76, -5, -100) },
+	{ name = "PlumeTreesLeft", kind = "Plume", position = Vector3.new(-92, -5, -30) },
+	{ name = "PlumeTreesRight", kind = "Plume", position = Vector3.new(84, -5, 12) },
+	{ name = "VentNearLeft", kind = "Vent", position = Vector3.new(-31, -6, 8) },
+	{ name = "VentNearRight", kind = "Vent", position = Vector3.new(32, -6, -22) },
+	{ name = "VentFarLeft", kind = "Vent", position = Vector3.new(-29, -6, -62) },
+	{ name = "VentFarRight", kind = "Vent", position = Vector3.new(30, -6, 52) },
+	{ name = "VentPortalLeft", kind = "Vent", position = Vector3.new(-37, -6, -90) },
+	{ name = "VentPortalRight", kind = "Vent", position = Vector3.new(38, -6, -84) },
 }
 
 local SILHOUETTE_REMOVED = {
@@ -319,7 +371,7 @@ local function prepareSilhouette(model: Model, spec: MoonSpec): number
 		elseif descendant:IsA("ObjectValue") and descendant:FindFirstChildWhichIsA("KeyframeSequence", true) then
 			drop = false
 		elseif descendant:IsA("BasePart") then
-			drop = descendant.Transparency >= 1
+			drop = descendant:FindFirstChildWhichIsA("Bone", true) == nil
 		elseif descendant:IsA("Attachment") then
 			drop = descendant:FindFirstChildWhichIsA("Bone", true) == nil
 		elseif descendant:IsA("Folder") then
@@ -346,6 +398,7 @@ local function prepareSilhouette(model: Model, spec: MoonSpec): number
 			descendant.Color = Color3.new(0, 0, 0)
 			descendant.Material = Enum.Material.SmoothPlastic
 			descendant.Reflectance = 0
+			descendant.Transparency = 1
 			descendant.CastShadow = false
 			descendant.Massless = true
 			if not largest or descendant.Size.Magnitude > largest.Size.Magnitude then
@@ -387,6 +440,91 @@ local function prepareMoon(report: { [string]: any })
 			report[name] = "missing"
 		end
 	end
+end
+
+local function steamSequence(values: { number }): NumberSequence
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, values[1]),
+		NumberSequenceKeypoint.new(0.35, values[2]),
+		NumberSequenceKeypoint.new(1, values[3]),
+	})
+end
+
+local function prepareSteam(report: { [string]: any })
+	local map = Workspace:FindFirstChild("Map")
+	if not map then
+		report.steam = "missing Map"
+		return
+	end
+	local folder = map:FindFirstChild(STEAM_FOLDER)
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = STEAM_FOLDER
+		folder.Parent = map
+	end
+	local wanted: { [string]: boolean } = {}
+	for _, spot in STEAM_SPOTS do
+		wanted[spot.name] = true
+		local kind = STEAM_KINDS[spot.kind]
+		local part = folder:FindFirstChild(spot.name)
+		if not (part and part:IsA("BasePart")) then
+			part = Instance.new("Part")
+			part.Name = spot.name
+			part.Parent = folder
+		end
+		local anchor = part :: BasePart
+		anchor.Size = Vector3.new(if spot.kind == "Plume" then 10 else 3, 1, if spot.kind == "Plume" then 10 else 3)
+		anchor.CFrame = CFrame.new(spot.position)
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanTouch = false
+		anchor.CanQuery = false
+		anchor.CastShadow = false
+		anchor.Transparency = 1
+		local emitter = anchor:FindFirstChild("Steam")
+		if not (emitter and emitter:IsA("ParticleEmitter")) then
+			emitter = Instance.new("ParticleEmitter")
+			emitter.Name = "Steam"
+			emitter.Parent = anchor
+		end
+		local steam = emitter :: ParticleEmitter
+		steam.Texture = STEAM_TEXTURE
+		steam.Color = ColorSequence.new(STEAM_COLOR)
+		steam.LightEmission = 0
+		steam.LightInfluence = 0.55
+		steam.Size = steamSequence(kind.size)
+		steam.Transparency = steamSequence(kind.transparency)
+		steam.Lifetime = NumberRange.new(kind.lifetime[1], kind.lifetime[2])
+		steam.Speed = NumberRange.new(kind.speed[1], kind.speed[2])
+		steam.Rate = kind.rate
+		steam.SpreadAngle = Vector2.new(kind.spread, kind.spread)
+		steam.EmissionDirection = Enum.NormalId.Top
+		steam.Shape = Enum.ParticleEmitterShape.Box
+		steam.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		steam.Acceleration = kind.wind
+		steam.Drag = kind.drag
+		steam.Rotation = NumberRange.new(0, 360)
+		steam.RotSpeed = NumberRange.new(-14, 14)
+		steam.Orientation = Enum.ParticleOrientation.FacingCamera
+		steam.ZOffset = 0
+		steam.Enabled = true
+	end
+	for _, child in folder:GetChildren() do
+		if not wanted[child.Name] then
+			child:Destroy()
+		end
+	end
+	report.steam = #folder:GetChildren()
+end
+
+local function removeSteam(): boolean
+	local map = Workspace:FindFirstChild("Map")
+	local folder = if map then map:FindFirstChild(STEAM_FOLDER) else nil
+	if folder then
+		folder:Destroy()
+		return true
+	end
+	return false
 end
 
 local function ensureSpots(folder: Folder)
@@ -440,7 +578,7 @@ local function describeMonsters(): { [string]: any }
 	return report
 end
 
-return function(mode: "plan" | "apply" | "moon" | "revert"): string
+return function(mode: "plan" | "apply" | "moon" | "steam" | "revert"): string
 	local report: { [string]: any } = {}
 	if mode == "apply" then
 		applyLighting()
@@ -457,10 +595,14 @@ return function(mode: "plan" | "apply" | "moon" | "revert"): string
 			end
 		end
 		prepareMoon(report)
+		prepareSteam(report)
 	elseif mode == "moon" then
 		prepareMoon(report)
+	elseif mode == "steam" then
+		prepareSteam(report)
 	elseif mode == "revert" then
 		report.lightingReverted = revertLighting()
+		report.steamRemoved = removeSteam()
 	end
 	report.lighting = snapshot()
 	report.monsters = describeMonsters()

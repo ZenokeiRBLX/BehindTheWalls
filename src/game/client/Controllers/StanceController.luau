@@ -190,7 +190,13 @@ local function apply(rig: Rig)
 	local firstPerson = rig.isLocal and FirstPersonCameraController.isEnabled()
 	local leanScale = if firstPerson then settings.FirstPersonLean else 1
 	local viewDrop = if firstPerson then FirstPersonCameraController.getEyeDrop() * settings.ViewArmDrop else 0
-	local busy = rig.character:GetAttribute(slide.FreeArmBusyAttribute) ~= nil
+	local busy = false
+	for _, attribute in slide.FreeArmBusyAttributes do
+		if rig.character:GetAttribute(attribute) ~= nil then
+			busy = true
+			break
+		end
+	end
 	local drop = standingHipHeight(rig) * Config.Movement.Crouch.HipFraction * crouchWeight
 	local rootLean: Angles? = slide.Joints.Root
 	local hipLean = if rootLean then rootLean[1] * (1 - leanScale) * slideWeight else 0

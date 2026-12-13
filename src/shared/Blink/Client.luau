@@ -166,12 +166,14 @@ Queue.Reliable[6] = table.create(256)
 Queue.Reliable[7] = table.create(256)
 Queue.Reliable[10] = table.create(256)
 Queue.Reliable[13] = table.create(256)
+Queue.Reliable[20] = table.create(256)
 export type Difficulty = ("Easy" | "Normal" | "Hard")
 export type PartySettings = { maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean }
 export type PartyStateData = { active: boolean, isHost: boolean, portalId: number, maxSize: number, difficulty: ("Easy" | "Normal" | "Hard"), friendsOnly: boolean, countdown: number, members: { string } }
 export type ArrivalStateData = { arrived: number, expected: number, complete: boolean }
 export type CutsceneSkipData = { votes: number, total: number, complete: boolean }
 export type SettingChangeData = { key: string, value: number }
+export type HammerImpactData = { userId: number, position: Vector3, normal: Vector3, kind: number }
 function SerdesFunctions.WriteEVENT_RequestSpawn(Value: nil): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
@@ -339,6 +341,40 @@ function SerdesFunctions.WriteEVENT_StanceChange(Value: number): ()
 	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value)
 end
 
+function SerdesFunctions.WriteEVENT_HammerToggle(Value: boolean): ()
+	-- Allocate BLOCK: 2 bytes
+	local BLOCK_START = Allocate(2)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 18)
+	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value and 1 or 0)
+end
+
+function SerdesFunctions.WriteEVENT_HammerSwing(Value: Vector3): ()
+	-- Allocate BLOCK: 13 bytes
+	local BLOCK_START = Allocate(13)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 19)
+	local Vector = Value
+	buffer.writef32(SendBuffer, BLOCK_START + 1, Vector.X)
+	buffer.writef32(SendBuffer, BLOCK_START + 5, Vector.Y)
+	buffer.writef32(SendBuffer, BLOCK_START + 9, Vector.Z)
+end
+
+function SerdesFunctions.ReadEVENT_HammerImpact(): ({ userId: number, position: Vector3, normal: Vector3, kind: number })
+	-- Read BLOCK: 33 bytes
+	local BLOCK_START = Read(33)
+	local Value = {} :: any
+	Value.userId = buffer.readf64(RecieveBuffer, BLOCK_START + 0)
+	local X = buffer.readf32(RecieveBuffer, BLOCK_START + 8)
+	local Y = buffer.readf32(RecieveBuffer, BLOCK_START + 12)
+	local Z = buffer.readf32(RecieveBuffer, BLOCK_START + 16)
+	Value.position = Vector3.new(X, Y, Z)
+	X = buffer.readf32(RecieveBuffer, BLOCK_START + 20)
+	Y = buffer.readf32(RecieveBuffer, BLOCK_START + 24)
+	Z = buffer.readf32(RecieveBuffer, BLOCK_START + 28)
+	Value.normal = Vector3.new(X, Y, Z)
+	Value.kind = buffer.readu8(RecieveBuffer, BLOCK_START + 32)
+	return Value
+end
+
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
@@ -395,6 +431,15 @@ if not RunService:IsRunning() then
 	},
 	StanceChange = {
 		Fire = NOOP
+	},
+	HammerToggle = {
+		Fire = NOOP
+	},
+	HammerSwing = {
+		Fire = NOOP
+	},
+	HammerImpact = {
+		On = NOOP
 	},
 	})
 	return Returns :: BLINK_EVENTS_SYMBOL
@@ -497,6 +542,16 @@ Reliable.OnClientEvent:Connect(function(Buffer: buffer, Instances: {Instance})
 					warn("[Blink]: Event queue of \"CutsceneSkipState\" exceeded 256, did you forget to implement a listener?")
 				end
 				table.insert(Queue.Reliable[13], {Value} :: {any})
+			end
+		elseif Index == 20 then
+			local Value: { userId: number, position: Vector3, normal: Vector3, kind: number } = SerdesFunctions.ReadEVENT_HammerImpact()
+			if Events.Reliable[20] ~= nil then
+				task.spawn(Events.Reliable[20], Value)
+			else
+				if #Queue.Reliable[20] > 256 then
+					warn("[Blink]: Event queue of \"HammerImpact\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[20], {Value} :: {any})
 			end
 		end
 	end
@@ -665,6 +720,30 @@ local Returns = table.freeze({
 	StanceChange = {
 		Fire = function(Value: number): ()
 			SerdesFunctions.WriteEVENT_StanceChange(Value)
+		end
+	},
+	HammerToggle = {
+		Fire = function(Value: boolean): ()
+			SerdesFunctions.WriteEVENT_HammerToggle(Value)
+		end
+	},
+	HammerSwing = {
+		Fire = function(Value: Vector3): ()
+			SerdesFunctions.WriteEVENT_HammerSwing(Value)
+		end
+	},
+	HammerImpact = {
+		On = function(Listener: (Value: { userId: number, position: Vector3, normal: Vector3, kind: number }) -> ()): () -> ()
+			Events.Reliable[20] = Listener
+			for Index, Arguments in Queue.Reliable[20] do
+				task.spawn(Listener, table.unpack(Arguments))
+			end
+			Queue.Reliable[20] = {}
+			return function (): ()
+				if Events.Reliable[20] == Listener then
+					Events.Reliable[20] = nil
+				end
+			end
 		end
 	},
 })

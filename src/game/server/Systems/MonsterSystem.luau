@@ -391,6 +391,9 @@ local function victims(monster: Monster): { Victim }
 		if not character or not humanoid or not root or humanoid.Health <= 0 or character:GetAttribute(Config.IntroHole.FallingAttribute) then
 			continue
 		end
+		if character:GetAttribute(Config.Quests.Exit.ExitingAttribute) or player:GetAttribute(Config.Saferoom.Attribute) or character:GetAttribute(Config.Saferoom.TransitAttribute) then
+			continue
+		end
 		local head = character:FindFirstChild("Head")
 		table.insert(list, {
 			player = player,
@@ -787,9 +790,19 @@ local function viewPenalty(monster: Monster, spot: Spot, target: Victim): (numbe
 	return penalty, visible
 end
 
+local function usableSpots(monster: Monster): { Spot }
+	local list: { Spot } = {}
+	for _, spot in monster.spots do
+		if spot.tv.Parent and spot.tv:HasTag(SETTINGS.TvTag) then
+			table.insert(list, spot)
+		end
+	end
+	return list
+end
+
 local function pickSpot(monster: Monster, target: Victim?, near: boolean, patient: boolean): Spot?
 	local tv = monster.settings.Tv
-	local spots = monster.spots
+	local spots = usableSpots(monster)
 	if #spots == 0 then
 		return nil
 	end
@@ -833,7 +846,7 @@ end
 local function nearestSpot(monster: Monster): (Spot?, number)
 	local best: Spot? = nil
 	local bestDistance = math.huge
-	for _, spot in monster.spots do
+	for _, spot in usableSpots(monster) do
 		local distance = (spot.stand.Position - monster.root.Position).Magnitude
 		if distance < bestDistance then
 			best = spot
@@ -1572,6 +1585,15 @@ end
 
 function MonsterSystem.getLoudness(player: Player): number
 	return loudnessOf(player)
+end
+
+function MonsterSystem.makeNoise(player: Player, loudness: number)
+	local state = noiseStates[player]
+	if not state then
+		state = Noise.new()
+		noiseStates[player] = state
+	end
+	Noise.bump(state, loudness)
 end
 
 function MonsterSystem.start()

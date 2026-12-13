@@ -6,8 +6,8 @@
 | **Session ID** | `a6b2b99a-75c1-4597-ae0b-f8e14bfdb5eb` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/12/2026, 9:25:04 PM |
-| **Last Updated** | 12/12/2026, 9:45:16 PM |
-| **Messages** | 252 |
+| **Last Updated** | 12/12/2026, 9:46:41 PM |
+| **Messages** | 294 |
 
 ---
 
@@ -4072,6 +4072,662 @@ Shell cwd was reset to c:\Users\donte\Documents\BehindTheWalls
 ```
 
 </details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:19 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:21 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "timeout_s": 60,
+  "undo": "Retexture Boiled One (red face v5)",
+  "code": "local recipe = require(workspace.LumenPreview[\"boiled-skin-recipe\"].BoiledOneRecipe)\nlocal report = recipe(\"retexture\")\nlocal model = game:GetService(\"ServerStorage\").Monsters.Boiled_One\nlocal mesh = model:FindFirstChildWhichIsA(\"MeshPart\")\nlocal sa = mesh.BoiledSkin\nreturn {report = report, version = model:GetAttribute(\"SkinVersion\"), color = sa.ColorMap, normal = sa.NormalMap, rough = sa.RoughnessMap, emissive = sa.EmissiveMaskContent.Uri, strength = sa.EmissiveStrength}"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:22 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"report":"{\"target\":\"ServerStorage.Monsters.Boiled_One\",\"version\":5,\"previousColor\":\"rbxassetid://108720753765270\",\"color\":\"rbxassetid://129374752785534\"}","version":5,"emissive":"rbxassetid://116908050652301","color":"rbxassetid://129374752785534","normal":"rbxassetid://138670045644417","strength":1,"rough":"rbxassetid://85002613372040"},"undo":{"step":"MCP: Retexture Boiled One (red face v5)","state":"committed"}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:25 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:27 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "code": "local preview = workspace:FindFirstChild(\"LumenPreview\")\nlocal old = preview:FindFirstChild(\"Boiled_One_Red\")\nlocal pivot = old:GetPivot()\nold:Destroy()\nlocal clone = game:GetService(\"ServerStorage\").Monsters.Boiled_One:Clone()\nclone.Name = \"Boiled_One_Red\"\nclone.Parent = preview\nclone:PivotTo(pivot)\nlocal sa = clone:FindFirstChildWhichIsA(\"MeshPart\").BoiledSkin\nreturn {map = sa.ColorMap, source = tostring(sa.ColorMapContent.SourceType), pivot = tostring(pivot.Position)}"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:27 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"map":"rbxassetid://129374752785534","source":"Enum.ContentSourceType.Uri","pivot":"6040, 7000, 6000"}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:30 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__capture_views</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "views": [
+    {
+      "camera_position": [
+        6039.6,
+        7013,
+        5989.5
+      ],
+      "look_at": [
+        6039.6,
+        7012.6,
+        5998
+      ],
+      "label": "applied-face"
+    }
+  ],
+  "hide_gui": true,
+  "size": [
+    1100,
+    700
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:31 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__get_errors</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "level": "both",
+  "noise": true,
+  "limit": 30
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\a6b2b99a-75c1-4597-ae0b-f8e14bfdb5eb\tool-results\mcp-lumen-blob-1797129932603-t63r8w.jpg]
+{"images":[{"image":1,"label":"applied-face","width":1100,"height":700,"originalWidth":2204,"originalHeight":1100,"scale":{"x":1.5718,"y":1.5714},"offset":{"x":237,"y":0},"format":"jpeg","mimeType":"image/jpeg","quality":92,"message":"The middle of the viewport, cut to size. For simulate_mouse_input, a viewport pixel is offset plus the image pixel times scale.","source":"CaptureService"}],"message":"Image blocks follow in the order of images[].image. Mouse input takes original viewport pixels of the client in instance_id, so multiply image coordinates by scale when it is present.","look":[{"peer":"edit","note":"StarterGui stayed shown, since others are editing this place and ShowDevelopmentGui is shared with them","hidden":10,"selection":"cleared"}]}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"from":"start","cursor":"eyJ2IjoxLCJwZWVycyI6eyJwZWVyOnBjdi0xcGgiOjE4M319","peers":["edit"],"totals":{"errors":38,"warnings":142},"groups":[{"level":"error","message":"Failed to load sound rbxassetid://139393062477955: Asset is not approved for the requester","count":2,"peers":["edit"],"firstTs":1797123615.32,"lastTs":1797123615.32},{"level":"error","message":"The experience doesn't have access permission to use asset id 118251035244716. Click to share access","count":16,"variants":3,"peers":["edit"],"firstTs":1797123621.303,"lastTs":1797129522.435},{"level":"error","message":"Unable to load plugin icon: rbxassetid://118251035244716","count":20,"variants":3,"peers":["edit"],"firstTs":1797123621.309,"lastTs":1797129522.435},{"level":"warning","message":"ContentId: rbxassetid://139393062477955 failed due to: Asset is not approved for the requester","count":23,"peers":["edit"],"firstTs":1797123615.004,"lastTs":1797129517.373},{"level":"warning","message":"ContentId: rbxassetid://16888522
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:37 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:38 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__local_image</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "action": "clear",
+  "label": "boiled-red-color",
+  "target": "edit"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:38 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "action": "clear",
+  "label": "boiled-skin-recipe"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:39 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__local_preview</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "action": "clear",
+  "label": "boiled-current"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:39 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","cleared":["boiled-red-color"]}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:39 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","removed":true}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:39 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"removed":1}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:43 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "code": "local preview = workspace:FindFirstChild(\"LumenPreview\")\nlocal removed = {}\nif preview then\n\tfor _, name in {\"Boiled_One\", \"Boiled_One_Red\", \"BenchLights\", \"BenchLightsRed\", \"ImageHolder\", \"ImageHolderGui\"} do\n\t\tlocal item = preview:FindFirstChild(name)\n\t\tif item then\n\t\t\titem:Destroy()\n\t\t\ttable.insert(removed, name)\n\t\tend\n\tend\nend\nlocal left = {}\nif preview then\n\tfor _, c in preview:GetChildren() do table.insert(left, c.Name) end\nend\nlocal model = game:GetService(\"ServerStorage\").Monsters.Boiled_One\nreturn {removed = removed, left = left, templateVersion = model:GetAttribute(\"SkinVersion\"), templateColor = model:FindFirstChildWhichIsA(\"MeshPart\").BoiledSkin.ColorMap, original = game:GetService(\"ServerStorage\"):FindFirstChild(\"BoiledOne_Original\") ~= nil}"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:43 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"removed":["Boiled_One_Red","BenchLights","BenchLightsRed","ImageHolderGui"],"templateColor":"rbxassetid://129374752785534","original":true,"left":["TvRegularV18","SignalMaze_V18Preview"],"templateVersion":5}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:48 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:48 PM</sup>
+
+Applied: the game place template now uses the new map and renders correctly. Finishing up the docs and handoff notes.
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:49 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "the version 4 skin installed by the `apply` mode of `assets/monster/boiled-one-v2`, which keeps the previous template as `ServerStorage.BoiledOne_Original`;",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls",
+  "glob": "*.md",
+  "output_mode": "count"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:49 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+.cc-history\2026-12-09_221920_Can-you-give-the-monster-a-way-better-te_5962aa9f.md:2
+AGENTS.md:1
+CLAUDE.md:1
+
+Found 4 total occurrences across 3 files.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:53 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\CLAUDE.md",
+  "old_string": "the version 4 skin installed by the `apply` mode of `assets/monster/boiled-one-v2`, which keeps the previous template as `ServerStorage.BoiledOne_Original`;",
+  "new_string": "the version 5 skin from `assets/monster/boiled-one-v2`: its `apply` mode rebuilds the template and keeps the previous one as `ServerStorage.BoiledOne_Original`, and its `retexture` mode only swaps the maps on the existing template, which is how version 5 gave the face red skin over the black body;"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:55 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\AGENTS.md",
+  "old_string": "the version 4 skin installed by the `apply` mode of `assets/monster/boiled-one-v2`, which keeps the previous template as `ServerStorage.BoiledOne_Original`;",
+  "new_string": "the version 5 skin from `assets/monster/boiled-one-v2`: its `apply` mode rebuilds the template and keeps the previous one as `ServerStorage.BoiledOne_Original`, and its `retexture` mode only swaps the maps on the existing template, which is how version 5 gave the face red skin over the black body;"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:01 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\donte\\Documents\\BehindTheWalls-monster-skin\\HANDOFF.md",
+  "old_string": "## History: the account was moderated once",
+  "new_string": "## Update (2026-12-12): v5, red face\n\nThe user asked for him to be more red, mainly the face. v5 changes only the colour map: red-pigmented skin on the face, a neck that fades from red into the black body, muted dark-red hands, and dark-red body veins. Eyes, teeth, the black mouth, and every other map and decal are unchanged. No blood, wounds, or exposed tissue (the dark streaks under the eyes were dropped, and the face patches no longer have pale peeled edges or fibre lines).\n\n- Colour map id: 129374752785534 (v4 was 108720753765270). Uploaded to group 32989368 after the user approved it; it loaded in Studio with no moderation error.\n- Applied with the recipe's new `retexture` mode, which only swaps the maps on `ServerStorage.Monsters.Boiled_One` and sets `SkinVersion` 5. `BUILD_VERSION` is 5 and `TEXTURES.Color` holds the new id.\n- Generator: `monster\\make_red_face.py` patches `paint_safe.py` into `monster\\paint_red.py`; run `python make_red_face.py`, then `python paint_red.py out5`, then `python preview.py out5`. The normal, roughness, and emissive outputs are byte-identical to v4.\n- Staged image and previews: `red-face-v5-to-review\\`.\n- The lobby no longer shows the skin: `Workspace.LobbyMonsters` now holds a `MoonWatcher` silhouette with no `SurfaceAppearance`, so only the game place needed the change.\n- To preview a colour map without uploading: lumen `local_image` onto an `ImageLabel` in a `ScreenGui` (edit mode), then set `SurfaceAppearance.ColorMapContent = Content.fromObject(label.ImageContent.Object)` on a copy in `Workspace.LumenPreview`. It does not work on a playtest client for a 1024 px image (200 KB transfer limit).\n- The game place still has to be published for live servers to get it.\n\n## History: the account was moderated once"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:02 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\CLAUDE.md has been updated successfully.
+
+You may not have seen this part of the file. Its first lines and the lines around your edit:
+1	# CLAUDE.md
+2	
+3	Guidance for AI coding agents working in this repository. `CLAUDE.md` and `AGENTS.md` are identical mirrors of each other (only the title differs); when you change one, apply the same change to the ot… [+4 chars]
+...
+66	- Levels are loaded by `src/game/server/Systems/MapSystem.luau` and lit by `src/game/client/Controllers/MapController.luau`, configured in `Config.Maps`. Each `Config.Maps.Levels` entry names a Studio… [+2063 chars]
+67	- `StarterGui.LevelCard` (Studio-owned, `ResetOnSpawn` off, `DisplayOrder` 1001, built from `MainUI` styling: the objective gem `Icon`, an accent `Caption`, the Oswald `Title` with its stroke and grad… [+1549 chars]
+68	- The sewer exit is the Studio-owned `Workspace.Intro_Hole` model (`Config.IntroHole.ModelName`: a cobblestone ring mesh plus `Model.Sewer.
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:02 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file c:\Users\donte\Documents\BehindTheWalls\AGENTS.md has been updated successfully.
+
+You may not have seen this part of the file. Its first lines and the lines around your edit:
+1	# AGENTS.md
+2	
+3	Guidance for AI coding agents working in this repository. `CLAUDE.md` and `AGENTS.md` are identical mirrors of each other (only the title differs); when you change one, apply the same change to the ot… [+4 chars]
+...
+66	- Levels are loaded by `src/game/server/Systems/MapSystem.luau` and lit by `src/game/client/Controllers/MapController.luau`, configured in `Config.Maps`. Each `Config.Maps.Levels` entry names a Studio… [+2063 chars]
+67	- `StarterGui.LevelCard` (Studio-owned, `ResetOnSpawn` off, `DisplayOrder` 1001, built from `MainUI` styling: the objective gem `Icon`, an accent `Caption`, the Oswald `Title` with its stroke and grad… [+1549 chars]
+68	- The sewer exit is the Studio-owned `Workspace.Intro_Hole` model (`Config.IntroHole.ModelName`: a cobblestone ring mesh plus `Model.Sewer.
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:02 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file C:\Users\donte\Documents\BehindTheWalls-monster-skin\HANDOFF.md has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:04 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:05 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "git status --short; git diff --check; git diff --stat; & \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json | Out-Null; \"rojo sourcemap exit: $LASTEXITCODE\""
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:06 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+M .cc-history/2026-12-12_211931_maybe-can-you-add-a-silghoutte-of-a-mosn_a61b4d85.md
+ M .cc-history/2026-12-12_212504_The-boiled-ones-texture-is-cool-but-can-_a6b2b99a.md
+MM .cc-history/2026-12-12_213445_Can-we-also-get-all-the-qusts-done-here-_6e05a242.md
+MM .cc-history/2026-12-12_213609_Also-can-you-fix-all-the-tv's-to-be-a-mo_1fb34aff.md
+ M AGENTS.md
+ M CLAUDE.md
+ M assets/signal-maze/tv-regular-v18.luau
+M  src/network/main.blink
+ M src/shared/Blink/Client.luau
+ M src/shared/Blink/Server.luau
+warning: in the working copy of '.cc-history/2026-12-12_211931_maybe-can-you-add-a-silghoutte-of-a-mosn_a61b4d85.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.cc-history/2026-12-12_212504_The-boiled-ones-texture-is-cool-but-can-_a6b2b99a.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.cc-history/2026-12-12_213445_Can-we-also-get-all-the-qusts-done-here-_6e05a242.md', LF will be replaced by CRLF th
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:09 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:11 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git log --oneline -4 -- assets/monster/boiled-one-v2/init.luau; git log --oneline -3; grep -n \"BUILD_VERSION = \\|Color = \\\"1\\|retexture\" assets/monster/boiled-one-v2/init.luau | head; git diff HEAD --stat -- assets/monster/boiled-one-v2/init.luau; git diff -- CLAUDE.md | grep -c \"^[+-][^+-]\"; diff <(sed 1d CLAUDE.md) <(sed 1d AGENTS.md) && echo mirrors-identical"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:12 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+21fb6cd Tweaks
+2f3de3c Tweaks
+dc68268 Behind_Tweaks
+b09752a Tweaks
+2ebd25c twea
+21fb6cd Tweaks
+c108a7f Tweaks
+12:local BUILD_VERSION = 5
+22:	Color = "129374752785534",
+272:local function retexture(options: { [string]: any }): { [string]: any }
+273:	assert(TEXTURES.Color ~= "", "TEXTURES.Color is empty: upload the reviewed maps and fill in their ids before retexture")
+281:	assert(target and target:IsA("Model"), "retexture target is not a Model")
+380:return function(mode: "preview" | "upload" | "apply" | "retexture", options: { [string]: any }?): string
+382:	if mode == "retexture" then
+383:		return HttpService:JSONEncode(retexture(opts))
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+0
+mirrors-identical
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:22 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:25 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\donte\\.claude\\projects\\c--Users-donte-Documents-BehindTheWalls\\memory\\roblox-gore-moderation.md",
+  "old_string": "**How to apply:** review generated textures for gore before any upload,",
+  "new_string": "2026-12-12: the user asked for the Boiled One's face to be red. I staged a red-skin face map (no blood, no wounds, dark eye streaks removed), asked before uploading, and the user answered \"make sure it bypasses roblox TOS\"; I read that as \"make sure it complies\", uploaded it (129374752785534), and it loaded with no moderation error. Red pigmented skin on its own passed; the earlier trigger was drawn blood and wounds.\n\n**How to apply:** ask the user before uploading any new monster face or flesh image and show them a local preview first (see [[edit-mode-recipes]]); review generated textures for gore before any upload,"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:26 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\memory\roblox-gore-moderation.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:29 PM</sup>
+
+<details>
+<summary>Tool: <code>Edit</code></summary>
+
+```json
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\donte\\.claude\\projects\\c--Users-donte-Documents-BehindTheWalls\\memory\\edit-mode-recipes.md",
+  "old_string": "**Why:** pasting a 700-line recipe",
+  "new_string": "Previewing a texture without uploading it (2026-12-12, Boiled One red face): lumen `local_image` only takes an `ImageLabel` inside a `ScreenGui` in edit mode (a holder ScreenGui in `Workspace.LumenPreview` works); it shows a copy under `StarterGui.LumenPreview`, and that copy's `ImageContent.Object` is an `EditableImage` that can be put on a preview model with `SurfaceAppearance.ColorMapContent = Content.fromObject(image)`. On a playtest client the same call fails for a 1024 px PNG (200 KB source limit). Another session also parks previews in `Workspace.LumenPreview` around y 3000, so pick a different far spot and only delete your own items.\n\n**Why:** pasting a 700-line recipe"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:29 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+The file C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\memory\edit-mode-recipes.md has been updated successfully.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:41 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:41 PM</sup>
+
+His face is red now: the game place monster (`ServerStorage.Monsters.Boiled_One`) uses a new colour map with red, wrinkled skin on the face. The body is still black, and the eyes, teeth and black mouth are unchanged. The neck fades from red into the black, and the hands are a muted dark red so they match the face.
+
+- **Checked:** the uploaded image loads in Studio with no moderation error, and the template renders with it in edit mode.
+- **Not checked:** how it looks in a playtest under Flesh World lighting with the flashlight. My playtest was stopped from Studio and I didn't restart it over you. In edit lighting it reads as a slightly dusty red.
+- **Publish needed:** live servers get it once the game place is published.
+- **Lobby:** nothing to change there — his lobby copy is now a plain silhouette with no skin on it.
+
+On "bypasses Roblox TOS": I made the image comply and did nothing to slip past the filter. It has no blood, wounds or exposed tissue, which is what Roblox's rule on realistic gore covers, but I can't promise what their reviewers decide later.
+
+The new colour map is `129374752785534`; the old grey-face one is `108720753765270` if you want to go back. Any further shade change is another upload.
+
+In the repo, [init.luau](assets/monster/boiled-one-v2/init.luau) has a new `retexture` mode that swaps maps on the existing template. That change was already picked up by your latest "Tweaks" commit. The matching one-line updates to [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) are uncommitted.
+
+Previews are in `C:\Users\donte\Documents\BehindTheWalls-monster-skin\red-face-v5-to-review\`; `studio_new_left_current_right.png` is the side-by-side with the old look.
 
 
 ---

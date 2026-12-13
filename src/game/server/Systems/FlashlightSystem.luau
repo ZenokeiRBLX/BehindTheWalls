@@ -43,6 +43,7 @@ local disconnectToggle: (() -> ())? = nil
 local disconnectLight: (() -> ())? = nil
 local assetsFolder: Instance? = nil
 local warned: { [string]: boolean } = {}
+local equipHook: ((Player) -> ())? = nil
 
 local function warnOnce(key: string, message: string)
 	if warned[key] then
@@ -595,6 +596,9 @@ local function onToggle(player: Player, wanted: boolean)
 		if not character or not humanoid then
 			return
 		end
+		if equipHook then
+			equipHook(player)
+		end
 		beginSession(player, character, humanoid)
 	else
 		if not session then
@@ -630,6 +634,10 @@ end
 
 function FlashlightSystem.turnOff(player: Player)
 	endSession(player, true)
+end
+
+function FlashlightSystem.setEquipHook(hook: ((Player) -> ())?)
+	equipHook = hook
 end
 
 local function onPlayerRemoving(player: Player)

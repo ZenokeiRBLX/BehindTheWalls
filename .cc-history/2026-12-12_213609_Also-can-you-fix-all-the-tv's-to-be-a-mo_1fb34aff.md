@@ -6,8 +6,8 @@
 | **Session ID** | `1fb34aff-6ac9-4fc9-9971-d8ac82a9002b` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/12/2026, 9:36:09 PM |
-| **Last Updated** | 12/12/2026, 9:45:18 PM |
-| **Messages** | 122 |
+| **Last Updated** | 12/12/2026, 9:48:26 PM |
+| **Messages** | 163 |
 
 ---
 
@@ -2047,6 +2047,496 @@ ok
 ```
 
 </details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:22 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"4.4s changed 249 grownPastMin 182 narrow 27 moved 72 smallest 5.2 median 10.4 largest 12.0 highestGlass 22.9\nstuck (12): G045_H3_1 6.7 (G044_H3_1), G056_H4_0 5.2 (G055_H4_0), G072_H5_7 7.7 (G070_H5_7), G102_H7_9 5.4 (G101_H7_9), G111_H8_5 7.1 (wall), G229_V4_4 5.2 (G228_V4_4), G265_V6_11 7.6 (G266_V6_11), G286_V8_2 7.1 (G285_V8_2), G306_V9_8 7.7 (G305_V9_8), G336_V11_10 7.4 (G335_V11_10), G067_H5_5_Upper 6.6 (G068_H5_5), G078_H5_11_Upper 6.7 (wall)\nunusable (0): \nnarrow changed:\nG026_H1_10_Upper 5.6 -> 9.0 slide 4.5 up 0.0\nG029_H2_2 7.4 -> 9.0\nG032_H2_3 5.3 -> 9.0 slide -6.5 up 0.0\nG040_H2_7 6.8 -> 9.5\nG042_H2_9 8.9 -> 9.3\nG054_H3_10 5.4 -> 9.0\nG100_H7_8 6.5 -> 9.0\nG105_H8_3 8.8 -> 9.0\nG107_H8_4_Upper 5.5 -> 9.7 slide -8.0 up 0.0\nG121_H9_4 7.7 -> 9.0 slide -1.5 up 0.0\nG179_V1_1 8.1 -> 9.0\nG224_V3_11 8.4 -> 9.0\nG235_V5_2 8.7 -> 9.0\nG246_V5_10 8.2 -> 9.1\nG258_V6_8 5.4 -> 9.5\nG264_V6_10 7.5 -> 9.4\nG271_V7_8 9.6 -> 9.4 slide -1.0 up 0.0\nG275_V7_9 8.6 ->
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:26 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:26 PM</sup>
+
+The 12 left didn't move with neighbor shrinking. Looking at their walls directly to see why.
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:35 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "timeout_s": 290,
+  "code": "local CS = game:GetService(\"CollectionService\")\nlocal recipe = require(workspace.LumenPreview.TvRegularV18[\"tv-regular-v18\"])\nrecipe(\"preview\", { hideCeiling = false })\nlocal copy = workspace.LumenPreview.SignalMaze_V18Preview\nlocal collision = copy.Collision\nlocal rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = { collision }\nlocal floorPart = copy.Floor:FindFirstChildWhichIsA(\"BasePart\", true)\nlocal floorTop = floorPart.Position.Y + floorPart.Size.Y/2\nlocal tvs = {}\nfor _, m in copy:GetDescendants() do\n\tif m:IsA(\"Model\") and CS:HasTag(m, \"MonsterTV\") and m:FindFirstChild(\"Housing\") and not m:IsDescendantOf(copy.EntryShaft) then table.insert(tvs, m) end\nend\nlocal stuckNames = { \"G045_H3_1\", \"G056_H4_0\", \"G072_H5_7\", \"G111_H8_5\", \"G229_V4_4\", \"G067_H5_5_Upper\", \"G078_H5_11_Upper\" }\nlocal out = {}\nfor _, name in stuckNames do\n\tlocal m = copy:FindFirstChild(name, true)\n\tlocal h = m.Housing\n\tlocal lv = m:GetPivot().LookVector\n\tlocal front = Vector3.new(lv.X, 0, lv.Z).Unit\n\tlocal right = front:Cross(Vector3.yAxis)\n\tlocal frontPoint = m.BroadcastGlass.Position + front * 0.1\n\tlocal y = h.Position.Y\n\tlocal extent = {}\n\tfor _, side in { -1, 1 } do\n\t\tlocal d = 0\n\t\twhile d < 30 do\n\t\t\tlocal p = Vector3.new(frontPoint.X, y, frontPoint.Z) + right * side * (d + 0.5)\n\t\t\tif not workspace:Raycast(p + front * 3, -front * 12, rp) then break end\n\t\t\tif workspace:Raycast(frontPoint + front * 0.3 + Vector3.new(0, y - frontPoint.Y, 0), right * side * (d + 0.5), rp) then break end\n\t\t\td += 0.5\n\t\tend\n\t\ttable.insert(extent, d)\n\tend\n\tlocal line = string.format(\"%s w%.1f y %.1f-%.1f wall free left %.1f right %.1f |\", name, h.Size.X, h.Position.Y - h.Size.Y/2 - floorTop, h.Position.Y + h.Size.Y/2 - floorTop, extent[1], extent[2])\n\tfor _, o in tvs do\n\t\tif o ~= m then\n\t\t\t
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:45:37 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"G045_H3_1 w6.7 y 1.4-7.7 wall free left 9.0 right 6.0 |\nG056_H4_0 w5.2 y 1.6-6.5 wall free left 7.5 right 1.5 | G057_H4_0_Upper@-1.8 w10.6 y11.7-21.7;\nG072_H5_7 w7.7 y 1.8-9.0 wall free left 0.5 right 7.5 |\nG111_H8_5 w7.1 y 1.6-8.4 wall free left 1.0 right 30.0 | G108_H8_4@14.3 w10.0 y2.2-11.6; G109_H8_4_Upper@23.9 w10.0 y13.2-22.6; G112_H8_5_Upper@2.4 w11.8 y12.2-23.3;\nG229_V4_4 w5.2 y 1.7-6.6 wall free left 9.0 right 30.0 | G230_V4_4_Upper@2.5 w11.0 y13.5-23.9; G227_V4_3@23.7 w10.3 y1.3-11.0;\nG067_H5_5_Upper w6.6 y 11.0-17.2 wall free left 17.0 right 7.0 | G066_H5_5@-5.1 w10.0 y1.1-10.5;\nG078_H5_11_Upper w6.7 y 15.4-21.7 wall free left 11.0 right 4.0 | G077_H5_11@-1.8 w10.1 y1.5-11.0;"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:59 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:45:59 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:04 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\np = \"assets/signal-maze/tv-regular-v18.luau\"\ns = open(p, encoding=\"utf-8\").read()\ns = s.replace('''type Settings = {\n\tminWidth: number?,\n\tfallbackWidth: number?,''', '''type Settings = {\n\tname: string?,\n\tminWidth: number?,\n\tfallbackWidth: number?,''')\nold = '''\telseif mode == \"apply\" then'''\nnew = '''\telseif mode == \"explain\" then\n\t\tassert(settings.name, \"explain needs { name = <TV name> }\")\n\t\tlocal copy = workCopy(findMap(), WORK_NAME)\n\t\tlocal level, list = prepare(copy, settings)\n\t\tfit(level, list, settings)\n\t\tlocal maxGlassHeight = settings.maxGlassHeight or MAX_GLASS_HEIGHT\n\t\tlocal lines = {}\n\t\tfor _, tv in list do\n\t\t\tif tv.model.Name ~= settings.name then\n\t\t\t\tcontinue\n\t\t\tend\n\t\t\tlocal state = save(tv)\n\t\t\ttable.insert(lines, string.format(\"%s now %.1f slide %.1f up %.1f\", tv.model.Name, tv.housing.Size.X, tv.slide, tv.shift))\n\t\t\tfor _, width in { settings.minWidth or MIN_WIDTH, settings.fallbackWidth or FALLBACK_WIDTH } do\n\t\t\t\tlocal row = {}\n\t\t\t\tfor step = -SLIDE_MAX, SLIDE_MAX, 1 do\n\t\t\t\t\tplace(tv, width, step, 0)\n\t\t\t\t\ttable.insert(row, string.format(\"%d:%s\", step, blocker(tv, list, level, maxGlassHeight) or \"ok\"))\n\t\t\t\tend\n\t\t\t\ttable.insert(lines, string.format(\"width %.1f  %s\", width, table.concat(row, \"  \")))\n\t\t\tend\n\t\t\tload(tv, state)\n\t\tend\n\t\tcopy:Destroy()\n\t\treturn table.concat(lines, \"\\\\n\")\n\telseif mode == \"apply\" then'''\nassert old in s\ns = s.replace(old, new, 1)\ns = s.replace('''\terror(\"Unknown mode \" .. tostring(mode) .. \"; use plan, preview, apply or revert\")''', '''\terror(\"Unknown mode \" .. tostring(mode) .. \"; use plan, preview, explain, apply or revert\")''')\nopen(p, \"w\", encoding=\"utf-8\", newline=\"\\n\").write(s)\nEOF\necho ok",
+  "description": "Add an explain mode to the recipe"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:04 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+ok
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:06 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\tv-regular-v18.luau"
+  ],
+  "label": "TvRegularV18"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:06 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview.TvRegularV18","roots":["game.Workspace.LumenPreview.TvRegularV18[\"tv-regular-v18\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:08 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "timeout_s": 290,
+  "code": "local old = workspace.LumenPreview:FindFirstChild(\"SignalMaze_V18Preview\")\nif old then old:Destroy() end\nlocal recipe = require(workspace.LumenPreview.TvRegularV18[\"tv-regular-v18\"])\nlocal out = {}\nfor _, name in { \"G045_H3_1\", \"G111_H8_5\", \"G229_V4_4\", \"G067_H5_5_Upper\", \"G265_V6_11\" } do\n\ttable.insert(out, recipe(\"explain\", { name = name }))\nend\nreturn table.concat(out, \"\\n\\n\")"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:27 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"G045_H3_1 now 6.7 slide 0.0 up 0.0\nwidth 10.0  -8:wall  -7:wall  -6:wall  -5:wall  -4:wall  -3:G044_H3_1  -2:G044_H3_1  -1:G044_H3_1  0:G044_H3_1  1:wall  2:wall  3:wall  4:wall  5:wall  6:wall  7:wall  8:wall\nwidth 9.0  -8:wall  -7:wall  -6:wall  -5:wall  -4:G044_H3_1  -3:G044_H3_1  -2:G044_H3_1  -1:G044_H3_1  0:G044_H3_1  1:G044_H3_1  2:wall  3:wall  4:wall  5:wall  6:wall  7:wall  8:wall\n\nG111_H8_5 now 7.1 slide 0.0 up 0.0\nwidth 10.0  -8:wall  -7:wall  -6:wall  -5:wall  -4:wall  -3:G110_H8_5  -2:G110_H8_5  -1:wall  0:wall  1:wall  2:wall  3:wall  4:G110_H8_5  5:G108_H8_4  6:G108_H8_4  7:G108_H8_4  8:G108_H8_4\nwidth 9.0  -8:wall  -7:wall  -6:wall  -5:wall  -4:wall  -3:G110_H8_5  -2:G110_H8_5  -1:G110_H8_5  0:G110_H8_5  1:wall  2:wall  3:wall  4:wall  5:G110_H8_5  6:G108_H8_4  7:G108_H8_4  8:G108_H8_4\n\nG229_V4_4 now 5.2 slide 0.0 up 0.0\nwidth 10.0  -8:wall  -7:wall  -6:wall  -5:wall  -4:G228_V4_4  -3:G228_V4_4  -2:G228_V4_4  -1:G228_V4_4  0:G228_V4_4  1:G228_V
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:46 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:46 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:48 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\np = \"assets/signal-maze/tv-regular-v18.luau\"\ns = open(p, encoding=\"utf-8\").read()\nold = '''\tfor _, other in list do\n\t\tif other ~= tv and overlaps(tv, other) then\n\t\t\treturn other.model.Name\n\t\tend\n\tend'''\nnew = '''\tfor _, other in list do\n\t\tif other ~= tv and other.front:Dot(tv.front) > BACK_TO_BACK and overlaps(tv, other) then\n\t\t\treturn other.model.Name\n\t\tend\n\tend'''\nassert old in s\ns = s.replace(old, new)\ns = s.replace('''local OVERLAP_PADDING = 0.3\n''', '''local OVERLAP_PADDING = 0.3\nlocal BACK_TO_BACK = -0.7\n''')\nopen(p, \"w\", encoding=\"utf-8\", newline=\"\\n\").write(s)\nEOF\ngrep -n \"BACK_TO_BACK\" assets/signal-maze/tv-regular-v18.luau",
+  "description": "Ignore back-to-back TVs in the overlap test"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:48 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+24:local BACK_TO_BACK = -0.7
+390:		if other ~= tv and other.front:Dot(tv.front) > BACK_TO_BACK and overlaps(tv, other) then
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:53 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:54 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\tv-regular-v18.luau"
+  ],
+  "label": "TvRegularV18"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:46:57 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "timeout_s": 290,
+  "code": "local recipe = require(workspace.LumenPreview.TvRegularV18[\"tv-regular-v18\"])\nlocal t0 = os.clock()\nlocal r = recipe(\"plan\")\nlocal narrowOnes = {}\nfor _, line in r.changes do\n\tlocal to = tonumber(line:match(\"%-> ([%d%.]+)\"))\n\tif to and to < 9.99 then table.insert(narrowOnes, line) end\nend\nreturn string.format(\"%.1fs changed %d grownPastMin %d narrow %d moved %d smallest %.1f median %.1f largest %.1f highestGlass %.1f\\nstuck (%d): %s\\nunusable (%d): %s\\nnarrow changed:\\n%s\", os.clock() - t0, r.changed, r.grownPastMinimum, r.narrow, r.moved, r.smallest, r.median, r.largest, r.highestGlass, #r.stuck, table.concat(r.stuck, \", \"), #r.unusable, table.concat(r.unusable, \", \"), table.concat(narrowOnes, \"\\n\"))"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:57 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview.TvRegularV18","roots":["game.Workspace.LumenPreview.TvRegularV18[\"tv-regular-v18\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:46:58 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"0.2s changed 265 grownPastMin 249 narrow 0 moved 44 smallest 10.0 median 10.9 largest 12.0 highestGlass 20.7\nstuck (0): \nunusable (0): \nnarrow changed:\n"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:04 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:04 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:06 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "timeout_s": 290,
+  "code": "local recipe = require(workspace.LumenPreview.TvRegularV18[\"tv-regular-v18\"])\nlocal r = recipe(\"plan\", { maxGlassHeight = 19.5 })\nlocal shifted = {}\nfor _, line in r.changes do if line:find(\"up %-\") or (line:find(\"up\") and not line:find(\"up 0.0\")) then table.insert(shifted, line) end end\nreturn string.format(\"changed %d grownPastMin %d narrow %d moved %d smallest %.1f median %.1f largest %.1f highestGlass %.1f\\nstuck (%d): %s\\nunusable (%d)\\nvertical shifts:\\n%s\", r.changed, r.grownPastMinimum, r.narrow, r.moved, r.smallest, r.median, r.largest, r.highestGlass, #r.stuck, table.concat(r.stuck, \", \"), #r.unusable, table.concat(shifted, \"\\n\"))"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:47:06 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"changed 266 grownPastMin 249 narrow 0 moved 47 smallest 10.0 median 10.9 largest 12.0 highestGlass 19.5\nstuck (0): \nunusable (0)\nvertical shifts:\nG066_H5_5 7.6 -> 10.0 slide 0.0 up -0.5\nG069_H5_5_Upper 5.7 -> 10.5 slide -1.0 up -1.0\nG072_H5_7 7.7 -> 10.2 slide -1.0 up -0.5\nG096_H7_1_Upper 4.7 -> 10.3 slide 0.0 up -0.5\nG212_V3_7_Upper 5.3 -> 10.0 slide 0.0 up -0.5\nG278_V7_10_Upper 4.7 -> 10.6 slide 0.0 up -1.5\nG353_V13_6 9.4 -> 10.0 slide 0.0 up -0.5"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:17 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:17 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:17 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -i 's/^local MAX_GLASS_HEIGHT = 23$/local MAX_GLASS_HEIGHT = 19.5/' assets/signal-maze/tv-regular-v18.luau && grep -n \"MAX_GLASS_HEIGHT =\" assets/signal-maze/tv-regular-v18.luau",
+  "description": "Set default max glass height to 19.5"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:18 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "paths": [
+    "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\tv-regular-v18.luau"
+  ],
+  "label": "TvRegularV18"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:47:18 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+20:local MAX_GLASS_HEIGHT = 19.5
+[This command modified 1 file you've previously read: assets\signal-maze\tv-regular-v18.luau. Call Read before editing.]
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:47:18 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview.TvRegularV18","roots":["game.Workspace.LumenPreview.TvRegularV18[\"tv-regular-v18\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:26 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "timeout_s": 290,
+  "code": "local CS = game:GetService(\"CollectionService\")\nlocal recipe = require(workspace.LumenPreview.TvRegularV18[\"tv-regular-v18\"])\nlocal r = recipe(\"preview\")\nlocal copy = workspace.LumenPreview.SignalMaze_V18Preview\nlocal op = OverlapParams.new(); op.FilterType = Enum.RaycastFilterType.Include; op.FilterDescendantsInstances = { copy.Collision }\nlocal poke, maxBehind, minFront, maxFront = {}, 0, math.huge, -math.huge\nlocal rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = { copy.Collision }\nfor _, m in copy:GetDescendants() do\n\tif m:IsA(\"Model\") and CS:HasTag(m, \"MonsterTV\") and m:FindFirstChild(\"Housing\") and not m:IsDescendantOf(copy.EntryShaft) then\n\t\tlocal h, g = m.Housing, m.BroadcastGlass\n\t\tlocal lv = m:GetPivot().LookVector\n\t\tlocal front = Vector3.new(lv.X, 0, lv.Z).Unit\n\t\tlocal rightV = front:Cross(Vector3.yAxis)\n\t\tlocal frontCenter = g.CFrame:PointToWorldSpace(Vector3.new(0, 0, -g.Size.Z/2))\n\t\tlocal hit = workspace:Raycast(frontCenter + front * 3, -front * 12, rp)\n\t\tif hit then\n\t\t\tlocal gap = (frontCenter - hit.Position):Dot(front)\n\t\t\tminFront = math.min(minFront, gap); maxFront = math.max(maxFront, gap)\n\t\tend\n\t\tlocal backDepth = (frontCenter - h.Position):Dot(front) + h.Size.Z / 2\n\t\tmaxBehind = math.max(maxBehind, backDepth)\n\t\tfor _, sx in { -0.45, 0, 0.45 } do\n\t\t\tfor _, sy in { -0.45, 0.45 } do\n\t\t\t\tlocal p = h.Position - front * (h.Size.Z/2 - 0.05) + rightV * h.Size.X * sx + Vector3.yAxis * h.Size.Y * sy\n\t\t\t\tif #workspace:GetPartBoundsInBox(CFrame.new(p), Vector3.one * 0.05, op) == 0 then\n\t\t\t\t\ttable.insert(poke, m.Name)\n\t\t\t\t\tbreak\n\t\t\t\tend\n\t\t\tend\n\t\t\tif poke[#poke] == m.Name then break end\n\t\tend\n\tend\nend\nreturn string.format(\"changed %d stuck %d; glass front to collision %.2f..%.2f; deepest housing back %.2f behind glass; backs not
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:47:27 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"changed 266 stuck 0; glass front to collision -0.60..2.04; deepest housing back 9.50 behind glass; backs not inside collision: 12 G272_V7_8_Upper, G331_V11_7_Upper, G015_H0_9_Upper, G166_V0_3_Upper, G207_V3_4_Upper, G221_V3_10_Upper, G363_V13_12_Upper, G300_V9_3_Upper, G155_H13_7_Upper, G314_V9_11_Upper, G107_H8_4_Upper, G237_V5_3_Upper"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:37 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:37 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:47:46 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "timeout_s": 200,
+  "code": "local CS = game:GetService(\"CollectionService\")\nlocal function audit(copy)\n\tlocal op = OverlapParams.new(); op.FilterType = Enum.RaycastFilterType.Include; op.FilterDescendantsInstances = { copy.Collision }\n\tlocal rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = { copy.Collision }\n\tlocal res = { poke = {}, gaps = {}, deep = {} }\n\tfor _, m in copy:GetDescendants() do\n\t\tif m:IsA(\"Model\") and CS:HasTag(m, \"MonsterTV\") and m:FindFirstChild(\"Housing\") and not m:IsDescendantOf(copy.EntryShaft) then\n\t\t\tlocal h, g = m.Housing, m.BroadcastGlass\n\t\t\tlocal lv = m:GetPivot().LookVector\n\t\t\tlocal front = Vector3.new(lv.X, 0, lv.Z).Unit\n\t\t\tlocal frontCenter = g.CFrame:PointToWorldSpace(Vector3.new(0, 0, -g.Size.Z/2))\n\t\t\tlocal hit = workspace:Raycast(frontCenter + front * 3, -front * 12, rp)\n\t\t\tif hit then\n\t\t\t\tlocal gap = (frontCenter - hit.Position):Dot(front)\n\t\t\t\tif gap < 0 or gap > 1.8 then table.insert(res.gaps, string.format(\"%s %.2f\", m.Name, gap)) end\n\t\t\tend\n\t\t\tlocal hf = h.CFrame\n\t\t\tlocal depthAxis = 0\n\t\t\tlocal depthHalf = 0\n\t\t\tfor _, axis in { {hf.RightVector, h.Size.X}, {hf.UpVector, h.Size.Y}, {hf.LookVector, h.Size.Z} } do\n\t\t\t\tlocal d = math.abs(axis[1]:Dot(front)) * axis[2] / 2\n\t\t\t\tdepthHalf += d\n\t\t\tend\n\t\t\tlocal back = (frontCenter - h.Position):Dot(front) + depthHalf\n\t\t\tif back > 6 then table.insert(res.deep, string.format(\"%s %.1f size %.1f,%.1f,%.1f\", m.Name, back, h.Size.X, h.Size.Y, h.Size.Z)) end\n\t\t\tlocal backCenter = h.Position - front * (depthHalf - 0.05)\n\t\t\tif #workspace:GetPartBoundsInBox(CFrame.new(backCenter), Vector3.one * 0.05, op) == 0 then\n\t\t\t\ttable.insert(res.poke, m.Name)\n\t\t\tend\n\t\tend\n\tend\n\treturn res\nend\nlocal base = game.ServerStorage.Maps.SignalMaze:Clone()\nbase.Name = \"TvBaseline\"\nlocal tr = base
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 9:47:46 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"BEFORE gaps(193): G347_V13_1 -0.53, G119_H9_4 -0.55, G013_H0_8 -0.57, G272_V7_8_Upper -0.46, G354_V13_6_Upper -0.40, G104_H8_3_Upper -0.53, G156_H13_8 -0.46, G078_H5_11_Upper -0.31, G302_V9_4 -0.06, G111_H8_5 -0.33, G170_V0_6 -0.14, G002_H0_0_Upper -0.13, G280_V7_11 -0.44, G022_H1_4_Upper -0.19, G262_V6_9_Upper -0.51, G147_H13_1 -0.20, G052_H3_6 -0.04, G158_H13_10 -0.54, G181_V1_2 -0.35, G108_H8_4 -0.01, G331_V11_7_Upper -0.56, G084_H6_8 -0.54, G159_H13_11 -0.15, G169_V0_5_Upper -0.56, G154_H13_7 -0.59, G100_H7_8 -0.12, G355_V13_7 -0.54, G295_V9_0_Upper -0.54, G083_H6_3 -0.30, G123_H9_7 -0.50, G040_H2_7 -0.47, G341_V12_2 -0.47, G206_V3_4 -0.56, G174_V0_9_Upper -0.14, G346_V13_0 -0.14, G164_V0_2 -0.13, G015_H0_9_Upper -0.08, G025_H1_10 -0.29, G202_V2_8_Upper -0.32, G133_H10_10 -0.39, G139_H12_2 -0.56, G180_V1_1 -0.52, G192_V2_4 -0.21, G165_V0_3 -0.18, G070_H5_7 -0.26, G256_V6_8 -0.59, G358_V13_9 -0.34, G235_V5_2 -0.45, G230_V4_4_Upper -0.37, G243_V5_5 -0.55, G162_V0_0_Up
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:48:24 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 9:48:24 PM</sup>
+
+
+---
+
+## User <sup>12/12/2026, 9:48:26 PM</sup>
+
+[Request interrupted by user]
 
 
 ---

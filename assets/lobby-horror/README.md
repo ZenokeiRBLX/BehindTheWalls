@@ -1,6 +1,6 @@
 # Lobby horror
 
-`lobby-horror.luau` is an edit-mode recipe for the lobby place (`118916171408858`). It gives the original night lobby a blood moon and a slightly redder tint, and places the monsters that lurk behind the three front houses behind the portals. The map, the lighting, and the monster models are Studio-owned. Save or publish the lobby place after running it.
+`lobby-horror.luau` is an edit-mode recipe for the lobby place (`118916171408858`). It gives the original night lobby a blood moon and a slightly redder tint, places the monsters that lurk behind the three front houses behind the portals, prepares the monsters that appear in the moon, and adds steam rising from the street and the yards. The map, the lighting, and the monster models are Studio-owned. Save or publish the lobby place after running it.
 
 ## Running it
 
@@ -10,14 +10,18 @@ Load the module into the lobby Studio (for example with Lumen `load_modules`) an
 local recipe = require(path.to["lobby-horror"])
 print(recipe("plan"))
 print(recipe("apply"))
+print(recipe("moon"))
+print(recipe("steam"))
 print(recipe("revert"))
 ```
 
 Every mode returns a JSON report of the current lighting values and of each model and spot in `Workspace.LobbyMonsters`.
 
 - `plan` changes nothing.
-- `apply` sets the lighting and sky, creates `Workspace.LobbyMonsters` and its spot parts if missing, and prepares and places each monster listed in `MONSTERS` that is in the folder. A listed monster that is not in the folder is reported as `missing`. Running `apply` again is safe.
-- `revert` restores the lighting values saved by `apply` and clears the saved copy. It does not touch the monsters. To remove them, delete `Workspace.LobbyMonsters`.
+- `apply` sets the lighting and sky, creates `Workspace.LobbyMonsters` and its spot parts if missing, prepares and places each monster listed in `MONSTERS` that is in the folder, then runs `moon` and `steam`. A listed monster that is not in the folder is reported as `missing`. Running `apply` again is safe.
+- `moon` prepares only the moon rigs listed in `MOON_MONSTERS` (see [Moon monsters](#moon-monsters)).
+- `steam` builds or updates only `Workspace.Map.Steam` (see [Steam](#steam)).
+- `revert` restores the lighting values saved by `apply`, clears the saved copy, and deletes `Workspace.Map.Steam`. It does not touch the monsters. To remove them, delete `Workspace.LobbyMonsters`.
 
 ## Lighting
 
@@ -67,6 +71,50 @@ The spots are invisible 4-stud parts named `<Model>Spot` in the same folder.
 - **Glow:** a red flickering `PointLight` shines toward the spawn.
 
 `src/client/Controllers/LobbyMoonController.luau` adds a soft red glow around the moon, tuned by `Config.Lobby.Moon`. It is a `LobbyMoonGlow` ScreenGui of stacked, low-opacity circles placed over the moon every frame. Their combined opacity peaks at `Opacity` over the moon and tapers to nothing at `OuterDegrees`. It pulses slowly and fades out while a ray toward the moon hits something solid; parts at least 95% transparent, such as invisible barriers, are skipped. A glow in the 3D world would not work: the night haze fogs anything far enough away to sit behind the houses.
+
+## Moon monsters
+
+Now and then a faint black monster appears in the blood moon, flickers in and out, and leaves. Two models in `Workspace.LobbyMonsters` drive it. They are copies of the game place monsters, used only as invisible animation rigs:
+
+| Model | Source | Scale | Act |
+| --- | --- | --- | --- |
+| `MoonWatcher` | `Boiled_One` | 1.8 | `Rise`: rises from behind the rocks in front of the moon, holds poses, and sinks again. |
+| `MoonCrawler` | `Father Fester` | 0.7 times its base scale (0.05), so 0.035 | `Cross`: crawls flat across the moon as if seen from above, either straight across or circling the disc. Keeps only the `SM_FatherFester|3_Moving` clip. |
+
+For each model in `MOON_MONSTERS`, `moon`:
+
+- Removes everything that is not the skinned mesh and its bones: appearance, decals, lights, particles, sounds, scripts, constraints, values, humanoids, every part with no bone in it, and every clip not listed in `clips`.
+- Makes every part black, `SmoothPlastic`, and fully transparent, so the rig never shows in the world or the editor.
+- Scales it relative to `LobbyBaseScale`, makes the largest part its `PrimaryPart`, and parks it 320 studs from the spawn toward the moon.
+
+On the client, `LobbyMonstersController` runs a moon director tuned by `Config.Lobby.Monsters.Moon`:
+
+- After `FirstDelay`, and then `Gap` seconds after each act, it picks one type that has a `Moon` entry, by `Weight`, and never the same one twice in a row when there is a choice.
+- It places the rig relative to a fixed eye at the spawn (`Moon.Eye`) along `Lighting:GetMoonDirection()`, so the act is the same wherever the player stands.
+- A `Rise` act rises from `Sink` studs below its `Offset` over `RiseSeconds`, stays `Stay` seconds while blending its poses, and sinks over `SinkSeconds`.
+- A `Cross` act lasts `Seconds` and runs along a weaving chord (`Span` studs either side of a random point within `Wander` of the centre). With `OrbitChance` it instead circles the disc at `OrbitRadius` for `OrbitTurns` over `OrbitSeconds`, spiralling in and out over the first and last `OrbitBlend` of the act.
+- During an act the monster flickers (`Moon.Flicker`): visible for `On` seconds at a random `Strength`, gone for `Off` seconds, sometimes only a `Blink`. Each act fades in and out over `FadeSeconds`, and each type's `Moon.Opacity` caps how dark it gets.
+- `LobbyMonstersController.getMoonVeil(model)` returns how hidden a moon monster is, from 0 (fully shown) to 1 (hidden).
+
+`LobbyMoonController` draws it, tuned by `Config.Lobby.Moon.Silhouette`:
+
+- A local `LobbyMoonSilhouette` part sits `Distance` studs from the camera toward the moon, sized to the moon's `DiscDegrees`.
+- A `SurfaceGui` of the same name in `PlayerGui`, adorned to that part, holds a black `ViewportFrame` with a `UICorner` that clips it to a circle like the moon. The `SurfaceGui` must live in `PlayerGui`: a `ViewportFrame` in a `SurfaceGui` parented to the part draws nothing.
+- Every frame it copies the rigs' part positions and bone transforms into copies inside the viewport, whose camera sits at `Moon.Eye` looking at the moon, and sets the viewport's transparency from the veil and `Opacity`.
+- Because the disc is a surface in the world, the houses, trees, and rocks in front of the moon hide the monster where they cross it.
+
+To change a moon monster's size, edit its `scale` in `MOON_MONSTERS`, run `recipe("moon")`, and save the place.
+
+## Steam
+
+`steam` builds `Workspace.Map.Steam`, a folder of invisible anchor parts, each with a `Steam` `ParticleEmitter`. The emitters use the built-in `smoke_main` texture in a pale mauve that the red moonlight tints (`LightInfluence` 0.55).
+
+| Kind | Where | Look |
+| --- | --- | --- |
+| `Plume` | Five spots in the yards between the houses and at the tree line | Slow columns that widen to about 34 studs as they rise and drift with the wind. |
+| `Vent` | Six spots along the street edges, two of them beside the portals | Short wisps that puff up from the ground. |
+
+`STEAM_KINDS` holds each kind's size, lifetime, speed, rate, transparency, spread, wind, and drag. `STEAM_SPOTS` lists every anchor's name, kind, and position. Running `steam` again updates every listed anchor and deletes anything else in the folder. The map's two original `SmokeBeam` columns are left as they are.
 
 ## Adding the Locust
 

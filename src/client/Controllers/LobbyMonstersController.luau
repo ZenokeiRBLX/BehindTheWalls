@@ -12,7 +12,6 @@ local LobbyMonstersController = {}
 
 local SETTINGS = Config.Lobby.Monsters
 local GLOW_NAME = "LobbyMonsterGlow"
-local MOON_STEP_NAME = "LobbyMonstersMoon"
 
 type Range = { number }
 
@@ -78,8 +77,16 @@ type MoonAct = {
 	stay: number,
 	sink: number,
 	duration: number,
-	direction: number,
-	climb: number,
+	heading: number,
+	center: Vector3,
+	weavePhase: number,
+	orbit: boolean,
+	orbitRadius: number,
+	orbitTurns: number,
+	flickerOn: boolean,
+	flickerUntil: number,
+	flickerTarget: number,
+	flickerLevel: number,
 }
 
 type Settings = {
@@ -575,24 +582,14 @@ local function setVanished(monster: Monster, vanished: boolean)
 		return
 	end
 	monster.vanished = vanished
+	if monster.settings.moon then
+		return
+	end
 	for _, part in monster.parts do
-		part.LocalTransparencyModifier = if vanished then 1 else math.max(monster.partModifiers[part] or 0, monster.veil)
+		part.LocalTransparencyModifier = if vanished then 1 else monster.partModifiers[part] or 0
 	end
 	if monster.light then
 		(monster.light :: PointLight).Enabled = not vanished
-	end
-end
-
-local function setVeil(monster: Monster, veil: number)
-	if monster.veil == veil then
-		return
-	end
-	monster.veil = veil
-	if monster.vanished then
-		return
-	end
-	for _, part in monster.parts do
-		part.LocalTransparencyModifier = math.max(monster.partModifiers[part] or 0, veil)
 	end
 end
 
@@ -1059,42 +1056,57 @@ local function moonWeight(monster: Monster): number
 	return monster.settings.moon.Weight or 1
 end
 
-local function moonAnchor(monster: Monster, cameraPosition: Vector3): CFrame
+local function moonAnchor(monster: Monster): CFrame
 	local moon = monster.settings.moon
-	local direction = Lighting:GetMoonDirection()
-	local center = cameraPosition + direction * moon.Distance
-	local back = flat(-direction)
-	local facing = if back.Magnitude > 0.01 then back.Unit else Vector3.zAxis
-	return CFrame.lookAt(center, center + facing) * CFrame.new(moon.Offset or Vector3.zero)
+	local eye = SETTINGS.Moon.Eye
+	local center = eye + Lighting:GetMoonDirection() * moon.Distance
+	return CFrame.lookAt(center, eye) * CFrame.new(moon.Offset or Vector3.zero)
 end
 
 local function startMoonAct(monster: Monster, now: number)
 	local settings = monster.settings
 	local moon = settings.moon
 	local rng = monster.rng
+	local rise, stay, sink = 0, 0, 0
+	local heading = 0
+	local center = Vector3.zero
+	local orbit = false
+	local orbitRadius = 0
+	local orbitTurns = 0
 	if moon.Act == "Cross" then
-		local seconds = between(rng, moon.Seconds)
-		monster.act = {
-			startAt = now,
-			rise = 0,
-			stay = seconds,
-			sink = 0,
-			duration = seconds,
-			direction = if rng:NextNumber() < 0.5 then -1 else 1,
-			climb = between(rng, moon.Climb or { 0, 0 }),
-		}
+		heading = rng:NextNumber(0, 2 * math.pi)
+		orbit = rng:NextNumber() < (moon.OrbitChance or 0)
+		if orbit then
+			stay = between(rng, moon.OrbitSeconds)
+			orbitRadius = between(rng, moon.OrbitRadius)
+			orbitTurns = between(rng, moon.OrbitTurns) * (if rng:NextNumber() < 0.5 then -1 else 1)
+		else
+			stay = between(rng, moon.Seconds)
+			local wander = moon.Wander or 0
+			center = Vector3.new(rng:NextNumber(-wander, wander), rng:NextNumber(-wander, wander), 0)
+		end
 	else
-		local stay = between(rng, moon.Stay)
-		monster.act = {
-			startAt = now,
-			rise = moon.RiseSeconds,
-			stay = stay,
-			sink = moon.SinkSeconds,
-			duration = moon.RiseSeconds + stay + moon.SinkSeconds,
-			direction = 1,
-			climb = 0,
-		}
+		rise = moon.RiseSeconds
+		stay = between(rng, moon.Stay)
+		sink = moon.SinkSeconds
 	end
+	monster.act = {
+		startAt = now,
+		rise = rise,
+		stay = stay,
+		sink = sink,
+		duration = rise + stay + sink,
+		heading = heading,
+		center = center,
+		weavePhase = rng:NextNumber(0, 2 * math.pi),
+		orbit = orbit,
+		orbitRadius = orbitRadius,
+		orbitTurns = orbitTurns,
+		flickerOn = false,
+		flickerUntil = now,
+		flickerTarget = 0,
+		flickerLevel = 0,
+	}
 	monster.nextGlitchAt = now + between(rng, settings.glitch.Interval)
 	monster.nextLurchAt = now + between(rng, settings.lurch.Interval)
 	monster.nextPeekAt = now + between(rng, settings.peek.Interval)
@@ -1108,23 +1120,52 @@ local function endMoonAct(monster: Monster)
 	monster.glitchOffset = Vector3.zero
 	monster.glitchRotation = CFrame.identity
 	monster.vanished = false
-	setVeil(monster, 1)
+	monster.veil = 1
 end
 
-local function moonPlacement(monster: Monster, now: number): (CFrame, number)
+local function moonFlicker(monster: Monster, act: MoonAct, dt: number, now: number): number
+	local flicker = monster.settings.moon.Flicker or SETTINGS.Moon.Flicker
+	local rng = monster.rng
+	if now >= act.flickerUntil then
+		act.flickerOn = not act.flickerOn
+		if act.flickerOn then
+			act.flickerUntil = now + between(rng, flicker.On)
+			act.flickerTarget = between(rng, flicker.Strength)
+		else
+			local blink = rng:NextNumber() < flicker.BlinkChance
+			act.flickerUntil = now + between(rng, if blink then flicker.Blink else flicker.Off)
+			act.flickerTarget = 0
+		end
+	end
+	local seconds = if act.flickerTarget > act.flickerLevel then flicker.FadeIn else flicker.FadeOut
+	act.flickerLevel += (act.flickerTarget - act.flickerLevel) * (1 - math.exp(-dt / math.max(seconds, 1e-3)))
+	return act.flickerLevel
+end
+
+local function moonPath(moon: any, act: MoonAct, alpha: number): Vector3
+	local sway = math.sin(alpha * (moon.WeaveTurns or 0) * 2 * math.pi + act.weavePhase) * (moon.Weave or 0)
+	if act.orbit then
+		local blend = math.clamp(math.min(alpha, 1 - alpha) / (moon.OrbitBlend or 0.2), 0, 1)
+		blend = blend * blend * (3 - 2 * blend)
+		local radius = moon.Span + (act.orbitRadius - moon.Span) * blend + sway * 0.5
+		local angle = act.heading + alpha * act.orbitTurns * 2 * math.pi
+		return Vector3.new(math.cos(angle), math.sin(angle), 0) * radius
+	end
+	local forward = Vector3.new(math.cos(act.heading), math.sin(act.heading), 0)
+	local across = Vector3.new(-forward.Y, forward.X, 0)
+	return act.center + forward * ((alpha * 2 - 1) * moon.Span) + across * sway
+end
+
+local function moonPlacement(monster: Monster, act: MoonAct, now: number): (CFrame, number)
 	local moon = monster.settings.moon
-	local act = monster.act :: MoonAct
 	local elapsed = now - act.startAt
 	local edge = math.clamp(math.min(elapsed, act.duration - elapsed) / (moon.FadeSeconds or 1), 0, 1)
-	local veil = math.max(moon.Transparency or 0, 1 - edge)
 	if moon.Act == "Cross" then
 		local alpha = math.clamp(elapsed / act.duration, 0, 1)
-		local arc = moon.Arc or 0
-		local along = (alpha * 2 - 1) * moon.Span * act.direction
-		local lift = (alpha - 0.5) * act.climb + math.sin(alpha * math.pi) * arc
-		local slope = math.atan2(act.climb + math.pi * math.cos(alpha * math.pi) * arc, 2 * moon.Span)
-		local turn = CFrame.Angles(0, math.rad(moon.TurnDegrees or 90) * act.direction, 0)
-		return CFrame.new(along, lift, 0) * turn * CFrame.Angles(-slope, 0, 0), veil
+		local position = moonPath(moon, act, alpha)
+		local travel = moonPath(moon, act, alpha + 0.002) - moonPath(moon, act, alpha - 0.002)
+		local facing = if travel.Magnitude > 1e-4 then travel.Unit else Vector3.xAxis
+		return CFrame.fromMatrix(position, Vector3.new(facing.Y, -facing.X, 0), -Vector3.zAxis, facing), edge
 	end
 	local level
 	if elapsed < act.rise then
@@ -1135,16 +1176,10 @@ local function moonPlacement(monster: Monster, now: number): (CFrame, number)
 		level = 1 - math.clamp((elapsed - act.rise - act.stay) / act.sink, 0, 1)
 	end
 	level = level * level * (3 - 2 * level)
-	return CFrame.new(0, -(1 - level) * moon.Sink, 0), veil
+	return CFrame.new(0, -(1 - level) * moon.Sink, 0), edge
 end
 
-local function stepMoon(dt: number)
-	local camera = Workspace.CurrentCamera
-	if not camera then
-		return
-	end
-	local cameraPosition = camera.CFrame.Position
-	local now = os.clock()
+local function stepMoon(dt: number, now: number)
 	local actor = moonActor
 	if actor then
 		local act = actor.act
@@ -1175,10 +1210,11 @@ local function stepMoon(dt: number)
 		end
 	end
 	if actor then
-		local offset, veil = moonPlacement(actor, now)
-		actor.anchor = moonAnchor(actor, cameraPosition) * offset
-		setVeil(actor, veil)
-		updateBody(actor, dt, now, cameraPosition)
+		local act = actor.act :: MoonAct
+		local offset, edge = moonPlacement(actor, act, now)
+		actor.anchor = moonAnchor(actor) * offset
+		actor.veil = 1 - edge * moonFlicker(actor, act, dt, now) * (actor.settings.moon.Opacity or 1)
+		updateBody(actor, dt, now, SETTINGS.Moon.Eye)
 	end
 end
 
@@ -1190,15 +1226,18 @@ local function step(dt: number)
 	local cameraPosition = camera.CFrame.Position
 	local now = os.clock()
 	local interval = 1 / SETTINGS.UpdateRate
+	stepMoon(dt, now)
 	for model, monster in monsters do
 		if not model.Parent then
 			continue
 		end
 		local followsMoon = monster.settings.moon ~= nil
+		local viewer = cameraPosition
 		if followsMoon then
 			if monster ~= moonActor then
 				continue
 			end
+			viewer = SETTINGS.Moon.Eye
 		else
 			local distance = (cameraPosition - monster.anchor.Position).Magnitude
 			if distance > SETTINGS.Radius then
@@ -1214,7 +1253,7 @@ local function step(dt: number)
 			local elapsed = math.min(monster.accumulator, 0.25)
 			monster.accumulator = 0
 			updateClips(monster, elapsed, now)
-			updateJoints(monster, elapsed, now, cameraPosition)
+			updateJoints(monster, elapsed, now, viewer)
 			if monster.skin then
 				MonsterSkin.update(monster.skin :: MonsterSkin.Skin, elapsed, now, monster.skinState, 1, monster.skinDistance)
 			end
@@ -1245,7 +1284,17 @@ local function watchFolder(folder: Instance)
 	end))
 	table.insert(connections, RunService.Heartbeat:Connect(step))
 	moonNextAt = os.clock() + between(moonRng, SETTINGS.Moon.FirstDelay)
-	RunService:BindToRenderStep(MOON_STEP_NAME, Enum.RenderPriority.Camera.Value + 1, stepMoon)
+end
+
+function LobbyMonstersController.getMoonVeil(model: Model): number?
+	local monster = monsters[model]
+	if not monster or not monster.settings.moon then
+		return nil
+	end
+	if monster ~= moonActor or monster.vanished then
+		return 1
+	end
+	return monster.veil
 end
 
 function LobbyMonstersController.start()
@@ -1274,9 +1323,6 @@ function LobbyMonstersController.stop()
 		connection:Disconnect()
 	end
 	table.clear(connections)
-	if folderRef then
-		RunService:UnbindFromRenderStep(MOON_STEP_NAME)
-	end
 	for model in monsters do
 		teardown(model)
 	end

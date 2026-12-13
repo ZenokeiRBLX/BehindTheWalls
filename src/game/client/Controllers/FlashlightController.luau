@@ -54,6 +54,7 @@ type View = {
 	shining: boolean,
 	level: number,
 	near: number,
+	playerDim: number,
 	aim: CFrame?,
 	stowing: boolean,
 	stow: number,
@@ -447,6 +448,61 @@ local function castVisible(origin: Vector3, direction: Vector3): RaycastResult?
 	return nil
 end
 
+local function hitsPlayer(hit: RaycastResult?): boolean
+	if not hit then
+		return false
+	end
+	local model = hit.Instance:FindFirstAncestorWhichIsA("Model")
+	while model do
+		if Players:GetPlayerFromCharacter(model) then
+			return true
+		end
+		model = model:FindFirstAncestorWhichIsA("Model")
+	end
+	return false
+end
+
+local function playerDimTarget(source: Vector3, beamDirection: Vector3): number
+	local settings = Config.Flashlight.Local.PlayerDim
+	if not settings.Enabled then
+		return 1
+	end
+	local localPlayer = Players.LocalPlayer
+	local inner = math.cos(math.rad(settings.InnerDegrees))
+	local outer = math.cos(math.rad(settings.OuterDegrees))
+	local dim = 1
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if player ~= localPlayer and character then character:FindFirstChild("HumanoidRootPart") else nil
+		if not (character and root and root:IsA("BasePart")) then
+			continue
+		end
+		local center = root.Position
+		local distance = (center - source).Magnitude
+		if distance < 0.05 or distance >= settings.Distance then
+			continue
+		end
+		local facing = -1
+		for _, height in settings.Heights do
+			local offset = center + root.CFrame.UpVector * height - source
+			if offset.Magnitude > 0.05 then
+				facing = math.max(facing, offset.Unit:Dot(beamDirection))
+			end
+		end
+		if facing <= outer then
+			continue
+		end
+		local blocker = castVisible(source, center - source)
+		if blocker and not blocker.Instance:IsDescendantOf(character) then
+			continue
+		end
+		local weight = math.clamp((facing - outer) / math.max(inner - outer, 0.001), 0, 1)
+		local scale = settings.Scale + (1 - settings.Scale) * distance / settings.Distance
+		dim = math.min(dim, 1 - weight * (1 - scale))
+	end
+	return dim
+end
+
 local function planarSpeed(): number
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -653,11 +709,14 @@ local function updateView(dt: number)
 	local reach = (target - source).Magnitude
 	local nearTarget = settings.NearDim.Scale + (1 - settings.NearDim.Scale) * math.clamp(reach / math.max(settings.NearDim.Distance, 0.01), 0, 1)
 	current.near += (nearTarget - current.near) * (1 - math.exp(-settings.NearDim.Smoothing * dt))
+	local dimTarget = if current.shining then playerDimTarget(source, beamDirection) else 1
+	current.playerDim += (dimTarget - current.playerDim) * (1 - math.exp(-settings.PlayerDim.Smoothing * dt))
 	local power = current.level * flickerScale(current, dt)
 	local shown = power > 0.001
+	local reachScale = current.near * current.playerDim
 
 	for _, layer in current.layers do
-		layer.light.Brightness = layer.brightness * power * current.near
+		layer.light.Brightness = layer.brightness * power * reachScale
 		layer.light.Enabled = shown
 	end
 	local lensLight = current.lensLight
@@ -670,7 +729,8 @@ local function updateView(dt: number)
 		part.Transparency = glowTransparency
 		part.LocalTransparencyModifier = current.stow
 	end
-	updateHitLight(current, camera, hit, power * current.near, dt)
+	local hitScale = if hitsPlayer(hit) then settings.PlayerDim.HitLight else 1
+	updateHitLight(current, camera, hit, power * reachScale * hitScale, dt)
 
 	local dust = current.dust
 	local dustPart = current.dustPart
@@ -857,6 +917,7 @@ local function showView(): View?
 		shining = false,
 		level = 0,
 		near = 1,
+		playerDim = 1,
 		aim = nil,
 		stowing = false,
 		stow = 0,

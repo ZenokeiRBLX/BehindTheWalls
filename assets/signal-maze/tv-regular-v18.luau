@@ -17,10 +17,11 @@ local CEILING_NAME = "Ceiling_RemoveForLayoutView"
 local OBSTACLE_NAMES = { "FleshColumns", "FleshCord", "Pot_For_Flesh_World" }
 local MIN_WIDTH = 10
 local MAX_WIDTH = 12
-local MAX_GLASS_HEIGHT = 23
+local MAX_GLASS_HEIGHT = 19.5
 local MIN_BOTTOM = 0.75
 local CEILING_CLEARANCE = 1.5
 local OVERLAP_PADDING = 0.3
+local BACK_TO_BACK = -0.7
 local OBSTACLE_PADDING = 0.25
 local EDGE_INSET = 0.6
 local PROBE_FRONT = 3
@@ -60,6 +61,7 @@ local FROM_RANGE = "RegFromRange"
 local FROM_BUILD = "RegFromBuildVersion"
 
 type Settings = {
+	name: string?,
 	minWidth: number?,
 	fallbackWidth: number?,
 	maxWidth: number?,
@@ -385,7 +387,7 @@ local function blocker(tv: Tv, list: { Tv }, level: Level, maxGlassHeight: numbe
 		return "wall"
 	end
 	for _, other in list do
-		if other ~= tv and overlaps(tv, other) then
+		if other ~= tv and other.front:Dot(tv.front) > BACK_TO_BACK and overlaps(tv, other) then
 			return other.model.Name
 		end
 	end
@@ -892,6 +894,31 @@ return function(mode: string, options: Settings?)
 			end
 		end
 		return result
+	elseif mode == "explain" then
+		assert(settings.name, "explain needs { name = <TV name> }")
+		local copy = workCopy(findMap(), WORK_NAME)
+		local level, list = prepare(copy, settings)
+		fit(level, list, settings)
+		local maxGlassHeight = settings.maxGlassHeight or MAX_GLASS_HEIGHT
+		local lines = {}
+		for _, tv in list do
+			if tv.model.Name ~= settings.name then
+				continue
+			end
+			local state = save(tv)
+			table.insert(lines, string.format("%s now %.1f slide %.1f up %.1f", tv.model.Name, tv.housing.Size.X, tv.slide, tv.shift))
+			for _, width in { settings.minWidth or MIN_WIDTH, settings.fallbackWidth or FALLBACK_WIDTH } do
+				local row = {}
+				for step = -SLIDE_MAX, SLIDE_MAX, 1 do
+					place(tv, width, step, 0)
+					table.insert(row, string.format("%d:%s", step, blocker(tv, list, level, maxGlassHeight) or "ok"))
+				end
+				table.insert(lines, string.format("width %.1f  %s", width, table.concat(row, "  ")))
+			end
+			load(tv, state)
+		end
+		copy:Destroy()
+		return table.concat(lines, "\n")
 	elseif mode == "apply" then
 		local map = findMap()
 		local copy = workCopy(map, WORK_NAME)
@@ -950,5 +977,5 @@ return function(mode: string, options: Settings?)
 		ChangeHistoryService:SetWaypoint("After Signal Maze v18 regular TVs revert")
 		return { restored = restored }
 	end
-	error("Unknown mode " .. tostring(mode) .. "; use plan, preview, apply or revert")
+	error("Unknown mode " .. tostring(mode) .. "; use plan, preview, explain, apply or revert")
 end

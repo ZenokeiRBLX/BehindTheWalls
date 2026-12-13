@@ -79,6 +79,23 @@ function Noise.level(state: State): number
 	return math.max(state.loudness, state.peak)
 end
 
+function Noise.bump(state: State, loudness: number): number
+	state.peak = math.max(state.peak, math.clamp(loudness, 0, 1))
+	return Noise.level(state)
+end
+
+local pendingLocal = 0
+
+function Noise.pushLocal(loudness: number)
+	pendingLocal = math.max(pendingLocal, math.clamp(loudness, 0, 1))
+end
+
+function Noise.takeLocal(): number
+	local value = pendingLocal
+	pendingLocal = 0
+	return value
+end
+
 function Noise.decibels(loudness: number): number
 	return SETTINGS.MinDecibels + (SETTINGS.MaxDecibels - SETTINGS.MinDecibels) * math.clamp(loudness, 0, 1)
 end

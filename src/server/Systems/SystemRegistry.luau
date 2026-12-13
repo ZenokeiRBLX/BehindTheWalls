@@ -30,6 +30,9 @@ local function gameSystems(): { System }
 		require(Game:WaitForChild("MapSystem")),
 		require(Game:WaitForChild("IntroHoleSystem")),
 		require(Game:WaitForChild("MonsterSystem")),
+		require(Game:WaitForChild("HammerSystem")),
+		require(Game:WaitForChild("QuestSystem")),
+		require(Game:WaitForChild("SaferoomSystem")),
 		require(Game:WaitForChild("DiscoverySystem")),
 	}
 end
