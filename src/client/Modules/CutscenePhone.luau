@@ -12,16 +12,19 @@ local CutscenePhone = {}
 
 local GUI_NAME = "CutscenePhone"
 local LIGHT_NAME = "CutscenePhoneGlow"
+local RENDER_BIND = "CutscenePhone"
 local THEM = "Them"
 local SPRING_STIFFNESS = 340
 local SPRING_DAMPING = 19
 local SPRING_STEP = 1 / 120
 local MAX_SPRING_STEPS = 12
 local MIN_SCALE = 0.001
+local MIN_DEPTH = 0.1
 local TEXT_SLACK = 4
 local LINE_HEIGHT = 1.25
 local FALLBACK_CHAR_WIDTH = 0.52
 local SOUND_LIFETIME = 5
+local CLOSED_APPEAR = 0.02
 local RNG = Random.new()
 
 type Fade = {
@@ -39,6 +42,7 @@ type Item = {
 	targetY: number,
 	pop: number,
 	popVelocity: number,
+	shown: number,
 	fades: { Fade },
 	dots: { Frame }?,
 	dotX: { number }?,
@@ -46,6 +50,7 @@ type Item = {
 
 type Chat = {
 	rig: Model,
+	screen: BasePart,
 	screens: { BasePart },
 	originalColor: Color3,
 	originalMaterial: Enum.Material,
@@ -65,12 +70,17 @@ type Chat = {
 	showAt: number,
 	appear: number,
 	appearVelocity: number,
+	view: number,
+	side: number,
 	entry: number,
 	phase: string,
 	phaseEndsAt: number,
 	flash: number,
+	onTurnOff: (() -> ())?,
+	endAt: number?,
+	closingAt: number?,
 	dropAt: number?,
-	connection: RBXScriptConnection?,
+	lastFrame: number,
 }
 
 local chat: Chat? = nil
@@ -94,21 +104,25 @@ local function maxTextWidth(): number
 	return look.Design.Width * look.BubbleMaxWidth - look.BubblePadding[1] * 2
 end
 
-local function findScreen(rig: Model): BasePart?
-	local look = settings()
-	local phone: Instance? = rig:FindFirstChild(look.ModelName, true)
-	if not phone then
-		for _, descendant in rig:GetDescendants() do
-			if descendant:IsA("Model") and descendant.Name:lower():find("phone") then
-				phone = descendant
-				break
-			end
+local function findPhone(rig: Model): Instance?
+	local phone = rig:FindFirstChild(settings().ModelName, true)
+	if phone then
+		return phone
+	end
+	for _, descendant in rig:GetDescendants() do
+		if descendant:IsA("Model") and descendant.Name:lower():find("phone") then
+			return descendant
 		end
 	end
+	return nil
+end
+
+local function findScreen(rig: Model): BasePart?
+	local phone = findPhone(rig)
 	if not phone then
 		return nil
 	end
-	local screen = phone:FindFirstChild(look.ScreenName, true)
+	local screen = phone:FindFirstChild(settings().ScreenName, true)
 	if screen and screen:IsA("BasePart") then
 		return screen
 	end
@@ -135,12 +149,13 @@ local function ensureLight(screen: BasePart): PointLight
 end
 
 local function lightScreen(state: Chat, screen: BasePart)
-	local look = settings().Screen
+	local look = settings().ScreenGlow
 	if not table.find(state.screens, screen) then
 		table.insert(state.screens, screen)
 	end
 	screen.Color = look.Color
 	screen.Material = look.Material
+	state.screen = screen
 	state.light = ensureLight(screen)
 end
 
@@ -204,9 +219,13 @@ local function makeLabel(parent: Instance, text: string, size: number, weight: E
 	return label
 end
 
+local function bubbleX(incoming: boolean): number
+	local design = settings().Design
+	return if incoming then design.Padding else design.Width - design.Padding
+end
+
 local function newItem(state: Chat, incoming: boolean, width: number, height: number, color: Color3): Item
 	local look = settings()
-	local design = look.Design
 	local anchor = if incoming then Vector2.new(0, 1) else Vector2.new(1, 1)
 	local frame = Instance.new("Frame")
 	frame.Name = if incoming then "Incoming" else "Outgoing"
@@ -226,8 +245,8 @@ local function newItem(state: Chat, incoming: boolean, width: number, height: nu
 	local scale = Instance.new("UIScale")
 	scale.Scale = MIN_SCALE
 	scale.Parent = frame
-	local startY = canvasHeight() - design.Padding
-	frame.Position = UDim2.fromOffset(if incoming then design.Padding else design.Width - design.Padding, startY)
+	local startY = canvasHeight() - look.Design.Padding
+	frame.Position = UDim2.fromOffset(bubbleX(incoming), startY)
 	frame.Parent = state.canvas
 	return {
 		frame = frame,
@@ -238,6 +257,7 @@ local function newItem(state: Chat, incoming: boolean, width: number, height: nu
 		targetY = startY,
 		pop = 0,
 		popVelocity = 0,
+		shown = 1,
 		fades = {
 			{ instance = frame, property = "BackgroundTransparency", base = 0 },
 			{ instance = tail, property = "BackgroundTransparency", base = 0 },
@@ -342,6 +362,7 @@ local function advance(state: Chat, now: number)
 		local entry = entries[state.entry]
 		if not entry then
 			state.phase = "done"
+			state.endAt = now + settings().EndHoldSeconds
 			break
 		end
 		local incoming = entry.from == THEM
@@ -362,6 +383,7 @@ local function advance(state: Chat, now: number)
 		local nextEntry = entries[state.entry]
 		if not nextEntry then
 			state.phase = "done"
+			state.endAt = now + settings().EndHoldSeconds
 			break
 		end
 		state.phase = "wait"
@@ -374,31 +396,79 @@ local function spring(value: number, velocity: number, target: number, dt: numbe
 	return value + velocity * dt, velocity
 end
 
-local function screenScale(state: Chat): number
+local function place(state: Chat, appear: number, float: number, jitter: number): boolean
 	local look = settings()
-	local design = look.Design
-	local natural = state.gui.AbsoluteSize.X / design.Width
+	local placement = look.Placement
 	local camera = Workspace.CurrentCamera
-	local viewport = if camera then camera.ViewportSize.Y else 0
-	if viewport <= 0 then
-		return natural
+	if not camera or not state.screen.Parent then
+		return false
 	end
-	local height = canvasHeight()
-	return math.clamp(natural, viewport * look.MinScreenHeight / height, viewport * look.MaxScreenHeight / height)
+	local viewport = camera.ViewportSize
+	local point = camera:WorldToViewportPoint(state.screen.Position)
+	if point.Z <= MIN_DEPTH or viewport.X <= 0 or viewport.Y <= 0 then
+		return false
+	end
+	local margin = placement.OffscreenMargin
+	local onScreen = point.X >= -viewport.X * margin
+		and point.X <= viewport.X * (1 + margin)
+		and point.Y >= -viewport.Y * margin
+		and point.Y <= viewport.Y * (1 + margin)
+
+	local pixelsPerStud = viewport.Y / (2 * point.Z * math.tan(math.rad(camera.FieldOfView) / 2))
+	local height = math.clamp(look.Size[2] * pixelsPerStud, viewport.Y * look.MinScreenHeight, viewport.Y * look.MaxScreenHeight)
+	local scale = height / canvasHeight()
+	local width = look.Design.Width * scale
+	local gap = placement.Gap * scale
+
+	local safe = placement.SafeArea
+	local left = viewport.X * safe[1]
+	local top = viewport.Y * safe[2]
+	local right = viewport.X * safe[3]
+	local bottom = viewport.Y * safe[4]
+	local roomRight = right - (point.X + gap)
+	local roomLeft = point.X - gap - left
+	if state.side > 0 and roomRight < width and roomLeft > roomRight then
+		state.side = -1
+	elseif state.side < 0 and (roomRight >= width + gap or (roomLeft < width and roomRight > roomLeft)) then
+		state.side = 1
+	end
+
+	local x = if state.side > 0 then point.X + gap else point.X - gap - width
+	local y = point.Y - gap - height
+	x = math.clamp(x, left, math.max(right - width, left))
+	y = math.clamp(y, top, math.max(bottom - height, top))
+	local avoid = placement.Avoid
+	if avoid and x + width > viewport.X * avoid[1] and y + height > viewport.Y * avoid[2] then
+		y = math.max(viewport.Y * avoid[2] - height, top)
+	end
+
+	local dx = x + width / 2 + jitter - point.X
+	local dy = y + height / 2 - float - point.Y
+	local shown = math.max(appear, 0)
+	state.gui.Size = UDim2.fromOffset(math.max(width * shown, 1), math.max(height * shown, 1))
+	state.gui.SizeOffset = Vector2.new(dx / width, -dy / height)
+	state.canvasScale.Scale = math.max(scale * shown, MIN_SCALE)
+	return onScreen
 end
 
-local function update(state: Chat, dt: number)
+local function update(state: Chat)
 	local look = settings()
 	local design = look.Design
 	local now = os.clock()
+	local dt = math.clamp(now - state.lastFrame, 0, 0.25)
+	state.lastFrame = now
 	local started = now >= state.showAt
-	if started then
+	if started and not state.closingAt then
 		advance(state, now)
+		local endAt = state.endAt
+		if endAt and now >= endAt then
+			CutscenePhone.close()
+		end
 	end
 
 	local glitchAlpha = 1
 	local jitter = 0
-	local shown = true
+	local flicker = true
 	local dropAt = state.dropAt
 	if dropAt then
 		local glitch = look.Glitch
@@ -411,41 +481,53 @@ local function update(state: Chat, dt: number)
 		local strength = 0.35 + 0.65 * progress
 		glitchAlpha = 1 - progress * progress
 		jitter = RNG:NextNumber(-1, 1) * glitch.Jitter * strength
-		shown = RNG:NextNumber() > glitch.FlickerChance * strength
+		flicker = RNG:NextNumber() > glitch.FlickerChance * strength
+	end
+
+	local closingAt = state.closingAt
+	local closeFade = 1
+	if closingAt then
+		local elapsed = now - closingAt
+		closeFade = 1 - math.clamp(elapsed / math.max(look.CloseSeconds, 0.05), 0, 1)
+		if closeFade <= 0 or (state.appear <= CLOSED_APPEAR and elapsed > 0.1) then
+			CutscenePhone.stop()
+			return
+		end
 	end
 
 	local steps = math.clamp(math.ceil(dt / SPRING_STEP), 1, MAX_SPRING_STEPS)
 	local step = dt / steps
+	local appearTarget = if started and not closingAt then 1 else 0
 	for _ = 1, steps do
-		state.appear, state.appearVelocity = spring(state.appear, state.appearVelocity, if started then 1 else 0, step)
+		state.appear, state.appearVelocity = spring(state.appear, state.appearVelocity, appearTarget, step)
 		for _, item in state.items do
 			item.pop, item.popVelocity = spring(item.pop, item.popVelocity, 1, step)
 		end
 	end
 
 	local appear = math.max(state.appear, 0)
-	local visibility = math.clamp(appear * 1.5, 0, 1) * glitchAlpha
-	state.canvasScale.Scale = math.max(screenScale(state) * appear, MIN_SCALE)
-	state.canvas.Position = UDim2.new(0, jitter, 1, 0)
-	state.canvas.Visible = shown and appear > 0.01
 	local float = math.sin(now * look.FloatSpeed) * look.FloatAmount
-	local reach = math.clamp(appear, 0, 1.2)
-	state.gui.StudsOffset = Vector3.new(look.Offset[1] * reach, look.Offset[2] * reach + float, 0)
+	local onScreen = place(state, appear, float, jitter)
+	local viewBlend = 1 - math.exp(-look.Placement.ViewSmoothing * dt)
+	state.view += ((if onScreen then 1 else 0) - state.view) * viewBlend
+	local visibility = math.clamp(appear * 1.5, 0, 1) * glitchAlpha * state.view * closeFade
+	state.canvas.Visible = flicker and visibility > 0.01
 
 	local blend = 1 - math.exp(-design.Smoothing * dt)
 	state.headerY += (state.headerTarget - state.headerY) * blend
 	state.header.Position = UDim2.fromOffset(design.Padding, state.headerY)
 	applyFades(state.headerFades, visibility)
-	local headerBottom = state.headerY + state.headerHeight
+	local limit = state.headerTarget + state.headerHeight + design.HeaderGap - 1
+	local fadeBlend = 1 - math.exp(-design.FadeSpeed * dt)
 
 	local typing = look.Typing
 	for _, item in state.items do
 		item.y += (item.targetY - item.y) * blend
-		item.frame.Position = UDim2.fromOffset(if item.incoming then design.Padding else design.Width - design.Padding, item.y)
+		item.frame.Position = UDim2.fromOffset(bubbleX(item.incoming), item.y)
 		item.scale.Scale = math.max(item.pop, MIN_SCALE)
-		local top = item.y - item.height
-		local layoutAlpha = math.clamp((top - headerBottom + design.FadeRange) / design.FadeRange, 0, 1)
-		local alpha = layoutAlpha * math.clamp(item.pop * 1.5, 0, 1) * visibility
+		local fits = item.targetY - item.height >= limit
+		item.shown += ((if fits then 1 else 0) - item.shown) * fadeBlend
+		local alpha = item.shown * math.clamp(item.pop * 1.5, 0, 1) * visibility
 		item.frame.Visible = alpha > 0.01
 		applyFades(item.fades, alpha)
 		local dots = item.dots
@@ -462,14 +544,30 @@ local function update(state: Chat, dt: number)
 	local light = look.Light
 	state.flash = math.max(state.flash - dt / math.max(light.FlashSeconds, 0.05), 0)
 	local brightness = light.Brightness + (light.FlashBrightness - light.Brightness) * state.flash * state.flash
-	state.light.Brightness = brightness * glitchAlpha * (if shown then 1 else 0.2)
+	state.light.Brightness = brightness * glitchAlpha * closeFade * (if flicker then 1 else 0.2)
 end
 
 function CutscenePhone.isActive(): boolean
 	return chat ~= nil
 end
 
-function CutscenePhone.start(rig: Model)
+function CutscenePhone.hidePhone(rig: Model)
+	local phone = findPhone(rig)
+	if not phone then
+		return
+	end
+	local targets = phone:GetDescendants()
+	table.insert(targets, phone)
+	for _, target in targets do
+		if target:IsA("BasePart") or target:IsA("Decal") or target:IsA("Texture") then
+			target.Transparency = 1
+		elseif target:IsA("Light") or target:IsA("LayerCollector") then
+			target.Enabled = false
+		end
+	end
+end
+
+function CutscenePhone.start(rig: Model, onTurnOff: (() -> ())?)
 	CutscenePhone.stop()
 	local look = settings()
 	local design = look.Design
@@ -486,8 +584,7 @@ function CutscenePhone.start(rig: Model)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = GUI_NAME
 	gui.Adornee = screen
-	gui.Size = UDim2.fromScale(look.Size[1], look.Size[2])
-	gui.SizeOffset = Vector2.new(0.5, 0.5)
+	gui.Size = UDim2.fromOffset(1, 1)
 	gui.AlwaysOnTop = look.AlwaysOnTop
 	gui.LightInfluence = 0
 	gui.MaxDistance = look.MaxDistance
@@ -497,8 +594,6 @@ function CutscenePhone.start(rig: Model)
 
 	local canvas = Instance.new("Frame")
 	canvas.Name = "Canvas"
-	canvas.AnchorPoint = Vector2.new(0, 1)
-	canvas.Position = UDim2.fromScale(0, 1)
 	canvas.Size = UDim2.fromOffset(design.Width, canvasHeight())
 	canvas.BackgroundTransparency = 1
 	canvas.Visible = false
@@ -536,6 +631,7 @@ function CutscenePhone.start(rig: Model)
 	local first = look.Messages[1]
 	local state: Chat = {
 		rig = rig,
+		screen = screen,
 		screens = {},
 		originalColor = screen.Color,
 		originalMaterial = screen.Material,
@@ -555,12 +651,17 @@ function CutscenePhone.start(rig: Model)
 		showAt = showAt,
 		appear = 0,
 		appearVelocity = 0,
+		view = 1,
+		side = 1,
 		entry = 1,
 		phase = if first then "wait" else "done",
 		phaseEndsAt = showAt + (if first then math.max(first.delay or 0, 0) else 0),
 		flash = 0,
+		onTurnOff = onTurnOff,
+		endAt = nil,
+		closingAt = nil,
 		dropAt = nil,
-		connection = nil,
+		lastFrame = now,
 	}
 	lightScreen(state, screen)
 	layout(state)
@@ -582,9 +683,9 @@ function CutscenePhone.start(rig: Model)
 		state.ready = true
 	end)
 
-	state.connection = RunService.RenderStepped:Connect(function(dt)
+	RunService:BindToRenderStep(RENDER_BIND, Enum.RenderPriority.Last.Value, function()
 		if chat == state then
-			update(state, dt)
+			update(state)
 		end
 	end)
 end
@@ -603,9 +704,24 @@ function CutscenePhone.swap(previous: Model, replacement: Model)
 	state.gui.Adornee = screen
 end
 
+function CutscenePhone.close()
+	local state = chat
+	if not state or state.closingAt or state.dropAt then
+		return
+	end
+	state.closingAt = os.clock()
+	state.phase = "done"
+	setTyping(state, false)
+	local onTurnOff = state.onTurnOff
+	state.onTurnOff = nil
+	if onTurnOff then
+		task.spawn(onTurnOff)
+	end
+end
+
 function CutscenePhone.drop(rig: Model)
 	local state = chat
-	if not state or state.rig ~= rig or state.dropAt then
+	if not state or state.rig ~= rig or state.dropAt or state.closingAt then
 		return
 	end
 	local look = settings()
@@ -621,10 +737,9 @@ function CutscenePhone.stop()
 		return
 	end
 	chat = nil
-	if state.connection then
-		state.connection:Disconnect()
-		state.connection = nil
-	end
+	pcall(function()
+		RunService:UnbindFromRenderStep(RENDER_BIND)
+	end)
 	state.gui:Destroy()
 	for _, screen in state.screens do
 		screen.Color = state.originalColor

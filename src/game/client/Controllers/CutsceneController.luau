@@ -111,6 +111,22 @@ type Walker = {
 	isLocal: boolean,
 	dropped: boolean,
 	look: HeadLook?,
+	phoneAway: boolean,
+	putAway: PutAway?,
+}
+
+type PocketJoint = {
+	joint: Instance,
+	pose: CFrame,
+	base: CFrame,
+	written: CFrame?,
+}
+
+type PutAway = {
+	rig: Model,
+	startedAt: number,
+	joints: { PocketJoint },
+	hidden: boolean,
 }
 
 type MusicTrack = {
@@ -173,6 +189,7 @@ local skipState: Blink.CutsceneSkipData? = nil
 local skipDisconnect: (() -> ())? = nil
 local headLookConnection: RBXScriptConnection? = nil
 local headLookTarget: Vector3? = nil
+local pocketConnection: RBXScriptConnection? = nil
 
 local function setCoreGuiEnabled(enabled: boolean)
 	pcall(function()
@@ -316,8 +333,10 @@ local function isPhoneSlot(slot: number): boolean
 	return table.find(Config.Cutscene.PhoneWalkSlots, slot) ~= nil
 end
 
-local function walkAnimationIdForSlot(slot: number): string
-	return if isPhoneSlot(slot) then Config.Cutscene.PhoneWalkAnimationId else Config.Cutscene.WalkAnimationId
+local function walkAnimationIdFor(walker: Walker): string
+	return if isPhoneSlot(walker.slot) and not walker.phoneAway
+		then Config.Cutscene.PhoneWalkAnimationId
+		else Config.Cutscene.WalkAnimationId
 end
 
 local function preloadAssets(instances: { Instance })
@@ -367,7 +386,7 @@ local function preload(player: Player, scene: Scene)
 	player:SetAttribute(PRELOADED_ATTRIBUTE, true)
 end
 
-local function loadWalkTrack(rig: Model, slot: number): AnimationTrack?
+local function loadWalkTrack(rig: Model, animationId: string): AnimationTrack?
 	local humanoid = rig:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return nil
@@ -378,7 +397,7 @@ local function loadWalkTrack(rig: Model, slot: number): AnimationTrack?
 		animator.Parent = humanoid
 	end
 	local animation = Instance.new("Animation")
-	animation.AnimationId = walkAnimationIdForSlot(slot)
+	animation.AnimationId = animationId
 	local ok, track = pcall(function()
 		return (animator :: Animator):LoadAnimation(animation)
 	end)
@@ -445,6 +464,8 @@ local function collectWalkers(scene: Scene): { Walker }
 			isLocal = false,
 			dropped = false,
 			look = nil,
+			phoneAway = false,
+			putAway = nil,
 		})
 	end
 	table.sort(list, function(a, b)
@@ -634,8 +655,151 @@ local function stopHeadLook()
 	end
 end
 
+local function buildPocketJoints(rig: Model): { PocketJoint }
+	local joints: { PocketJoint } = {}
+	local descendants = rig:GetDescendants()
+	for _, entry in Config.Cutscene.Phone.PutAway.Joints do
+		for _, descendant in descendants do
+			if descendant.Name == entry.Name and (descendant:IsA("AnimationConstraint") or descendant:IsA("Motor6D")) then
+				local frame = jointFrame(descendant)
+				local degrees = entry.Degrees
+				local rotation = CFrame.Angles(math.rad(degrees[1]), math.rad(degrees[2]), math.rad(degrees[3]))
+				table.insert(joints, {
+					joint = descendant,
+					pose = frame:Inverse() * rotation * frame,
+					base = CFrame.identity,
+					written = nil,
+				})
+				break
+			end
+		end
+	end
+	return joints
+end
+
+local function releasePocketJoints(state: PutAway)
+	for _, info in state.joints do
+		local joint = info.joint :: any
+		if info.written and info.joint.Parent and joint.Transform == info.written then
+			joint.Transform = info.base
+		end
+		info.written = nil
+	end
+end
+
+local function stepPutAway(walker: Walker, now: number): boolean
+	local state = walker.putAway
+	if not state then
+		return false
+	end
+	if walker.dropped or not walker.rig.Parent then
+		walker.putAway = nil
+		return false
+	end
+	local settings = Config.Cutscene.Phone.PutAway
+	if state.rig ~= walker.rig then
+		state.rig = walker.rig
+		state.joints = buildPocketJoints(walker.rig)
+	end
+	local reach = math.max(settings.ReachSeconds, PIVOT_EPSILON)
+	local hold = math.max(settings.HoldSeconds, 0)
+	local back = math.max(settings.ReturnSeconds, PIVOT_EPSILON)
+	local elapsed = now - state.startedAt
+	if not state.hidden and elapsed >= reach * settings.HideAt then
+		state.hidden = true
+		CutscenePhone.hidePhone(walker.rig)
+	end
+	if elapsed >= reach + hold + back then
+		releasePocketJoints(state)
+		walker.putAway = nil
+		return false
+	end
+	local weight = if elapsed < reach
+		then smoothstep(elapsed / reach)
+		elseif elapsed < reach + hold then 1
+		else 1 - smoothstep((elapsed - reach - hold) / back)
+	for _, info in state.joints do
+		if not info.joint.Parent then
+			continue
+		end
+		local joint = info.joint :: any
+		local current: CFrame = joint.Transform
+		local base = if info.written and current == info.written then info.base else current
+		info.base = base
+		joint.Transform = base:Lerp(info.pose, weight)
+		info.written = joint.Transform
+	end
+	return true
+end
+
+local function stopPocket()
+	if pocketConnection then
+		pocketConnection:Disconnect()
+		pocketConnection = nil
+	end
+	for _, walker in walkers do
+		local state = walker.putAway
+		if state then
+			if not walker.dropped then
+				releasePocketJoints(state)
+			end
+			walker.putAway = nil
+		end
+	end
+end
+
+local function switchToWalk(walker: Walker)
+	walker.phoneAway = true
+	local previous = walker.track
+	local track = loadWalkTrack(walker.rig, walkAnimationIdFor(walker))
+	if not track then
+		return
+	end
+	local fade = math.max(Config.Cutscene.Phone.PutAway.TrackFade, 0)
+	track:Play(fade)
+	if previous then
+		if previous.Length > 0 and track.Length > 0 then
+			track.TimePosition = previous.TimePosition / previous.Length * track.Length
+		end
+		track:AdjustSpeed(previous.Speed)
+		previous:Stop(fade)
+	else
+		track:AdjustSpeed(walker.animationSpeed)
+	end
+	walker.track = track
+end
+
+local function putAwayPhone(walker: Walker)
+	if walker.dropped or walker.putAway or walker.phoneAway or finished then
+		return
+	end
+	switchToWalk(walker)
+	walker.putAway = {
+		rig = walker.rig,
+		startedAt = os.clock(),
+		joints = buildPocketJoints(walker.rig),
+		hidden = false,
+	}
+	if pocketConnection then
+		return
+	end
+	pocketConnection = RunService.PreSimulation:Connect(function()
+		local now = os.clock()
+		local active = false
+		for _, other in walkers do
+			if stepPutAway(other, now) then
+				active = true
+			end
+		end
+		if not active then
+			stopPocket()
+		end
+	end)
+end
+
 local function stopWalkers(list: { Walker })
 	stopHeadLook()
+	stopPocket()
 	for _, walker in list do
 		if walker.track then
 			walker.track:Stop(0.2)
@@ -1074,7 +1238,7 @@ local function localizeWalker(walker: Walker)
 	local timePosition = previous.TimePosition
 	local speed = previous.Speed
 	previous:Stop(0)
-	local track = loadWalkTrack(rig, walker.slot)
+	local track = loadWalkTrack(rig, walkAnimationIdFor(walker))
 	if track then
 		track:Play(0)
 		track.TimePosition = timePosition
@@ -1179,7 +1343,7 @@ local function walkToHole(token: number, scene: Scene): (Vector3?, Vector3?)
 	local variance = math.clamp(settings.WalkAnimationSpeedVariance, 0, 0.9)
 	local fadeRange = settings.WalkAnimationFadeRange
 	for _, walker in walkers do
-		walker.track = loadWalkTrack(walker.rig, walker.slot)
+		walker.track = loadWalkTrack(walker.rig, walkAnimationIdFor(walker))
 		if walker.track then
 			local track = walker.track
 			track:Play(WALK_RNG:NextNumber(fadeRange[1], fadeRange[2]))
@@ -1195,7 +1359,14 @@ local function walkToHole(token: number, scene: Scene): (Vector3?, Vector3?)
 	startHeadLook(hole.Position - Vector3.yAxis * settings.HeadLook.TargetDepth)
 	for _, walker in walkers do
 		if isPhoneSlot(walker.slot) then
-			CutscenePhone.start(walker.rig)
+			local phoneWalker = walker
+			CutscenePhone.start(walker.rig, function()
+				task.delay(Config.Cutscene.Phone.PutAway.Delay, function()
+					if sequenceToken == token then
+						putAwayPhone(phoneWalker)
+					end
+				end)
+			end)
 			break
 		end
 	end
@@ -1218,6 +1389,9 @@ local function walkToHole(token: number, scene: Scene): (Vector3?, Vector3?)
 		lastFrame = now
 		local elapsed = now - startTime
 		local progress = math.clamp(elapsed / duration, 0, 1)
+		if progress >= settings.Phone.CloseAt then
+			CutscenePhone.close()
+		end
 		local alpha = walkEase(progress)
 		moveWalkers(alpha, dt)
 		local center = groupCenter(walkers, startCenter:Lerp(endCenter, alpha))
@@ -1292,6 +1466,7 @@ local function fallIntoHole(token: number, scene: Scene, forward: Vector3, right
 	local collapse = settings.Collapse
 	local fall = settings.Fall
 	stopMusic(settings.Audio.CutsceneMusicName, settings.Audio.CutsceneMusicFadeOutSeconds)
+	CutscenePhone.close()
 	for _, walker in walkers do
 		localizeWalker(walker)
 	end
