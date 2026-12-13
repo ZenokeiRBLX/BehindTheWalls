@@ -9,7 +9,7 @@ local GeometryC = require(script.GeometryC)
 local GeometryD = require(script.GeometryD)
 
 local MESH_ID = "135502941116660"
-local BUILD_VERSION = 4
+local BUILD_VERSION = 5
 local MODEL_NAME = "Boiled_One"
 local MESH_NAME = "The Boiled One"
 local STORAGE_NAME = "Monsters"
@@ -19,7 +19,7 @@ local VERSION_ATTRIBUTE = "SkinVersion"
 local SKIN_NAME = "BoiledSkin"
 
 local TEXTURES = {
-	Color = "108720753765270",
+	Color = "129374752785534",
 	Normal = "138670045644417",
 	Roughness = "85002613372040",
 	Emissive = "116908050652301",
@@ -256,13 +256,7 @@ local function partFromAsset(): MeshPart
 	})
 end
 
-local function applySkin(part: MeshPart)
-	if TEXTURES.Color == "" then
-		part.Color = Color3.fromRGB(150, 70, 70)
-		return
-	end
-	local skin = Instance.new("SurfaceAppearance")
-	skin.Name = SKIN_NAME
+local function setMaps(skin: SurfaceAppearance)
 	skin.ColorMap = "rbxassetid://" .. TEXTURES.Color
 	if TEXTURES.Normal ~= "" then
 		skin.NormalMap = "rbxassetid://" .. TEXTURES.Normal
@@ -272,6 +266,41 @@ local function applySkin(part: MeshPart)
 	end
 	if TEXTURES.Emissive ~= "" then
 		skin.EmissiveMaskContent = content(TEXTURES.Emissive)
+	end
+end
+
+local function retexture(options: { [string]: any }): { [string]: any }
+	assert(TEXTURES.Color ~= "", "TEXTURES.Color is empty: upload the reviewed maps and fill in their ids before retexture")
+	local target: Instance?
+	if type(options.target) == "string" then
+		target = resolve(options.target)
+	else
+		local storage = ServerStorage:FindFirstChild(STORAGE_NAME)
+		target = if storage then storage:FindFirstChild(MODEL_NAME) else nil
+	end
+	assert(target and target:IsA("Model"), "retexture target is not a Model")
+	local skin = findMesh(target):FindFirstChild(SKIN_NAME)
+	assert(skin and skin:IsA("SurfaceAppearance"), target:GetFullName() .. " has no " .. SKIN_NAME .. ": run apply instead")
+	local previous = skin.ColorMap
+	setMaps(skin)
+	target:SetAttribute(VERSION_ATTRIBUTE, BUILD_VERSION)
+	return {
+		target = target:GetFullName(),
+		previousColor = previous,
+		color = skin.ColorMap,
+		version = BUILD_VERSION,
+	}
+end
+
+local function applySkin(part: MeshPart)
+	if TEXTURES.Color == "" then
+		part.Color = Color3.fromRGB(150, 70, 70)
+		return
+	end
+	local skin = Instance.new("SurfaceAppearance")
+	skin.Name = SKIN_NAME
+	setMaps(skin)
+	if TEXTURES.Emissive ~= "" then
 		skin.EmissiveStrength = SKIN.EmissiveStrength
 		skin.EmissiveTint = SKIN.EmissiveTint
 	end
@@ -348,8 +377,11 @@ local function assemble(part: MeshPart, source: Model, parent: Instance, name: s
 	return model
 end
 
-return function(mode: "preview" | "upload" | "apply", options: { [string]: any }?): string
+return function(mode: "preview" | "upload" | "apply" | "retexture", options: { [string]: any }?): string
 	local opts = options or {}
+	if mode == "retexture" then
+		return HttpService:JSONEncode(retexture(opts))
+	end
 	local source = findSource(opts)
 	local sourceMesh = findMesh(source)
 	local report: { [string]: any } = {

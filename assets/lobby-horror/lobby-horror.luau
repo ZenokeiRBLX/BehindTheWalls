@@ -69,6 +69,39 @@ local CLIP_STEPS: { [string]: number } = {
 local REMOVED_CLIPS = { "SM_FatherFester|2_Move_Start", "SM_FatherFester|4_Move_End" }
 local REMOVED_POSE_PATTERN = "_[012]_[lr]$"
 
+type MoonSpec = {
+	scale: number,
+	distance: number,
+	offset: Vector3,
+	turn: number,
+	clips: { string },
+}
+
+local MOON_MONSTERS: { [string]: MoonSpec } = {
+	MoonWatcher = { scale = 4.2, distance = 320, offset = Vector3.new(0, -35, 0), turn = 0, clips = {} },
+	MoonCrawler = {
+		scale = 2.2,
+		distance = 320,
+		offset = Vector3.new(0, -14, 0),
+		turn = 90,
+		clips = { "SM_FatherFester|3_Moving" },
+	},
+}
+
+local SILHOUETTE_REMOVED = {
+	"SurfaceAppearance",
+	"Decal",
+	"Texture",
+	"Light",
+	"ParticleEmitter",
+	"Sound",
+	"LuaSourceContainer",
+	"Constraint",
+	"AnimationController",
+	"Humanoid",
+	"ValueBase",
+}
+
 local function encode(value: any): any
 	if typeof(value) == "Color3" then
 		return { kind = "Color3", value = { value.R, value.G, value.B } }
@@ -257,6 +290,105 @@ local function place(model: Model, spec: MonsterSpec)
 	model:PivotTo(model:GetPivot() + (spec.spot - box.Position))
 end
 
+local function ensureFolder(): Folder
+	local folder = Workspace:FindFirstChild(FOLDER_NAME)
+	if folder and folder:IsA("Folder") then
+		return folder
+	end
+	local created = Instance.new("Folder")
+	created.Name = FOLDER_NAME
+	created.Parent = Workspace
+	return created
+end
+
+local function prepareSilhouette(model: Model, spec: MoonSpec): number
+	local removed = 0
+	local kept: { [string]: boolean } = {}
+	for _, name in spec.clips do
+		kept[name] = true
+	end
+	for _, descendant in model:GetDescendants() do
+		if not descendant.Parent then
+			continue
+		end
+		local drop = false
+		if descendant:IsA("KeyframeSequence") then
+			drop = not kept[descendant.Name]
+		elseif descendant:IsA("Pose") or descendant:IsA("Keyframe") or descendant:IsA("Bone") then
+			drop = false
+		elseif descendant:IsA("ObjectValue") and descendant:FindFirstChildWhichIsA("KeyframeSequence", true) then
+			drop = false
+		elseif descendant:IsA("BasePart") then
+			drop = descendant.Transparency >= 1
+		elseif descendant:IsA("Attachment") then
+			drop = descendant:FindFirstChildWhichIsA("Bone", true) == nil
+		elseif descendant:IsA("Folder") then
+			drop = descendant:FindFirstChildWhichIsA("BasePart", true) == nil
+		else
+			for _, className in SILHOUETTE_REMOVED do
+				if descendant:IsA(className) then
+					drop = true
+					break
+				end
+			end
+		end
+		if drop then
+			removed += #descendant:GetDescendants() + 1
+			descendant:Destroy()
+		end
+	end
+	local largest: BasePart? = nil
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			if descendant:IsA("MeshPart") then
+				descendant.TextureID = ""
+			end
+			descendant.Color = Color3.new(0, 0, 0)
+			descendant.Material = Enum.Material.SmoothPlastic
+			descendant.Reflectance = 0
+			descendant.CastShadow = false
+			descendant.Massless = true
+			if not largest or descendant.Size.Magnitude > largest.Size.Magnitude then
+				largest = descendant
+			end
+		end
+	end
+	if largest then
+		local base = model:GetAttribute(BASE_SCALE_ATTRIBUTE)
+		if type(base) ~= "number" then
+			base = model:GetScale()
+			model:SetAttribute(BASE_SCALE_ATTRIBUTE, base)
+		end
+		local target = (base :: number) * spec.scale
+		if math.abs(model:GetScale() - target) > 1e-4 then
+			model:ScaleTo(target)
+		end
+		model.PrimaryPart = largest
+		largest.PivotOffset = CFrame.identity
+		local direction = Lighting:GetMoonDirection()
+		local center = SPAWN_POSITION + direction * spec.distance
+		local back = Vector3.new(-direction.X, 0, -direction.Z)
+		local facing = if back.Magnitude > 0.01 then back.Unit else Vector3.zAxis
+		model:PivotTo(
+			CFrame.lookAt(center, center + facing) * CFrame.new(spec.offset) * CFrame.Angles(0, math.rad(spec.turn), 0)
+		)
+	end
+	return removed
+end
+
+local function prepareMoon(report: { [string]: any })
+	local folder = ensureFolder()
+	for name, spec in MOON_MONSTERS do
+		local model = folder:FindFirstChild(name)
+		if model and model:IsA("Model") then
+			report[name .. "Removed"] = prepareSilhouette(model, spec)
+			prepareParts(model)
+		else
+			report[name] = "missing"
+		end
+	end
+end
+
 local function ensureSpots(folder: Folder)
 	for name, position in SPOTS do
 		local spotName = name .. SPOT_SUFFIX
@@ -308,20 +440,14 @@ local function describeMonsters(): { [string]: any }
 	return report
 end
 
-return function(mode: "plan" | "apply" | "revert"): string
+return function(mode: "plan" | "apply" | "moon" | "revert"): string
 	local report: { [string]: any } = {}
 	if mode == "apply" then
 		applyLighting()
-		local folder = Workspace:FindFirstChild(FOLDER_NAME)
-		if not folder then
-			local created = Instance.new("Folder")
-			created.Name = FOLDER_NAME
-			created.Parent = Workspace
-			folder = created
-		end
-		ensureSpots(folder :: Folder)
+		local folder = ensureFolder()
+		ensureSpots(folder)
 		for name, spec in MONSTERS do
-			local model = (folder :: Folder):FindFirstChild(name)
+			local model = folder:FindFirstChild(name)
 			if model and model:IsA("Model") then
 				report[name .. "Removed"] = trimClips(model)
 				report[name .. "Followers"] = prepareParts(model)
@@ -330,6 +456,9 @@ return function(mode: "plan" | "apply" | "revert"): string
 				report[name] = "missing"
 			end
 		end
+		prepareMoon(report)
+	elseif mode == "moon" then
+		prepareMoon(report)
 	elseif mode == "revert" then
 		report.lightingReverted = revertLighting()
 	end

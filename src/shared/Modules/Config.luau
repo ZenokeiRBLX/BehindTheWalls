@@ -2562,6 +2562,184 @@ Config.Lobby.Moon = {
 	SeeThrough = 0.95,
 	MaxSkips = 4,
 	FadeSpeed = 5,
+	Silhouette = {
+		Enabled = true,
+		GuiName = "LobbyMoonSilhouette",
+		DisplayOrder = -4,
+		Color = Color3.fromRGB(0, 0, 0),
+		Opacity = 0.8,
+		DiscDegrees = 10.4,
+		Columns = 6,
+		Rows = 8,
+		Refine = 3,
+		DepthScale = 0.95,
+		ClearDegrees = 0.3,
+		FadeDegrees = 2.2,
+		FirstPersonDistance = 1.5,
+	},
+}
+
+Config.Lobby.Monsters.Moon = {
+	FirstDelay = { 4, 8 },
+	Gap = { 9, 20 },
+}
+
+Config.Lobby.Monsters.Types.MoonWatcher = {
+	Moon = {
+		Act = "Rise",
+		Weight = 1,
+		Distance = 320,
+		Offset = Vector3.new(0, -35, 0),
+		Transparency = 0.12,
+		FadeSeconds = 1.5,
+		Sink = 150,
+		RiseSeconds = 10,
+		Stay = { 18, 32 },
+		SinkSeconds = 6,
+	},
+	Glow = { Enabled = false },
+	Peek = { Enabled = false },
+	Lurch = { Enabled = false },
+	Hover = {
+		Height = 2,
+		Seconds = 9,
+		Drift = 3,
+		DriftSeconds = 21,
+		SwayDegrees = 3,
+		SwaySeconds = 11,
+	},
+	Glitch = {
+		Interval = { 6, 15 },
+		Bursts = { 1, 3 },
+		Offset = 10,
+		Degrees = 7,
+		VanishChance = 0.4,
+	},
+	Writhe = { Degrees = 7, Speed = 0.4 },
+	Joints = Config.Lobby.Monsters.Types.BoiledOne.Joints,
+	Twitch = { Patterns = { "^Head$", "^Neck$", "^Jaw$" }, Degrees = 35 },
+	Look = Config.Lobby.Monsters.Types.BoiledOne.Look,
+	Poses = {
+		Blend = 1.4,
+		Hold = { 4, 8 },
+		Tips = Config.Lobby.Monsters.Types.BoiledOne.Poses.Tips,
+		List = {
+			{
+				Name = "Hang",
+				Weight = 2,
+				Aim = {
+					UpRArm1 = Vector3.new(0.55, -1, 0),
+					UpLArm1 = Vector3.new(-0.55, -1, 0),
+					BottomRArm1 = Vector3.new(0.4, -1, 0),
+					BottomLArm1 = Vector3.new(-0.4, -1, 0),
+				},
+				Turn = {
+					{ Pattern = "^Neck$", Degrees = Vector3.new(0, 0, 10) },
+					{ Pattern = "^Head$", Degrees = Vector3.new(0, 0, 14) },
+				},
+			},
+			{
+				Name = "Spread",
+				Weight = 2,
+				Aim = {
+					UpRArm1 = Vector3.new(1, 0.55, 0),
+					UpLArm1 = Vector3.new(-1, 0.55, 0),
+					BottomRArm1 = Vector3.new(1, -0.45, 0),
+					BottomLArm1 = Vector3.new(-1, -0.45, 0),
+				},
+				Turn = {
+					{ Pattern = "^Jaw$", Degrees = Vector3.new(-18, 0, 0) },
+				},
+			},
+			{
+				Name = "Loom",
+				Weight = 2,
+				Aim = {
+					UpRArm1 = Vector3.new(0.45, 1, 0),
+					UpLArm1 = Vector3.new(-0.45, 1, 0),
+					BottomRArm1 = Vector3.new(1, 0.25, 0),
+					BottomLArm1 = Vector3.new(-1, 0.25, 0),
+				},
+				Turn = {
+					{ Pattern = "^Spine[23]$", Degrees = Vector3.new(-4, 0, 0) },
+					{ Pattern = "^Jaw$", Degrees = Vector3.new(-22, 0, 0) },
+				},
+			},
+			{
+				Name = "Crooked",
+				Weight = 1.5,
+				Aim = {
+					UpRArm1 = Vector3.new(0.3, 1, 0),
+					UpLArm1 = Vector3.new(-1, -0.4, 0),
+					BottomRArm1 = Vector3.new(1, -0.1, 0),
+					BottomLArm1 = Vector3.new(-0.35, -1, 0),
+				},
+				Turn = {
+					{ Pattern = "^Spine[23]$", Degrees = Vector3.new(0, 0, -5) },
+					{ Pattern = "^Neck$", Degrees = Vector3.new(0, 0, 20) },
+					{ Pattern = "^Head$", Degrees = Vector3.new(0, 0, 28) },
+				},
+			},
+			{
+				Name = "Scream",
+				Weight = 1,
+				Blend = 5,
+				Hold = { 1.5, 2.6 },
+				Aim = {
+					UpRArm1 = Vector3.new(1, 0.35, 0),
+					UpLArm1 = Vector3.new(-1, 0.35, 0),
+					BottomRArm1 = Vector3.new(1, -0.35, 0),
+					BottomLArm1 = Vector3.new(-1, -0.35, 0),
+				},
+				Turn = {
+					{ Pattern = "^Neck$", Degrees = Vector3.new(16, 0, 0) },
+					{ Pattern = "^Head$", Degrees = Vector3.new(14, 0, 0) },
+					{ Pattern = "^Jaw$", Degrees = Vector3.new(-34, 0, 0) },
+				},
+			},
+		},
+	},
+}
+
+Config.Lobby.Monsters.Types.MoonCrawler = {
+	Moon = {
+		Act = "Cross",
+		Weight = 1,
+		Distance = 320,
+		Offset = Vector3.new(0, -14, 0),
+		Transparency = 0.12,
+		FadeSeconds = 2,
+		Span = 125,
+		Seconds = { 15, 22 },
+		Arc = 12,
+		Climb = { -16, 16 },
+		TurnDegrees = 90,
+	},
+	Clips = {
+		{ Name = "SM_FatherFester|3_Moving", Weight = 1, Speed = { 0.55, 0.8 }, Loops = { 60, 60 } },
+	},
+	Glow = { Enabled = false },
+	Peek = { Enabled = false },
+	Lurch = { Enabled = false },
+	Hover = {
+		Height = 1.5,
+		Seconds = 5,
+		Drift = 0,
+		DriftSeconds = 13,
+		SwayDegrees = 2,
+		SwaySeconds = 6,
+	},
+	Glitch = {
+		Interval = { 5, 11 },
+		Bursts = { 1, 3 },
+		Offset = 8,
+		Degrees = 5,
+		VanishChance = 0.35,
+	},
+	Writhe = { Degrees = 3, Speed = 0.7 },
+	Joints = Config.Lobby.Monsters.Types.FatherFester.Joints,
+	Twitch = { Patterns = { "^Head$", "^Neck_1$", "^Jaw$" } },
+	Spasm = { Scale = 2 },
 }
 
 return Config
