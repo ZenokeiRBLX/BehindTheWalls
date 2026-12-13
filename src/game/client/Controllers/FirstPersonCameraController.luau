@@ -25,10 +25,23 @@ local SENSITIVITY_SETTING = "LookSensitivity"
 local FOV_SETTING = "FieldOfView"
 local MOTION_SETTING = "CameraMotion"
 local SHAKE_SETTING = "CameraShake"
+local GET_UP_PITCH_LIMIT = math.rad(85)
 
 type Spring = {
 	position: number,
 	velocity: number,
+}
+
+export type GetUpOptions = {
+	target: Vector3?,
+	seconds: number,
+	turnFraction: number,
+	drop: number,
+	pitchDegrees: number,
+	rollDegrees: number,
+	swayDegrees: number,
+	swaySpeed: number,
+	maxAimPitchDegrees: number,
 }
 
 local isStarted = false
@@ -74,6 +87,8 @@ local crouchActive = false
 local crouchBlend = 0
 local stanceEyeDrop = 0
 local sprintLean = 0
+local getUpOptions: GetUpOptions? = nil
+local getUpStart = 0
 
 local function damp(current: number, target: number, speed: number, dt: number): number
 	return current + (target - current) * (1 - math.exp(-speed * dt))
@@ -81,6 +96,32 @@ end
 
 local function yawOf(look: Vector3): number
 	return math.atan2(-look.X, -look.Z)
+end
+
+local function smoothstep(t: number): number
+	local x = math.clamp(t, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function standingEye(character: Model, root: BasePart): Vector3
+	local height = eyeHeight
+	if not height then
+		local head = character:FindFirstChild("Head")
+		height = if head and head:IsA("BasePart")
+			then root.CFrame:PointToObjectSpace(head.Position).Y + Config.Camera.EyeLift
+			else 0
+	end
+	return root.Position + Vector3.yAxis * (height :: number)
+end
+
+local function aimAt(point: Vector3, eye: Vector3, limitDegrees: number)
+	local offset = point - eye
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	if flat.Magnitude > EPSILON then
+		yaw = yawOf(flat)
+	end
+	local limit = math.rad(math.min(limitDegrees, Config.Camera.PitchMax, -Config.Camera.PitchMin))
+	pitch = math.clamp(math.atan2(offset.Y, flat.Magnitude), -limit, limit)
 end
 
 local function getCharacterParts(): (Model?, Humanoid?, BasePart?)
@@ -291,6 +332,18 @@ local function readLook(dt: number)
 	turnRoll = damp(turnRoll, turnTarget, settings.TurnRoll.Smoothing, dt)
 end
 
+local function holdLook(dt: number)
+	if UserInputService.MouseEnabled then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		UserInputService.MouseIconEnabled = false
+		UserInputService:GetMouseDelta()
+	end
+	mouseDelta = Vector2.zero
+	touchDelta = Vector2.zero
+	stickHoldTime = 0
+	turnRoll = damp(turnRoll, 0, Config.Camera.TurnRoll.Smoothing, dt)
+end
+
 local function eyePosition(character: Model, root: BasePart, dt: number): Vector3
 	local settings = Config.Camera
 	local head = character:FindFirstChild("Head")
@@ -346,7 +399,11 @@ local function update(dt: number)
 	dt = math.clamp(dt, 0, MAX_DELTA_TIME)
 	elapsed += dt
 	camera.CameraType = Enum.CameraType.Scriptable
-	readLook(dt)
+	if getUpOptions then
+		holdLook(dt)
+	else
+		readLook(dt)
+	end
 
 	local character, humanoid, root = getCharacterParts()
 	if not character or not root then
@@ -369,6 +426,22 @@ local function update(dt: number)
 		return
 	end
 	ragdollView = nil
+
+	local getUp = getUpOptions
+	local turnLeft = 0
+	local riseLeft = 0
+	if getUp then
+		local progress = math.clamp((elapsed - getUpStart) / math.max(getUp.seconds, EPSILON), 0, 1)
+		turnLeft = 1 - smoothstep(progress / math.max(getUp.turnFraction, EPSILON))
+		riseLeft = 1 - smoothstep(progress)
+		if getUp.target then
+			local eye = standingEye(character, root) - Vector3.yAxis * getUp.drop * riseLeft
+			aimAt(getUp.target, eye, getUp.maxAimPitchDegrees)
+		end
+		if progress >= 1 then
+			getUpOptions = nil
+		end
+	end
 
 	local velocity = root.AssemblyLinearVelocity
 	local planarSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
@@ -449,6 +522,16 @@ local function update(dt: number)
 
 	local eye = eyePosition(character, root, dt)
 	local rotation = yawRotation * CFrame.Angles(pitch, 0, 0)
+	if getUp and riseLeft > 0 then
+		local swayTime = elapsed * getUp.swaySpeed
+		local sway = math.rad(getUp.swayDegrees) * riseLeft
+		local riseYaw = yaw + math.noise(swayTime, NOISE_SEED_YAW) * sway
+		local risePitch = pitch + math.rad(getUp.pitchDegrees) * turnLeft + math.noise(swayTime, NOISE_SEED_PITCH) * sway
+		local riseRoll = math.rad(getUp.rollDegrees) * turnLeft + math.noise(swayTime, NOISE_SEED_ROLL) * sway
+		eye -= Vector3.yAxis * getUp.drop * riseLeft
+		rotation = CFrame.Angles(0, riseYaw, 0)
+			* CFrame.Angles(math.clamp(risePitch, -GET_UP_PITCH_LIMIT, GET_UP_PITCH_LIMIT), 0, riseRoll)
+	end
 	camera.CFrame = CFrame.new(eye + Vector3.yAxis * breathRise)
 		* rotation
 		* CFrame.new(bobOffset)
@@ -496,8 +579,9 @@ local function onInputChanged(input: InputObject)
 	end
 end
 
-function FirstPersonCameraController.snap()
-	local _, _, root = getCharacterParts()
+function FirstPersonCameraController.snap(target: Vector3?)
+	getUpOptions = nil
+	local character, _, root = getCharacterParts()
 	if root then
 		local look = root.CFrame.LookVector
 		if Vector3.new(look.X, 0, look.Z).Magnitude > EPSILON then
@@ -522,6 +606,15 @@ function FirstPersonCameraController.snap()
 	crouchBlend = 0
 	stanceEyeDrop = 0
 	sprintLean = 0
+	if target and character and root then
+		aimAt(target, standingEye(character, root), Config.Camera.PitchMax)
+	end
+end
+
+function FirstPersonCameraController.getUp(options: GetUpOptions)
+	FirstPersonCameraController.snap(options.target)
+	getUpOptions = options
+	getUpStart = elapsed
 end
 
 function FirstPersonCameraController.setStance(crouched: boolean, sliding: boolean)
@@ -579,6 +672,7 @@ function FirstPersonCameraController.disable()
 		return
 	end
 	enabled = false
+	getUpOptions = nil
 	touchInput = nil
 	stick = Vector2.zero
 	stickHoldTime = 0

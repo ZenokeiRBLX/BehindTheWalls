@@ -44,6 +44,7 @@ local PLAYERS_FOLDER_NAME = "Teleport_Players"
 local PLAYERS_CFRAME_ATTRIBUTE = "CutscenePlayersCFrame"
 local CAMERA_PART_WAIT = 10
 local CUTSCENE_MAP_FOLDER_NAME = "Cutscene_Map"
+local PINNED_PARTS_NAME = "CutscenePinnedParts"
 local HOLE_PART_NAME = "Cutscene_Hole"
 local HOLE_ATTRIBUTE = "CutsceneHoleCFrame"
 local SLOT_ATTRIBUTE_PREFIX = "CutsceneSlot"
@@ -62,6 +63,7 @@ local skipVotes: { [Player]: boolean } = {}
 local skipComplete = false
 local lastSkipBroadcast: SkipState? = nil
 local cutsceneModels: { Model } = {}
+local focusParts: { BasePart } = {}
 local pinnedPlayers: { [Player]: boolean } = {}
 
 local function getJoinData(player: Player): (any, any)
@@ -249,42 +251,72 @@ local function collectCutsceneModels()
 			end
 		end
 	end
-	local looseParts = 0
 	local function pin(model: Model)
 		model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
 		table.insert(cutsceneModels, model)
 	end
+	local function wrap(container: Instance, parts: { BasePart })
+		local model = Instance.new("Model")
+		model.Name = PINNED_PARTS_NAME
+		model.Parent = container
+		for _, part in parts do
+			part.Parent = model
+		end
+		pin(model)
+	end
 	local function scan(instance: Instance)
+		local loose: { BasePart } = {}
 		for _, child in instance:GetChildren() do
 			if child:IsA("Model") then
 				pin(child)
 			elseif child:IsA("BasePart") then
-				looseParts += 1
+				table.insert(loose, child)
 			elseif child:IsA("Folder") then
 				scan(child)
 			end
+		end
+		if #loose > 0 then
+			wrap(instance, loose)
 		end
 	end
 	for _, root in roots do
 		if root:IsA("Model") then
 			pin(root)
+		elseif root:IsA("BasePart") then
+			if root.Parent then
+				wrap(root.Parent, { root })
+			end
 		else
 			scan(root)
 		end
 	end
-	if looseParts > 0 then
-		warn(("MatchSystem: %d loose parts in the cutscene map are not inside a Model and cannot be pinned"):format(looseParts))
+end
+
+local function findHoleInstance(): Instance?
+	return Workspace:FindFirstChild(HOLE_PART_NAME, true) or Workspace:FindFirstChild(Config.Cutscene.HoleName, true)
+end
+
+local function collectFocusParts()
+	for _, instance in { Workspace:FindFirstChild(CAMERA_PART_NAME, true), findHoleInstance() } do
+		if instance and instance:IsA("BasePart") and not table.find(focusParts, instance) then
+			table.insert(focusParts, instance)
+		end
 	end
 end
 
 local function pinCutsceneMap(player: Player)
-	if pinnedPlayers[player] or #cutsceneModels == 0 then
+	if pinnedPlayers[player] or (#cutsceneModels == 0 and #focusParts == 0) then
 		return
 	end
 	pinnedPlayers[player] = true
 	for _, model in cutsceneModels do
 		if model.Parent then
 			model:AddPersistentPlayer(player)
+		end
+	end
+	for _, part in focusParts do
+		if part.Parent then
+			player:AddReplicationFocus(part)
 		end
 	end
 end
@@ -298,6 +330,9 @@ function MatchSystem.releaseCutsceneMap(player: Player)
 		if model.Parent then
 			model:RemovePersistentPlayer(player)
 		end
+	end
+	for _, part in focusParts do
+		player:RemoveReplicationFocus(part)
 	end
 end
 
@@ -378,7 +413,7 @@ local function findInWorkspace(name: string): Instance?
 end
 
 local function findHole(): CFrame?
-	local part = Workspace:FindFirstChild(HOLE_PART_NAME, true) or Workspace:FindFirstChild(Config.Cutscene.HoleName, true)
+	local part = findHoleInstance()
 	if not part then
 		part = Workspace:WaitForChild(Config.Cutscene.HoleName, CAMERA_PART_WAIT)
 	end
@@ -465,6 +500,7 @@ function MatchSystem.start()
 	isStarted = true
 
 	collectCutsceneModels()
+	collectFocusParts()
 	task.spawn(publishCutscene)
 
 	Blink.ArrivalRequest.On(sendArrival)
@@ -497,6 +533,7 @@ function MatchSystem.stop()
 		MatchSystem.releaseCutsceneMap(player)
 	end
 	table.clear(cutsceneModels)
+	table.clear(focusParts)
 	settings = nil
 	rosterLoaded = false
 	arrivalDeadline = nil

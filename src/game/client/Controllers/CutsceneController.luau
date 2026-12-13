@@ -16,6 +16,7 @@ local Blink = require(ReplicatedStorage:WaitForChild("Blink"):WaitForChild("Clie
 local WRagdoll = require(ReplicatedStorage:WaitForChild("WRagdoll"))
 local FootstepsController = require(script.Parent.Parent:WaitForChild("FootstepsController"))
 local FirstPersonCameraController = require(script.Parent:WaitForChild("FirstPersonCameraController"))
+local CutscenePhone = require(script.Parent.Parent.Parent:WaitForChild("Modules"):WaitForChild("CutscenePhone"))
 
 local CutsceneController = {}
 
@@ -60,6 +61,7 @@ local ROOT_JOINT_NAME = "Root"
 local TORSO_PARTS = { HumanoidRootPart = true, LowerTorso = true, UpperTorso = true }
 local LIFT_ATTACHMENT_NAME = "CutsceneLift"
 local RAGDOLL_ATTRIBUTE = "Ragdolled"
+local SPAWN_SLOT_ATTRIBUTE = "SpawnSlot"
 local WALK_EASE_LINEAR = 0.6
 local SPEED_SMOOTHING = 8
 local EFFECTS_FOLDER_NAME = "CutsceneEffects"
@@ -140,6 +142,11 @@ type Shot = {
 	smoothing: number,
 }
 
+type LandingTarget = {
+	position: Vector3,
+	front: Vector3?,
+}
+
 local isStarted = false
 local connections: { RBXScriptConnection } = {}
 local cameraBound = false
@@ -149,6 +156,7 @@ local savedFov: number?
 local gui: ScreenGui?
 local fadeGui: ScreenGui?
 local fadeFrame: Frame?
+local heldRoot: BasePart? = nil
 local musicTracks: { [string]: MusicTrack } = {}
 local currentCFrame: CFrame? = nil
 local currentFov: number? = nil
@@ -304,13 +312,12 @@ local function slotIndex(instance: Instance): number?
 	return tonumber(instance.Name:match("%d+$"))
 end
 
+local function isPhoneSlot(slot: number): boolean
+	return table.find(Config.Cutscene.PhoneWalkSlots, slot) ~= nil
+end
+
 local function walkAnimationIdForSlot(slot: number): string
-	for _, phoneSlot in Config.Cutscene.PhoneWalkSlots do
-		if phoneSlot == slot then
-			return Config.Cutscene.PhoneWalkAnimationId
-		end
-	end
-	return Config.Cutscene.WalkAnimationId
+	return if isPhoneSlot(slot) then Config.Cutscene.PhoneWalkAnimationId else Config.Cutscene.WalkAnimationId
 end
 
 local function preloadAssets(instances: { Instance })
@@ -1056,6 +1063,7 @@ local function localizeWalker(walker: Walker)
 	source.Parent = nil
 	walker.rig = rig
 	walker.isLocal = true
+	CutscenePhone.swap(source, rig)
 	local rootPart = rig.PrimaryPart or rig:FindFirstChild("HumanoidRootPart")
 	walker.rootPart = if rootPart and rootPart:IsA("BasePart") then rootPart else nil
 	local previous = walker.track
@@ -1081,6 +1089,7 @@ local function ragdollWalker(walker: Walker, forward: Vector3, right: Vector3, c
 	end
 	localizeWalker(walker)
 	walker.dropped = true
+	CutscenePhone.drop(walker.rig)
 	if walker.track then
 		walker.track:Stop(0)
 		walker.track = nil
@@ -1184,6 +1193,12 @@ local function walkToHole(token: number, scene: Scene): (Vector3?, Vector3?)
 		end
 	end
 	startHeadLook(hole.Position - Vector3.yAxis * settings.HeadLook.TargetDepth)
+	for _, walker in walkers do
+		if isPhoneSlot(walker.slot) then
+			CutscenePhone.start(walker.rig)
+			break
+		end
+	end
 
 	local shots = settings.Shots :: { Shot }
 	cameraRig = {
@@ -1550,25 +1565,109 @@ local function waitForAttribute(character: Model, predicate: (any) -> boolean, s
 	return false
 end
 
-local function landingLook(root: BasePart): Vector3
-	local name = Config.Cutscene.Landing.FaceTargetName
-	local target = if name then Workspace:FindFirstChild(name, true) else nil
-	local position: Vector3? = nil
-	if target and target:IsA("Model") then
-		position = target:GetPivot().Position
-	elseif target and target:IsA("BasePart") then
-		position = target.Position
+local function holdRoot(root: BasePart?)
+	local previous = heldRoot
+	heldRoot = root
+	if previous and previous ~= root then
+		previous.Anchored = false
 	end
-	if position then
-		local flat = Vector3.new(position.X - root.Position.X, 0, position.Z - root.Position.Z)
-		if flat.Magnitude > PIVOT_EPSILON then
-			return flat.Unit
+	if root then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		root.Anchored = true
+	end
+end
+
+local function findLandingTarget(): LandingTarget?
+	local name = Config.Cutscene.Landing.FaceTargetName
+	if not name then
+		return nil
+	end
+	local target = Workspace:FindFirstChild(name, true)
+	local pivot: CFrame? = nil
+	if target and target:IsA("Model") then
+		pivot = target:GetPivot()
+	elseif target and target:IsA("BasePart") then
+		pivot = target.CFrame
+	end
+	if not target or not pivot then
+		warn("CutsceneController: Workspace." .. name .. " not found, facing the way the character landed")
+		return nil
+	end
+	local front = pivot.LookVector
+	local surface = target:FindFirstChildWhichIsA("SurfaceGui", true)
+	if surface then
+		local face = surface.Adornee or surface.Parent
+		if face and face:IsA("BasePart") then
+			front = face.CFrame:VectorToWorldSpace(Vector3.FromNormalId(surface.Face))
 		end
 	end
-	if name then
-		warn("CutsceneController: Workspace." .. name .. " not found, facing the way the character landed")
+	local flat = Vector3.new(front.X, 0, front.Z)
+	return {
+		position = pivot.Position,
+		front = if flat.Magnitude > PIVOT_EPSILON then flat.Unit else nil,
+	}
+end
+
+local function landingRank(): number
+	local player = Players.LocalPlayer
+	local mine = player:GetAttribute(SPAWN_SLOT_ATTRIBUTE)
+	if typeof(mine) ~= "number" then
+		return 0
 	end
-	return flatForward(root.CFrame)
+	local rank = 0
+	for _, other in Players:GetPlayers() do
+		local slot = other:GetAttribute(SPAWN_SLOT_ATTRIBUTE)
+		if other ~= player and typeof(slot) == "number" and slot < mine then
+			rank += 1
+		end
+	end
+	return rank
+end
+
+local function landingFloor(character: Model, spot: Vector3, top: number): number?
+	local settings = Config.Cutscene.Landing.Front
+	local exclude: { Instance } = { character }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(exclude, other.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	params.RespectCanCollide = true
+	params.IgnoreWater = true
+	local hit = Workspace:Raycast(Vector3.new(spot.X, top, spot.Z), Vector3.yAxis * -settings.FloorProbe, params)
+	return if hit then hit.Position.Y else nil
+end
+
+local function standCFrame(character: Model, humanoid: Humanoid, root: BasePart, target: LandingTarget?): CFrame
+	local settings = Config.Cutscene.Landing
+	local resting = root.Position + Vector3.yAxis * settings.StandLift
+	if not target then
+		return CFrame.lookAt(resting, resting + flatForward(root.CFrame))
+	end
+	local front = target.front
+	if not front then
+		local toward = Vector3.new(target.position.X - resting.X, 0, target.position.Z - resting.Z)
+		local look = if toward.Magnitude > PIVOT_EPSILON then toward.Unit else flatForward(root.CFrame)
+		return CFrame.lookAt(resting, resting + look)
+	end
+	local frontSettings = settings.Front
+	local rank = landingRank()
+	local step = math.ceil(rank / 2)
+	local side = if rank % 2 == 1 then 1 else -1
+	local right = Vector3.new(-front.Z, 0, front.X)
+	local spot = target.position
+		+ front * (frontSettings.Distance + step * frontSettings.Stagger)
+		+ right * (step * side * frontSettings.Spacing)
+	local floor = landingFloor(character, spot, target.position.Y)
+	local height = if floor then floor + humanoid.HipHeight + root.Size.Y / 2 else resting.Y
+	local position = Vector3.new(spot.X, height, spot.Z)
+	local toward = Vector3.new(target.position.X - position.X, 0, target.position.Z - position.Z)
+	local look = if toward.Magnitude > PIVOT_EPSILON then toward.Unit else -front
+	return CFrame.lookAt(position, position + look)
 end
 
 local function landCharacter(character: Model)
@@ -1577,6 +1676,7 @@ local function landCharacter(character: Model)
 		return
 	end
 	local settings = Config.Cutscene.Landing
+	local landingTarget: LandingTarget? = nil
 	playSound(Config.Cutscene.Audio.SewerSoundName)
 	playSplashOnImpact(character)
 	local function apply()
@@ -1590,16 +1690,18 @@ local function landCharacter(character: Model)
 		end
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp, true)
 		if root and root:IsA("BasePart") then
-			local position = root.Position + Vector3.yAxis * settings.StandLift
-			local look = landingLook(root)
+			landingTarget = findLandingTarget()
 			root.CanCollide = true
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero
-			character:PivotTo(CFrame.lookAt(position, position + look))
+			character:PivotTo(standCFrame(character, humanoid, root, landingTarget))
+			if not released then
+				holdRoot(root)
+			end
 		end
 		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 		if FirstPersonCameraController.isEnabled() then
-			FirstPersonCameraController.snap()
+			FirstPersonCameraController.snap(if landingTarget then landingTarget.position else nil)
 		end
 	end
 	local connection
@@ -1641,9 +1743,27 @@ local function landCharacter(character: Model)
 	if released then
 		return
 	end
-	FirstPersonCameraController.snap()
+	local getUp = settings.GetUp
+	local tiltSign = if WALK_RNG:NextNumber() < 0.5 then -1 else 1
+	local standsAt = os.clock() + getUp.Seconds
+	FirstPersonCameraController.getUp({
+		target = if landingTarget then landingTarget.position else nil,
+		seconds = getUp.Seconds,
+		turnFraction = getUp.TurnFraction,
+		drop = getUp.Drop,
+		pitchDegrees = getUp.PitchDegrees,
+		rollDegrees = getUp.RollDegrees * tiltSign,
+		swayDegrees = getUp.SwayDegrees,
+		swaySpeed = getUp.SwaySpeed,
+		maxAimPitchDegrees = getUp.MaxAimPitchDegrees,
+	})
 	wakeBlur()
 	tweenFade(1, settings.WakeFadeSeconds)
+	local remaining = standsAt - os.clock()
+	if remaining > 0 and not released then
+		task.wait(remaining)
+	end
+	holdRoot(nil)
 end
 
 function CutsceneController.isActive(): boolean
@@ -1658,6 +1778,7 @@ function CutsceneController.release()
 	finished = true
 	sequenceToken += 1
 	cameraShake = 0
+	CutscenePhone.stop()
 	stopWalkers(walkers)
 	clearLocalWalkers(walkers)
 	clearEffects()
@@ -1666,6 +1787,7 @@ function CutsceneController.release()
 		gui.Enabled = false
 	end
 	unbindCamera()
+	holdRoot(nil)
 	FirstPersonCameraController.enable()
 	FirstPersonCameraController.setHudHidden(false)
 	setCoreGuiEnabled(true)
@@ -1679,6 +1801,7 @@ function CutsceneController.finish()
 	end
 	finished = true
 	sequenceToken += 1
+	CutscenePhone.stop()
 	stopWalkers(walkers)
 	if gui then
 		gui.Enabled = false
