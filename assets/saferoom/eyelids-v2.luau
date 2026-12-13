@@ -15,7 +15,7 @@ local PREVIEW_ORIGIN = Vector3.new(-3400, 4300, 2600)
 local ROOM_PREVIEW_NAME = "Eyelids_RoomPreview"
 local ROOM_PREVIEW_OFFSET = Vector3.new(0, 600, 0)
 local ROOM_TAG = "Saferoom"
-local MESH_IDS = { Lids = "", Lashes = "", Socket = "" }
+local MESH_IDS = { Lids = "134525269855476", Lashes = "123738443825879", Socket = "96155498256254" }
 local EYE_MESH = "rbxassetid://15266375179"
 local EYE_TEXTURE = "rbxassetid://15266427873"
 local EYE_CORRECTION = CFrame.Angles(0, math.pi, 0)
