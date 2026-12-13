@@ -6,8 +6,8 @@
 | **Session ID** | `2609d176-d4bb-4ce1-aa76-8246e4f68ddb` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/12/2026, 10:17:59 PM |
-| **Last Updated** | 12/12/2026, 10:36:14 PM |
-| **Messages** | 119 |
+| **Last Updated** | 12/12/2026, 10:37:30 PM |
+| **Messages** | 159 |
 
 ---
 
@@ -1793,6 +1793,560 @@ A character is standing in the sewer. Starting the controller by hand and runnin
 ```
 
 </details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:18 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:18 PM</sup>
+
+The playtest was stopped from outside my session. Checking the lease and whether the missing controller has landed, then I'll restart.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:19 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "ls src/game/client/Controllers/ | grep -i saferoom; grep -n \"TimeoutSeconds\\|CutsceneTimeout\" src/shared/Modules/Config.luau | head",
+  "description": "Check saferoom controller and cutscene timeout"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:19 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "status",
+  "instance_id": "instance:qm9-8gn"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:19 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+27:	ArrivalTimeoutSeconds = 60,
+30:	PreloadTimeoutSeconds = 12,
+2773:	LoadTimeoutSeconds = 15,
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:19 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"you":"BehindTheWalls [585867]","last_playtest":{"ended_at":"2026-12-13T03:35:59.191Z","ended_s_ago":21,"stopped_by":"outside lumen's record (Studio's Play button, Team Test, another tool or an older lumen)","started_by":"this session","ran_s":116,"yours":false,"approximate":true},"lease":{"held_by":"BehindTheWalls [585867]","purpose":"Verify custom ProximityPrompt UI (PromptController) for touch/gamepad","expires_in_s":118,"yours":true},"waiting":[{"by":"BehindTheWalls [1a6a85]","want":"lease","waiting_s":89}]}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:26 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:26 PM</sup>
+
+The playtest was stopped from Studio itself (probably you pressing Stop), and another session is queued for Studio. I'll release the lease rather than keep competing for it.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:26 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "release",
+  "instance_id": "instance:qm9-8gn"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:27 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "grep -n -o \".\\{200\\}PromptController.\\{300\\}\" CLAUDE.md AGENTS.md | head; grep -c \"Config.Prompts\\|QuestPrompt\" CLAUDE.md AGENTS.md",
+  "description": "Check docs for PromptController mentions"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:27 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"released":true}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:28 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+CLAUDE.md:57:ller`, `ObjectiveController`, `MapController`, `LevelCardController`, `IntroHoleController`, `SignalMazeController`, `FleshPotController`, `VerminController`, `MonsterController`, `QuestController`, `PromptController`), mounted at `StarterPlayerScripts.Client.Controllers.Game`. `src/game/replicatedFirst/TeleportArrival.client.luau` is synced to `ReplicatedFirst` in both places and returns immediately outside the game place; in the game place it it parents the arriving teleport GUI into `PlayerGui` as `Teleporti
+AGENTS.md:57:ller`, `ObjectiveController`, `MapController`, `LevelCardController`, `IntroHoleController`, `SignalMazeController`, `FleshPotController`, `VerminController`, `MonsterController`, `QuestController`, `PromptController`), mounted at `StarterPlayerScripts.Client.Controllers.Game`. `src/game/replicatedFirst/TeleportArrival.client.luau` is synced to `ReplicatedFirst` in both places and returns immediately outside the game place; in the game place it it paren
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:30 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "grep -n -o \".\\{100\\}\\(Config.Prompts\\|QuestPrompt\\).\\{700\\}\" CLAUDE.md",
+  "description": "Show the docs sentence about prompts"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:30 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+(Bash completed with no output)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:33 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "grep -n -o \"[^.]*\\(Config\\.Prompts\\|QuestPrompt\\)[^.]*\\.[^.]*\\.[^.]*\\.\" CLAUDE.md",
+  "description": "Extract sentence mentioning prompts config"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:33 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+(Bash completed with no output)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:36 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "Config\\.Prompts|QuestPrompt",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\CLAUDE.md",
+  "output_mode": "content",
+  "-o": true,
+  "-n": true
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:36 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+77:Config.Prompts
+77:QuestPrompt
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:38 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -n 77p CLAUDE.md | grep -o \"[^.]*QuestPrompt.*\" | cut -c1-900",
+  "description": "Show the prompts passage on line 77"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:38 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+Prompts`: a `QuestPrompt` `BillboardGui` in `PlayerGui` with the action in big plain white Oswald, the key line (`HOLD E`, `PRESS E`, `TAP`, or the gamepad button), and a thin bar that fills over the hold, scaled by the viewport height and with no background.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:41 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -n 77p CLAUDE.md | grep -o \".\\{400\\}QuestPrompt.\\{450\\}\"; diff <(sed -n 77p CLAUDE.md) <(sed -n 77p AGENTS.md) && echo SAME",
+  "description": "Show wider context and compare mirror line"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:41 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+SAME
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:44 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:44 PM</sup>
+
+Updating the CLAUDE.md/AGENTS.md line that describes the prompt UI so it matches the new touch and gamepad behaviour.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:45 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -n 77p CLAUDE.md | grep -o \".\\{0,500\\}QuestPrompt.\\{0,300\\}\"",
+  "description": "Show context around the prompt docs"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:45 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+- `Custom`-style proximity prompts (the stove and the hammer) are drawn by `src/game/client/Controllers/PromptController.luau`, tuned by `Config.Prompts`: a `QuestPrompt` `BillboardGui` in `PlayerGui` with the action in big plain white Oswald, the key line (`HOLD E`, `PRESS E`, `TAP`, or the gamepad button), and a thin bar that fills over the hold, scaled by the viewport height and with no background.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:53 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:59 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cat > \"C:/Users/donte/AppData/Local/Temp/claude/s/192306921078/scratchpad/docfix.py\" <<'EOF'\nimport sys\nold = \"a `QuestPrompt` `BillboardGui` in `PlayerGui` with the action in big plain white Oswald, the key line (`HOLD E`, `PRESS E`, `TAP`, or the gamepad button), and a thin bar that fills over the hold, scaled by the viewport height and with no background.\"\nnew = (\"a `QuestPrompt` `BillboardGui` in `PlayerGui` with the action in big plain white Oswald, a key line, and a thin bar that fills over the hold, scaled by the viewport height and with no background. \"\n       \"The key line follows `UserInputService.PreferredInput` (falling back to the `PromptShown` input type) and changes when the player switches: `HOLD E` or `PRESS E` on keyboard, `HOLD` plus the platform's glyph for the prompt's `GamepadKeyCode` from `GetImageForKeyCode` on a gamepad (so Xbox and PlayStation each show their own button), and `TAP AND HOLD` or `TAP` on touch. \"\n       \"The engine handles the keyboard and gamepad keys itself. On touch the whole billboard is an invisible `Hit` button that calls `InputHoldBegin`, then `InputHoldEnd` when that touch ends anywhere, the prompt hides, or the prompt is destroyed. \"\n       \"The button is shown (and the billboard `Active`) only on touch, so a mouse click in first person never starts a hold instead of a swing or the flashlight.\")\nfor path in sys.argv[1:]:\n    text = open(path, encoding=\"utf-8\").read()\n    if text.count(old) != 1:\n        sys.exit(f\"{path}: expected one match, found {text.count(old)}\")\n    open(path, \"w\", encoding=\"utf-8\", newline=\"\").write(text.replace(old, new))\n    print(\"updated\", path)\nEOF\npython \"C:/Users/donte/AppData/Local/Temp/claude/s/192306921078/scratchpad/docfix.py\" CLAUDE.md AGENTS.md && git diff --check -- CLAUDE.md AGENTS.md src/game/client/Controllers/PromptController.luau src/shared/Modules/Config.luau; diff <(sed -n 77p CLAUDE.md) <(sed -n 77p AGENTS.md) && echo
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:37:00 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+updated CLAUDE.md
+updated AGENTS.md
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+MIRROR_OK
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:03 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:04 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git diff --stat -- CLAUDE.md AGENTS.md && git show HEAD:CLAUDE.md | head -c 200 | od -c | grep -c '\\\\r'; head -c 200 CLAUDE.md | od -c | grep -c '\\\\r'",
+  "description": "Check line ending changes in docs"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:37:04 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+ AGENTS.md | 2 +-
+ CLAUDE.md | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+0
+0
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:08 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:10 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "Set-Location c:\\Users\\donte\\Documents\\BehindTheWalls; & \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json | Out-Null; if ($?) { \"sourcemap ok\" }; git status --short -- src/game/client/Controllers/PromptController.luau src/shared/Modules/Config.luau CLAUDE.md AGENTS.md",
+  "description": "Validate project tree and check my files' status"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:37:11 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+sourcemap ok
+ M AGENTS.md
+ M CLAUDE.md
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:13 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:15 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git log --oneline -3 && git log -1 --stat --format=\"%h %an %ar %s\" | head -40 && git show HEAD:src/game/client/Controllers/PromptController.luau | grep -c \"PreferredInput\"; git show HEAD:src/shared/Modules/Config.luau | grep -n \"TouchHoldText\\|TapText\"",
+  "description": "Check whether another session committed my files"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:37:15 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+8e90ced Tweaks2
+e749520 Tweaks
+2ebd25c twea
+8e90ced Zenokei 55 seconds ago Tweaks2
+
+ ...-can-you-add-a-silghoutte-of-a-mosn_a61b4d85.md |  5324 ++++++++-
+ ...oiled-ones-texture-is-cool-but-can-_a6b2b99a.md |   660 +-
+ ...e-also-get-all-the-qusts-done-here-_6e05a242.md | 11752 ++++++++++++++++++-
+ ...can-you-fix-all-the-tv's-to-be-a-mo_1fb34aff.md |   494 +-
+ ..._opened_fileThe-user-opened-the-fil_a46a4963.md |  5364 +++++++++
+ ..._opened_fileThe-user-opened-the-fil_2609d176.md |  1798 +++
+ ..._opened_fileThe-user-opened-the-fil_06fe7ebd.md |   666 ++
+ AGENTS.md                                          |    15 +-
+ CLAUDE.md                                          |    15 +-
+ assets/lobby-horror/README.md                      |    54 +-
+ assets/lobby-horror/lobby-horror.luau              |   152 +-
+ assets/quests/README.md                            |    33 +
+ assets/quests/build-quests.luau                    |   527 +
+ assets/saferoom/saferoom-v1.luau                   |  1891 +++
+ as
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:30 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:30 PM</sup>
+
+The Hold E prompts now work with a phone and with an Xbox (or PlayStation) controller. I couldn't test them in a playtest, though, so they're type-checked but not tried in game yet.
+
+The stove and hammer were already real ProximityPrompts, so Xbox's X button was already being read. What was wrong was the custom prompt UI in [PromptController.luau](src/game/client/Controllers/PromptController.luau):
+
+- **Mobile:** it said "TAP" even though you have to hold, so a quick tap cancelled. It now says "TAP AND HOLD". The hold also ends properly when your finger lifts anywhere, when you walk away, or when the item disappears, so it can't get stuck.
+- **Controller:** it showed the text "HOLD X", which is the wrong button on PlayStation. It now shows "HOLD" next to the controller's own button icon.
+- **Switching:** the label follows the input you're actually using and changes if you switch mid-game. Keyboard still shows "HOLD E".
+- **Mouse:** the tap area only exists on touch now, so clicking in first person can't start a prompt hold instead of swinging the hammer or using the flashlight.
+
+The new label text is in `Config.Prompts`, and I updated the matching line in CLAUDE.md and AGENTS.md.
+
+**Why it isn't tested:** the playtest froze on startup. `ControllerRegistry` now loads a `SaferoomController` that doesn't exist yet. Another session is still building the saferoom, and that file is missing from the folder. Until it's added, no game-place controllers start, so the cutscene, camera and prompts all hang. I left it alone because it's that session's work. I then tried starting the prompt UI by hand, but the playtest was stopped from Studio (probably you pressed Stop) and another session was waiting for Studio, so I let it go. Once the saferoom file exists, Studio's phone emulator and a plugged-in controller are the quickest way to check it.
+
+Your "Tweaks2" commit already includes my code changes, along with that broken registry line. Only the CLAUDE.md/AGENTS.md update is still uncommitted.
 
 
 ---

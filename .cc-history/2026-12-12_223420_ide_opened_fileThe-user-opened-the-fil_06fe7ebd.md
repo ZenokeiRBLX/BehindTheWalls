@@ -6,8 +6,8 @@
 | **Session ID** | `06fe7ebd-3a39-45f8-a45b-0e22707f5214` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/12/2026, 10:34:20 PM |
-| **Last Updated** | 12/12/2026, 10:36:11 PM |
-| **Messages** | 43 |
+| **Last Updated** | 12/12/2026, 10:41:20 PM |
+| **Messages** | 107 |
 
 ---
 
@@ -658,6 +658,994 @@ drwxr-xr-x 1 donte 197609       0 Dec 12 22:14 ..
 4354:   - Optional/undecided: the flashlight beam dust (`Config.Flashlight.Local.Dust`, smoke_main texture) was noted as possibly part of the "debris" the user means; it has not been changed.
 4361:   Continue the verification I was in the middle of: capture the viewport to check the tumbling flake particles and the mist ("Let me do: find nearest Motes_ volume part ... and set 
 ...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:27 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:27 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:32 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "target": "edit",
+  "code": "local SS = game:GetService(\"ServerStorage\")\nlocal map = SS.Maps.SignalMaze\nlocal kids = {}\nfor _, c in map:GetChildren() do\n\tlocal n = #c:GetChildren()\n\ttable.insert(kids, string.format(\"%s:%s (%d)\", c.ClassName, c.Name, n))\nend\nlocal attrs = map:GetAttributes()\nlocal a = {}\nfor k, v in attrs do a[k] = tostring(v) end\nlocal col = map:FindFirstChild(\"Collision\")\nlocal samples = {}\nif col then\n\tfor i, c in col:GetChildren() do\n\t\tif i <= 6 and c:IsA(\"BasePart\") then table.insert(samples, string.format(\"%s cf(%.1f,%.1f,%.1f) size(%.1f,%.1f,%.1f)\", c.Name, c.Position.X, c.Position.Y, c.Position.Z, c.Size.X, c.Size.Y, c.Size.Z)) end\n\tend\nend\nlocal floor = map:FindFirstChild(\"Floor\")\nlocal fl = floor and (floor:IsA(\"BasePart\") and string.format(\"%s pos %s size %s\", floor.ClassName, tostring(floor.Position), tostring(floor.Size)) or floor.ClassName .. \" \" .. #floor:GetChildren()) or \"none\"\nlocal mist = SS:FindFirstChild(\"SignalMaze_MistBackup\")\nlocal m = mist and mist:FindFirstChildWhichIsA(\"BasePart\", true)\nlocal mood = map:FindFirstChild(\"MoodFX\")\nlocal mk = {}\nif mood then for _, c in mood:GetChildren() do local p = string.match(c.Name, \"^(%a+)\") mk[p] = (mk[p] or 0) + 1 end end\nreturn { kids = kids, attrs = a, col = samples, floor = fl, mistSample = m and string.format(\"%s %s %s\", m.Name, tostring(m.Position), tostring(m.Size)) or nil, mood = mk, pivot = tostring(map:GetPivot().Position) }"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"attrs":{"FleshVariant":"Flesh_WetFolds_V9","FleshCordMesh":"88357444430006","Origin":"147, 0, 54","LightSeed":"20261119","EntryShaftSeed":"20261119","MoodSeed":"20261116","BuildVersion":"17","FleshPotMesh":"136591987042793","CapFromBuildVersion":"16","Openings":"[\"V6_12\",\"V8_0\",\"V6_2\",\"V5_4\",\"V1_8\",\"H4_1\",\"H8_7\",\"V3_8\",\"H6_2\",\"V7_12\",\"H6_10\"]","Footprint":"312 x 312 studs","BoneCount":"2587","ScreenCount":"344","BraidSeed":"20261209","WallHeight":"32","PartCount":"1378","GridSize":"13","TvCapSeed":"20261210","FleshTag":"SignalMazeFlesh","CellSize":"24","RemeshSeed":"20261117","MonsterTag":"MonsterTV","Design":"Seeded braided maze of bone-rigged flesh walls and columns with embedded TVs; every corridor lies on a loop, with no dead ends","Seed":"20260926","FleshRatMesh":"122629479736435","TvMaxWidth":"12","LightCount":"358","TvSizeSeed":"20261120"},"floor":"Model 1","kids":["Model:Landmarks (2)","Model:FleshWalls (119)","Model:FleshColumns (128)","M
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:51 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:52 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls/assets/signal-maze\" && grep -n \"WATER\\|MIST\\|Lift\\|Height\" mood-pass.luau | head -30; echo ---; grep -n -i \"steam\" flesh-pot-v13.luau | head -40",
+  "description": "Find water level and pot steam settings in the recipes"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:52 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+14:local WATER_TOP = 1.3
+36:local WATER = {
+73:local MIST = {
+81:	Height = 2,
+82:	Lift = 1,
+91:	Height = 20,
+131:	for name in WATER do
+168:apply(workspace.Terrain, WATER)
+319:			Vector3.new(x, WATER_TOP + MIST.Lift + MIST.Height / 2, z),
+320:			Vector3.new(CELL - 2, MIST.Height, CELL - 2)
+322:		local mist = emitter("GroundMist", MIST, mistVolume)
+324:		mist.LightInfluence = MIST.LightInfluence
+325:		mist.Transparency = fade(MIST.Transparency[1], MIST.Transparency[2])
+333:				Vector3.new(x, WATER_TOP + MOTES.Bottom + MOTES.Height / 2, z),
+334:				Vector3.new(CELL - 2, MOTES.Height, CELL - 2)
+---
+953:	local steam = newPart("Steam", {
+959:	emitter("Steam", {
+977:	}, steam)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:55 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls/assets/signal-maze\" && sed -n 940,985p flesh-pot-v13.luau; sed -n 1,60p tv-cap-v17.luau",
+  "description": "Read the pot steam emitter and a recipe skeleton"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:55 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+LightInfluence = 0.7,
+		Size = sequence({ { 0, 0.8 }, { 1, 3.4 } }),
+		Transparency = sequence({ { 0, 1 }, { 0.15, 0.55 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(1.4, 2.4),
+		Speed = NumberRange.new(2.5, 4.5),
+		SpreadAngle = Vector2.new(25, 25),
+		Acceleration = Vector3.new(0, 1, 0),
+		Drag = 1.2,
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-40, 40),
+		EmissionDirection = Enum.NormalId.Top,
+		Rate = 0,
+	}, spatter)
+	local steam = newPart("Steam", {
+		Size = Vector3.new(R_OUT * 1.6, 0.4, R_OUT * 1.6),
+		CFrame = rim * CFrame.new(0, PEAK * 0.7, 0),
+		Transparency = 1,
+		CastShadow = false,
+	}, fx)
+	emitter("Steam", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(206, 180, 176)),
+		LightEmission = 0,
+		LightInfluence = 0.8,
+		Size = sequence({ { 0, 1.1 }, { 0.5, 3.2 }, { 1, 5.5 } }),
+		Transparency = sequence({ { 0, 1 }, { 0.12, 0.72 }, { 0.6, 0.82 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(3.5, 5.5),
+
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:58 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:36:59 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls/assets/signal-maze\" && sed -n 1,40p tv-regular-v18.luau; grep -n \"BUILD_VERSION\\|BuildVersion\" tv-regular-v18.luau | head; cat README.md",
+  "description": "Check the v18 recipe header and README"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:36:59 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
+local CollectionService = game:GetService("CollectionService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local SEED = 20261212
+local BUILD_VERSION = 18
+local MAPS_FOLDER = "Maps"
+local MAP_NAME = "SignalMaze"
+local WORK_NAME = "SignalMaze_V18Work"
+local PREVIEW_NAME = "SignalMaze_V18Preview"
+local LIFT = 3000
+local TV_TAG = "MonsterTV"
+local SHAFT_NAME = "EntryShaft"
+local COLLISION_NAME = "Collision"
+local FLOOR_NAME = "Floor"
+local CEILING_NAME = "Ceiling_RemoveForLayoutView"
+local OBSTACLE_NAMES = { "FleshColumns", "FleshCord", "Pot_For_Flesh_World" }
+local MIN_WIDTH = 10
+local MAX_WIDTH = 12
+local MAX_GLASS_HEIGHT = 19.5
+local MIN_BOTTOM = 0.75
+local CEILING_CLEARANCE = 1.5
+local OVERLAP_PADDING = 0.3
+local BACK_TO_BACK = -0.7
+local OBSTACLE_PADDING = 0.25
+local EDGE_INSET = 0.6
+local PROBE_FRONT = 3
+local PROBE_DEPTH = 12
+local SIDE_PROBE_FRONT = 0.3
+local WIDTH_STEP = 0.5
+local SLIDE_STEP = 0.5
+loc
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:05 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:06 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls/assets/signal-maze\" && grep -n \"WORK_NAME\\|:Clone()\\|Destroy()\\|Parent = \" tv-regular-v18.luau | head -40; sed -n 900,990p tv-regular-v18.luau",
+  "description": "Check how the v18 recipe applies to the stored map"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:37:07 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+9:local WORK_NAME = "SignalMaze_V18Work"
+853:		old:Destroy()
+855:	local copy = source:Clone()
+859:		terrain:Destroy()
+862:	copy.Parent = container
+883:		local copy = workCopy(findMap(), WORK_NAME)
+885:		copy:Destroy()
+893:				ceiling:Destroy()
+899:		local copy = workCopy(findMap(), WORK_NAME)
+920:		copy:Destroy()
+924:		local copy = workCopy(map, WORK_NAME)
+936:		copy:Destroy()
+		local level, list = prepare(copy, settings)
+		fit(level, list, settings)
+		local maxGlassHeight = settings.maxGlassHeight or MAX_GLASS_HEIGHT
+		local lines = {}
+		for _, tv in list do
+			if tv.model.Name ~= settings.name then
+				continue
+			end
+			local state = save(tv)
+			table.insert(lines, string.format("%s now %.1f slide %.1f up %.1f", tv.model.Name, tv.housing.Size.X, tv.slide, tv.shift))
+			for _, width in { settings.minWidth or MIN_WIDTH, settings.fallbackWidth or FALLBACK_WIDTH } do
+				local row = {}
+				for step = -SLIDE_MAX, SLIDE_MAX, 1 do
+					place(tv, width, step, 0)
+					table.insert(row, strin
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:25 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:26 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls/assets/lobby-horror\" && sed -n 88,150p lobby-horror.luau; sed -n 440,530p lobby-horror.luau; sed -n 105,125p README.md",
+  "description": "Read the lobby steam constants, builder and docs"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:37:26 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+},
+}
+
+type SteamKind = {
+	size: { number },
+	lifetime: { number },
+	speed: { number },
+	rate: number,
+	transparency: { number },
+	spread: number,
+	wind: Vector3,
+	drag: number,
+}
+
+local STEAM_FOLDER = "Steam"
+local STEAM_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local STEAM_COLOR = Color3.fromRGB(205, 190, 200)
+
+local STEAM_KINDS: { [string]: SteamKind } = {
+	Plume = {
+		size = { 6, 18, 34 },
+		lifetime = { 12, 16 },
+		speed = { 4, 6 },
+		rate = 2.6,
+		transparency = { 0.68, 0.78, 1 },
+		spread = 8,
+		wind = Vector3.new(0.9, 0.15, 0.3),
+		drag = 0.15,
+	},
+	Vent = {
+		size = { 2, 7, 14 },
+		lifetime = { 6, 9 },
+		speed = { 2.5, 4 },
+		rate = 7,
+		transparency = { 0.7, 0.8, 1 },
+		spread = 14,
+		wind = Vector3.new(0.6, 0.2, 0.25),
+		drag = 0.35,
+	},
+}
+
+local STEAM_SPOTS: { { name: string, kind: string, position: Vector3 } } = {
+	{ name = "PlumeYardLeft", kind = "Plume", position = Vector3.new(-78, -5, -124) },
+	{ name = "PlumeYardCentre", kind = "Plume", position = Vector
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:28 PM</sup>
+
+Now finding where the lobby's barrier sits, so the steam can go just outside it.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:32 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "edit",
+  "code": "local out = {}\nfor _, d in workspace:GetDescendants() do\n\tif d:IsA(\"BasePart\") then\n\t\tlocal n = string.lower(d.Name)\n\t\tlocal invisibleWall = d.Transparency >= 0.95 and d.CanCollide and (d.Size.Y >= 8) and math.max(d.Size.X, d.Size.Z) >= 30\n\t\tif string.find(n, \"barrier\") or string.find(n, \"border\") or string.find(n, \"wall\") or string.find(n, \"fence\") or string.find(n, \"invis\") or invisibleWall then\n\t\t\ttable.insert(out, string.format(\"%s | %s | pos(%.0f,%.0f,%.0f) size(%.0f,%.0f,%.0f) T%.2f C%s\", d:GetFullName(), d.ClassName, d.Position.X, d.Position.Y, d.Position.Z, d.Size.X, d.Size.Y, d.Size.Z, d.Transparency, tostring(d.CanCollide)))\n\t\tend\n\tend\nend\ntable.sort(out)\nlocal spawn = workspace:FindFirstChildWhichIsA(\"SpawnLocation\", true)\nreturn { count = #out, list = out, spawn = spawn and tostring(spawn.Position) }"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:37:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"list":["Workspace.Portal.Portal_1.BORDER | Part | pos(-24,1,-74) size(14,16,1) T1.00 Ctrue","Workspace.Portal.Portal_1.BORDER | Part | pos(-31,1,-67) size(14,16,1) T1.00 Ctrue","Workspace.Portal.Portal_1.BORDER | Part | pos(-31,1,-81) size(14,16,1) T1.00 Ctrue","Workspace.Portal.Portal_1.BORDER | Part | pos(-38,1,-74) size(14,16,1) T1.00 Ctrue","Workspace.Portal.Portal_1.Model.Model.Non-Border | Part | pos(-25,-6,-74) size(12,13,1) T1.00 Ctrue","Workspace.Portal.Portal_1.Model.Model.Non-Border | Part | pos(-31,-6,-68) size(12,13,1) T1.00 Ctrue","Workspace.Portal.Portal_1.Model.Model.Non-Border | Part | pos(-31,-6,-80) size(12,13,1) T1.00 Ctrue","Workspace.Portal.Portal_1.Model.Model.Non-Border | Part | pos(-37,-6,-74) size(12,13,1) T1.00 Ctrue","Workspace.Portal.Portal_2.BORDER | Part | pos(-15,1,-67) size(14,16,1) T1.00 Ctrue","Workspace.Portal.Portal_2.BORDER | Part | pos(-15,1,-81) size(14,16,1) T1.00 Ctrue","Workspace.Portal.Portal_2.BORDER | Part | pos(-22,1,-74) 
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:41 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:37:47 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "edit",
+  "code": "local map = workspace.Map\nlocal out = { houses = {}, ground = {} }\nfor _, h in map.Houses:GetChildren() do\n\tlocal cf, size\n\tif h:IsA(\"Model\") then cf, size = h:GetBoundingBox() elseif h:IsA(\"BasePart\") then cf, size = h.CFrame, h.Size end\n\tif cf then table.insert(out.houses, string.format(\"%s c(%.0f,%.0f,%.0f) s(%.0f,%.0f,%.0f)\", h.Name, cf.X, cf.Y, cf.Z, size.X, size.Y, size.Z)) end\nend\nlocal params = RaycastParams.new()\nlocal ignore = { workspace:FindFirstChild(\"LobbyMonsters\"), map:FindFirstChild(\"Steam\"), workspace.Terrain:FindFirstChild(\"BARRIERS\") }\nparams.FilterDescendantsInstances = ignore\nparams.FilterType = Enum.RaycastFilterType.Exclude\nlocal function probe(x, z)\n\tlocal r = workspace:Raycast(Vector3.new(x, 80, z), Vector3.new(0, -200, 0), params)\n\tif r then return string.format(\"(%d,%d) y%.1f %s\", x, z, r.Position.Y, r.Instance:GetFullName():gsub(\"Workspace%.\", \"\")) end\n\treturn string.format(\"(%d,%d) none\", x, z)\nend\nfor _, z in { -110, -84, -60, -30, 0, 30, 60, 86, 110 } do\n\tfor _, x in { -60, -50, -44, 44, 50, 60 } do\n\t\ttable.insert(out.ground, probe(x, z))\n\tend\nend\nfor _, x in { -30, -10, 10, 30 } do\n\ttable.insert(out.ground, probe(x, -92))\n\ttable.insert(out.ground, probe(x, 94))\nend\nlocal beams = {}\nfor _, d in map:GetDescendants() do\n\tif d.Name == \"SmokeBeam\" then\n\t\tlocal p = d:IsA(\"BasePart\") and d.Position or (d:IsA(\"Model\") and d:GetPivot().Position)\n\t\ttable.insert(beams, d.ClassName .. \" \" .. tostring(p))\n\tend\nend\nout.beams = beams\nreturn out"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:37:47 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"beams":["Model -54.03805923461914, 11.298768997192383, -179.21133422851562","Model 102.4261245727539, 11.299311637878418, -48.746070861816406"],"ground":["(-60,-110) y-6.1 Terrain","(-50,-110) y-6.1 Terrain","(-44,-110) y-6.1 Terrain","(44,-110) y-6.1 Terrain","(50,-110) y-6.1 Terrain","(60,-110) y-6.1 Terrain","(-60,-84) y-6.1 Terrain","(-50,-84) y-6.1 Terrain","(-44,-84) y-6.2 Terrain","(44,-84) y-6.1 Terrain","(50,-84) y-6.1 Terrain","(60,-84) y-6.1 Terrain","(-60,-60) y-6.1 Terrain","(-50,-60) y-6.1 Terrain","(-44,-60) y-6.3 Terrain","(44,-60) y-6.1 Terrain","(50,-60) y-6.0 Terrain","(60,-60) y-6.1 Terrain","(-60,-30) y-6.1 Terrain","(-50,-30) y-6.0 Terrain","(-44,-30) y-6.1 Terrain","(44,-30) y-6.3 Terrain","(50,-30) y-6.1 Terrain","(60,-30) y-6.1 Terrain","(-60,0) y-6.1 Terrain","(-50,0) y-6.1 Terrain","(-44,0) y-6.0 Terrain","(44,0) y-6.1 Terrain","(50,0) y-6.1 Terrain","(60,0) y-6.1 Terrain","(-60,30) y-6.1 Terrain","(-50,30) y-6.0 Terrain","(-44,30) y-6.5 Terr
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:38:40 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:38:40 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:38:47 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "target": "edit",
+  "code": "local CS = game:GetService(\"CollectionService\")\nlocal map = game:GetService(\"ServerStorage\").Maps.SignalMaze\nlocal tv\nfor _, d in map.EmbeddedTVs:GetChildren() do if CS:HasTag(d, \"MonsterTV\") then tv = d break end end\nlocal tvKids = {}\nif tv then for _, c in tv:GetChildren() do table.insert(tvKids, c.ClassName .. \":\" .. c.Name) end end\nlocal cf, size = tv:GetBoundingBox()\nlocal glass = tv:FindFirstChild(\"BroadcastGlass\", true)\nlocal gui = glass and glass:FindFirstChildWhichIsA(\"SurfaceGui\")\nlocal function list(m) local t = {} for _, c in m:GetChildren() do table.insert(t, c.ClassName .. \":\" .. c.Name) end return t end\nlocal entry = map:FindFirstChild(\"LevelEntry\", true)\nlocal shaftTop = map:FindFirstChild(\"ShaftTop\", true)\nlocal tagged = 0\nfor _, d in map:GetDescendants() do if CS:HasTag(d, \"MonsterTV\") then tagged += 1 end end\nlocal lightCount, lightSample = 0, nil\nfor _, d in map:GetDescendants() do if d:IsA(\"Light\") then lightCount += 1 lightSample = lightSample or (d.ClassName .. \" \" .. d:GetFullName()) end end\nreturn {\n\ttvName = tv.Name, tvKids = tvKids, bbox = string.format(\"c %s size %s look %s\", tostring(cf.Position), tostring(size), tostring(cf.LookVector)),\n\tglass = glass and string.format(\"%s size %s look %s face %s\", tostring(glass.Position), tostring(glass.Size), tostring(glass.CFrame.LookVector), gui and tostring(gui.Face) or \"?\"),\n\tattrs = tv:GetAttributes(),\n\tcord = list(map.FleshCord), pot = list(map.Pot_For_Flesh_World), potPivot = tostring(map.Pot_For_Flesh_World:GetPivot().Position),\n\tshaft = list(map.EntryShaft), entry = entry and (entry.ClassName .. \" \" .. tostring(entry.Position)), shaftTop = shaftTop and tostring(shaftTop.Position),\n\texit = tostring(map.ExitHole:GetPivot().Position), spawn = tostring(map.MazeEntrance.Position), tagged = tagged, lights = lightCount, lightSample = lightSample,\n\tfloor = list(map.Flo
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:38:47 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"lightSample":"SurfaceLight ServerStorage.Maps.SignalMaze.EmbeddedTVs.G347_V13_1.BroadcastGlass.SurfaceLight","glass":"299.5513000488281, 3.794105052947998, -67.99919128417969 size 3.8571293354034424, 2.9275612831115723, 0.036399226635694504 look -0.9995819926261902, -0.001536106108687818, -0.028875090181827545 face Enum.NormalId.Front","bbox":"c 300.7613220214844, 4.377991199493408, -67.4958724975586 size 5.5514326095581055, 5.232724666595459, 2.4998440742492676 look -0.9995818734169006, -0.0015361090190708637, -0.028875082731246948","walls1":"Model:FleshWall_082","shaft":["Model:Collar","Model:Lining","Model:Backing","Model:Screens","Model:Glow","Part:Cap","Part:LevelEntry","Part:ShaftTop"],"tvName":"G347_V13_1","cord":["Model:Collision","MeshPart:Cord"],"tvKids":["MeshPart:Housing","Part:BroadcastGlass"],"attrs":{"BasePivot":"CFrame(301.426971, 5.78683996, -67.2244034, 0.0289138891, -0.000341731706, 0.999581873, -0.0412960015, 0.999146104, 0.00153610902, -0.998728514
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:31 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:31 PM</sup>
+
+Writing the lobby change: vents move outside the barrier, and both kinds get thinner and fainter.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:40 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls\" && python - <<'EOF'\np = 'assets/lobby-horror/lobby-horror.luau'\ns = open(p, encoding='utf-8', newline='').read()\nnl = '\\r\\n' if '\\r\\n' in s else '\\n'\ns = s.replace('\\r\\n', '\\n')\ndef rep(old, new):\n    global s\n    assert s.count(old) == 1, (old[:70], s.count(old))\n    s = s.replace(old, new)\nrep('''\tPlume = {\n\t\tsize = { 6, 18, 34 },\n\t\tlifetime = { 12, 16 },\n\t\tspeed = { 4, 6 },\n\t\trate = 2.6,\n\t\ttransparency = { 0.68, 0.78, 1 },\n\t\tspread = 8,\n\t\twind = Vector3.new(0.9, 0.15, 0.3),\n\t\tdrag = 0.15,\n\t},\n\tVent = {\n\t\tsize = { 2, 7, 14 },\n\t\tlifetime = { 6, 9 },\n\t\tspeed = { 2.5, 4 },\n\t\trate = 7,\n\t\ttransparency = { 0.7, 0.8, 1 },\n\t\tspread = 14,\n\t\twind = Vector3.new(0.6, 0.2, 0.25),\n\t\tdrag = 0.35,\n\t},''', '''\tPlume = {\n\t\tsize = { 5, 14, 26 },\n\t\tlifetime = { 11, 15 },\n\t\tspeed = { 3.5, 5 },\n\t\trate = 1.3,\n\t\ttransparency = { 0.83, 0.88, 1 },\n\t\tspread = 8,\n\t\twind = Vector3.new(0.9, 0.15, 0.3),\n\t\tdrag = 0.15,\n\t},\n\tVent = {\n\t\tsize = { 2, 6, 11 },\n\t\tlifetime = { 6, 9 },\n\t\tspeed = { 2.5, 4 },\n\t\trate = 2.8,\n\t\ttransparency = { 0.84, 0.89, 1 },\n\t\tspread = 14,\n\t\twind = Vector3.new(0.6, 0.2, 0.25),\n\t\tdrag = 0.35,\n\t},''')\nrep('''\t{ name = \"VentNearLeft\", kind = \"Vent\", position = Vector3.new(-31, -6, 8) },\n\t{ name = \"VentNearRight\", kind = \"Vent\", position = Vector3.new(32, -6, -22) },\n\t{ name = \"VentFarLeft\", kind = \"Vent\", position = Vector3.new(-29, -6, -62) },\n\t{ name = \"VentFarRight\", kind = \"Vent\", position = Vector3.new(30, -6, 52) },\n\t{ name = \"VentPortalLeft\", kind = \"Vent\", position = Vector3.new(-37, -6, -90) },\n\t{ name = \"VentPortalRight\", kind = \"Vent\", position = Vector3.new(38, -6, -84) },''', '''\t{ name = \"VentOutsideLeftNear\", kind = \"Vent\", position = Vector3.new(-48, -6, 24) },\n\t{ name = \"VentOutsideLeftFar\", kind = \"Vent\", position = Vector3.
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:39:40 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+ok
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:43 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:43 PM</sup>
+
+<details>
+<summary>Tool: <code>ToolSearch</code></summary>
+
+```json
+{
+  "query": "select:mcp__lumen__load_modules,mcp__lumen__studio_lease"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:39:43 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:46 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "paths": [
+    "c:/Users/donte/Documents/BehindTheWalls/assets/lobby-horror"
+  ],
+  "label": "lobby-horror"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:39:48 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview[\"lobby-horror\"]","roots":["game.Workspace.LumenPreview[\"lobby-horror\"][\"lobby-horror\"]"],"modules":1,"files":1,"skipped":["c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\lobby-horror\\README.md: not a .luau, .lua, .json or .txt file"]}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:51 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "edit",
+  "undo": "Move lobby steam outside the barrier",
+  "code": "local recipe = require(workspace.LumenPreview[\"lobby-horror\"][\"lobby-horror\"])\nlocal report = game:GetService(\"HttpService\"):JSONDecode(recipe(\"steam\"))\nlocal spots = {}\nfor _, p in workspace.Map.Steam:GetChildren() do\n\ttable.insert(spots, string.format(\"%s (%.0f,%.0f) rate %.1f\", p.Name, p.Position.X, p.Position.Z, p.Steam.Rate))\nend\ntable.sort(spots)\nreturn { steam = report.steam, spots = spots }"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:39:51 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"error":"Attempted to call require with invalid argument(s).","undo":{"step":"MCP: Move lobby steam outside the barrier","state":"cancelled"}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:54 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:55 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "paths": [
+    "c:/Users/donte/Documents/BehindTheWalls/assets/lobby-horror/lobby-horror.luau"
+  ],
+  "label": "lobby-horror"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:39:55 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview[\"lobby-horror\"]","roots":["game.Workspace.LumenPreview[\"lobby-horror\"][\"lobby-horror\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:39:58 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "target": "edit",
+  "undo": "Move lobby steam outside the barrier",
+  "code": "local recipe = require(workspace.LumenPreview[\"lobby-horror\"][\"lobby-horror\"])\nlocal report = game:GetService(\"HttpService\"):JSONDecode(recipe(\"steam\"))\nlocal spots = {}\nfor _, p in workspace.Map.Steam:GetChildren() do\n\ttable.insert(spots, string.format(\"%s (%.0f,%.0f) rate %.1f\", p.Name, p.Position.X, p.Position.Z, p.Steam.Rate))\nend\ntable.sort(spots)\nreturn { steam = report.steam, spots = spots }"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:39:58 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"steam":11,"spots":["PlumeTreesLeft (-92,-30) rate 1.3","PlumeTreesRight (84,12) rate 1.3","PlumeYardCentre (28,-162) rate 1.3","PlumeYardLeft (-78,-124) rate 1.3","PlumeYardRight (76,-100) rate 1.3","VentOutsideFrontLeft (-47,-98) rate 2.8","VentOutsideFrontRight (44,-102) rate 2.8","VentOutsideLeftFar (-49,-46) rate 2.8","VentOutsideLeftNear (-48,24) rate 2.8","VentOutsideRightFar (47,58) rate 2.8","VentOutsideRightNear (46,-8) rate 2.8"]},"undo":{"step":"MCP: Move lobby steam outside the barrier","state":"committed"}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:40:01 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:40:01 PM</sup>
+
+The lobby steam is now outside the barrier and thinner. Taking a look from the spawn to check it.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:40:02 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__capture_views</code></summary>
+
+```json
+{
+  "instance_id": "instance:5da-y0q",
+  "views": [
+    {
+      "camera_position": [
+        -2,
+        -1,
+        50
+      ],
+      "look_at": [
+        -2,
+        2,
+        -60
+      ],
+      "label": "lobby spawn"
+    },
+    {
+      "camera_position": [
+        0,
+        -1,
+        -40
+      ],
+      "look_at": [
+        -60,
+        0,
+        10
+      ],
+      "label": "lobby left side"
+    }
+  ],
+  "max_width": 1100
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:40:06 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\06fe7ebd-3a39-45f8-a45b-0e22707f5214\tool-results\mcp-lumen-blob-1797133206286-0fhjav.jpg]
+[Image: source: C:\Users\donte\.claude\projects\c--Users-donte-Documents-BehindTheWalls\06fe7ebd-3a39-45f8-a45b-0e22707f5214\tool-results\mcp-lumen-blob-1797133206287-qhtj0o.jpg]
+{"every_image":{"width":1100,"height":549,"format":"jpeg","mimeType":"image/jpeg","quality":92},"images":[{"image":1,"label":"lobby spawn","originalWidth":2094,"originalHeight":1045,"scale":{"x":1.9036,"y":1.9035},"message":"For simulate_mouse_input, multiply x read off this image by 1.9036 and y by 1.9035. Captured from the Studio window through the host OS because 5 AlwaysOnTop BillboardGuis or SurfaceGuis were on screen, which CaptureService leaves out.","source":"host-window"},{"image":2,"label":"lobby left side","originalWidth":2204,"originalHeight":1100,"scale":{"x":2.0036,"y":2.0036},"message":"For simulate_mouse_input, multipl
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:40:09 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:40:09 PM</sup>
+
+The lobby now has faint wisps along the tree line outside the barrier, with nothing in the play area. Next I'm writing the Flesh World steam recipe.
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:40:59 PM</sup>
+
+<details>
+<summary>Tool: <code>Write</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\assets\\signal-maze\\maze-steam.luau",
+  "content": "local ChangeHistoryService = game:GetService(\"ChangeHistoryService\")\nlocal CollectionService = game:GetService(\"CollectionService\")\nlocal HttpService = game:GetService(\"HttpService\")\nlocal ServerStorage = game:GetService(\"ServerStorage\")\nlocal Workspace = game:GetService(\"Workspace\")\n\nlocal SEED = 20261213\nlocal MAPS_FOLDER = \"Maps\"\nlocal MAP_NAME = \"SignalMaze\"\nlocal STEAM_NAME = \"Steam\"\nlocal PREVIEW_NAME = \"SignalMaze_SteamPreview\"\nlocal PREVIEW_CONTAINER = \"LumenPreview\"\nlocal PREVIEW_LIFT = 6000\nlocal TV_TAG = \"MonsterTV\"\nlocal COLLISION_NAME = \"Collision\"\nlocal COLUMNS_NAME = \"FleshColumns\"\nlocal CORD_NAME = \"FleshCord\"\nlocal POT_NAME = \"Pot_For_Flesh_World\"\nlocal ENTRY_NAME = \"LevelEntry\"\nlocal EXIT_NAME = \"ExitHole\"\nlocal WALL_PATTERN = \"^([VH])(%d+)_(%d+)_(%d+)$\"\nlocal TEXTURE = \"rbxasset://textures/particles/smoke_main.dds\"\nlocal COLOR = Color3.fromRGB(204, 184, 180)\nlocal WATER_TOP = 1.3\n\nlocal WISP = {\n\tcount = 30,\n\tlitShare = 0.65,\n\tspacing = 30,\n\tjitter = 4,\n\tlift = 0.15,\n\tlitReach = 14,\n\tlitMaxGlass = 16,\n}\n\nlocal VENT = {\n\tcount = 24,\n\tlitCount = 16,\n\tspacing = 26,\n\tjitter = 5,\n\tdepth = 1.2,\n\theight = 0.6,\n\tendMargin = 6,\n\ttvMargin = 1.5,\n\tlitReach = 9,\n\tlitMaxGlass = 20,\n\tfaceSlack = 3.5,\n}\n\nlocal CLEAR = {\n\tpot = 16,\n\tentry = 12,\n\texit = 9,\n\tcolumn = 3,\n\tcord = 4,\n}\n\ntype Kind = {\n\tpartSize: Vector3,\n\tdirection: Enum.NormalId,\n\tsize: { { number } },\n\ttransparency: { { number } },\n\tlifetime: { number },\n\tspeed: { number },\n\trate: number,\n\tspread: number,\n\tacceleration: Vector3,\n\tdrag: number,\n\trotSpeed: number,\n\tlightInfluence: number,\n\tbrightness: number,\n\tzOffset: number,\n}\n\nlocal KINDS: { [string]: Kind } = {\n\tWisp = {\n\t\tpartSize = Vector3.new(5, 0.2, 5),\n\t\tdirection = Enum.Norm
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:41:00 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+File created successfully at: c:\Users\donte\Documents\BehindTheWalls\assets\signal-maze\maze-steam.luau (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:41:03 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:41:04 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__check_luau</code></summary>
+
+```json
+{
+  "paths": [
+    "c:/Users/donte/Documents/BehindTheWalls/assets/signal-maze/maze-steam.luau",
+    "c:/Users/donte/Documents/BehindTheWalls/assets/lobby-horror/lobby-horror.luau"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:41:05 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls/assets/signal-maze\" && file tv-cap-v17.luau tv-regular-v18.luau maze-steam.luau ../lobby-horror/lobby-horror.luau",
+  "description": "Compare line endings with sibling recipes"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:41:06 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+tv-cap-v17.luau:                   ASCII text
+tv-regular-v18.luau:               ASCII text
+maze-steam.luau:                   ASCII text
+../lobby-horror/lobby-horror.luau: ASCII text
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:41:08 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"checked":["assets/signal-maze/maze-steam.luau","assets/lobby-horror/lobby-horror.luau"],"errors":0,"warnings":0,"definitions":"Roblox API as of 2026-12-12","ms":2647}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:41:10 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "paths": [
+    "c:/Users/donte/Documents/BehindTheWalls/assets/signal-maze/maze-steam.luau"
+  ],
+  "label": "maze-steam",
+  "target": "edit"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:41:10 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","folder":"game.Workspace.LumenPreview[\"maze-steam\"]","roots":["game.Workspace.LumenPreview[\"maze-steam\"][\"maze-steam\"]"],"modules":1,"files":1}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:41:12 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "target": "edit",
+  "code": "local recipe = require(workspace.LumenPreview[\"maze-steam\"][\"maze-steam\"])\nreturn recipe(\"plan\")"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:41:13 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"ventCandidates":6,"vents":6,"screens":340,"wisps":30,"wispCandidates":166,"lit":36}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:41:16 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 10:41:20 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:qm9-8gn",
+  "target": "edit",
+  "code": "local map = game:GetService(\"ServerStorage\").Maps.SignalMaze\nlocal CS = game:GetService(\"CollectionService\")\nlocal runs, faces, inRange, tvHit, other = 0, 0, 0, 0, 0\nlocal tvBoxes = {}\nfor _, d in map:GetDescendants() do\n\tif d:IsA(\"Model\") and CS:HasTag(d, \"MonsterTV\") then local cf, s = d:GetBoundingBox() table.insert(tvBoxes, {cf, s}) end\nend\nlocal lowTv = 0\nfor _, b in tvBoxes do if b[1].Y - b[2].Y/2 < 3.4 then lowTv += 1 end end\nlocal names = {}\nfor _, p in map.Collision:GetChildren() do\n\tlocal prefix = string.match(p.Name, \"^(%a+)\")\n\tnames[prefix] = (names[prefix] or 0) + 1\nend\nlocal sample = {}\nfor _, p in map.Collision:GetChildren() do\n\tif string.match(p.Name, \"^[VH]%d\") and #sample < 8 then table.insert(sample, p.Name .. \" \" .. tostring(p.Size)) end\nend\nreturn { names = names, sample = sample, lowTv = lowTv, tvs = #tvBoxes }"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 10:41:20 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":{"tvs":344,"lowTv":252,"sample":["V12_9_10 8, 32, 56","H6_12_12 32, 32, 8","H5_5_5 32, 32, 8","V6_4_4 8, 32, 32","V9_0_0 8, 32, 32","H9_0_0 32, 32, 8","H0_0_12 320, 32, 8","V5_2_3 8, 32, 56"],"names":{"Column":108,"H":36,"Pillar":10,"V":30}}}
 ```
 
 </details>

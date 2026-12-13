@@ -105,21 +105,21 @@ local STEAM_COLOR = Color3.fromRGB(205, 190, 200)
 
 local STEAM_KINDS: { [string]: SteamKind } = {
 	Plume = {
-		size = { 6, 18, 34 },
-		lifetime = { 12, 16 },
-		speed = { 4, 6 },
-		rate = 2.6,
-		transparency = { 0.68, 0.78, 1 },
+		size = { 5, 14, 26 },
+		lifetime = { 11, 15 },
+		speed = { 3.5, 5 },
+		rate = 1.3,
+		transparency = { 0.83, 0.88, 1 },
 		spread = 8,
 		wind = Vector3.new(0.9, 0.15, 0.3),
 		drag = 0.15,
 	},
 	Vent = {
-		size = { 2, 7, 14 },
+		size = { 2, 6, 11 },
 		lifetime = { 6, 9 },
 		speed = { 2.5, 4 },
-		rate = 7,
-		transparency = { 0.7, 0.8, 1 },
+		rate = 2.8,
+		transparency = { 0.84, 0.89, 1 },
 		spread = 14,
 		wind = Vector3.new(0.6, 0.2, 0.25),
 		drag = 0.35,
@@ -132,12 +132,12 @@ local STEAM_SPOTS: { { name: string, kind: string, position: Vector3 } } = {
 	{ name = "PlumeYardRight", kind = "Plume", position = Vector3.new(76, -5, -100) },
 	{ name = "PlumeTreesLeft", kind = "Plume", position = Vector3.new(-92, -5, -30) },
 	{ name = "PlumeTreesRight", kind = "Plume", position = Vector3.new(84, -5, 12) },
-	{ name = "VentNearLeft", kind = "Vent", position = Vector3.new(-31, -6, 8) },
-	{ name = "VentNearRight", kind = "Vent", position = Vector3.new(32, -6, -22) },
-	{ name = "VentFarLeft", kind = "Vent", position = Vector3.new(-29, -6, -62) },
-	{ name = "VentFarRight", kind = "Vent", position = Vector3.new(30, -6, 52) },
-	{ name = "VentPortalLeft", kind = "Vent", position = Vector3.new(-37, -6, -90) },
-	{ name = "VentPortalRight", kind = "Vent", position = Vector3.new(38, -6, -84) },
+	{ name = "VentOutsideLeftNear", kind = "Vent", position = Vector3.new(-48, -6, 24) },
+	{ name = "VentOutsideLeftFar", kind = "Vent", position = Vector3.new(-49, -6, -46) },
+	{ name = "VentOutsideRightNear", kind = "Vent", position = Vector3.new(46, -6, -8) },
+	{ name = "VentOutsideRightFar", kind = "Vent", position = Vector3.new(47, -6, 58) },
+	{ name = "VentOutsideFrontLeft", kind = "Vent", position = Vector3.new(-47, -6, -98) },
+	{ name = "VentOutsideFrontRight", kind = "Vent", position = Vector3.new(44, -6, -102) },
 }
 
 local SILHOUETTE_REMOVED = {
