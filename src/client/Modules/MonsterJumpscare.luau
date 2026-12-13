@@ -76,6 +76,8 @@ type Scene = {
 	soundIndex: number,
 	seed: number,
 	act: Act,
+	body: { BasePart },
+	aimOffset: Vector3,
 }
 
 local scene: Scene? = nil
@@ -374,6 +376,15 @@ function MonsterJumpscare.start(subject: Subject, kind: string): boolean
 		local position = Vector3.new(anchor.X, rootFrame.Y, anchor.Z) + toward * distance
 		rootFrame = CFrame.lookAt(position, position - toward, UP)
 	end
+	local body: { BasePart } = {}
+	local character = Players.LocalPlayer.Character
+	if character then
+		for _, descendant in character:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				table.insert(body, descendant)
+			end
+		end
+	end
 	scene = {
 		subject = subject,
 		kind = if useTv then TV_KIND else GROUND_KIND,
@@ -391,6 +402,8 @@ function MonsterJumpscare.start(subject: Subject, kind: string): boolean
 		soundIndex = 1,
 		seed = rng:NextNumber(0, 100),
 		act = { grip = 0 },
+		body = body,
+		aimOffset = Vector3.zero,
 	}
 	return true
 end
@@ -412,7 +425,7 @@ function MonsterJumpscare.direct(_: number): Act?
 	act.rear = channel(plan, "Rear", t, 0)
 	act.jaw = channel(plan, "Jaw", t, 1)
 	act.flare = channel(plan, "Flare", t, 0)
-	act.aim = current.view.Position
+	act.aim = current.view.Position + current.aimOffset
 	act.grip = channel(plan, "Hands", t, 0)
 	act.hands = handTargets(current, t)
 	act.shake = wobble(t, SETTINGS.HeadShakeSpeed, current.seed, channel(plan, "HeadShake", t, 0))
@@ -432,8 +445,23 @@ function MonsterJumpscare.shoot(dt: number)
 	local now = os.clock()
 	local t = now - current.started
 	current.frames += 1
+	for _, part in current.body do
+		part.LocalTransparencyModifier = 1
+	end
 	local snap = current.frames <= SNAP_FRAMES
-	local actual = facePoint(subject)
+	local actual, headFrame = facePoint(subject)
+	local toLens = current.view.Position - actual
+	if toLens.Magnitude > EPSILON then
+		local crown = headFrame:VectorToWorldSpace(subject.crownLocal)
+		local wantedFacing = toLens.Unit + crown * math.tan(math.rad(SETTINGS.FaceTilt))
+		local facing = headFrame:VectorToWorldSpace(subject.faceLocal)
+		local gain = 1 - math.exp(-SETTINGS.AimCorrection * dt)
+		local offset = current.aimOffset + (wantedFacing.Unit - facing) * (toLens.Magnitude + SETTINGS.AimLead) * gain
+		if offset.Magnitude > SETTINGS.AimLimit then
+			offset = offset.Unit * SETTINGS.AimLimit
+		end
+		current.aimOffset = offset
+	end
 	local focus = current.focus
 	if not focus or snap then
 		focus = actual

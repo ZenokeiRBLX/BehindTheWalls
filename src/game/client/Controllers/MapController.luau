@@ -29,9 +29,15 @@ type Profile = {
 	Smoke: any,
 }
 
-type Smoke = {
+type SmokeVolume = {
 	part: Part,
-	emitters: { ParticleEmitter },
+	emitter: ParticleEmitter,
+	lift: number,
+	lead: number,
+}
+
+type Smoke = {
+	volumes: { SmokeVolume },
 	settings: any,
 	floorY: number,
 	lifetime: number,
@@ -234,10 +240,10 @@ local function clearSmoke()
 	end
 	smoke = nil
 	current.connection:Disconnect()
-	for _, emitter in current.emitters do
-		emitter.Enabled = false
+	for _, volume in current.volumes do
+		volume.emitter.Enabled = false
+		Debris:AddItem(volume.part, current.lifetime)
 	end
-	Debris:AddItem(current.part, current.lifetime)
 end
 
 local function levelFloor(mapKey: string?): number
@@ -257,21 +263,21 @@ local function stepSmoke()
 		return
 	end
 	local settings = current.settings
-	local position = camera.CFrame.Position
+	local cameraCFrame = camera.CFrame
+	local position = cameraCFrame.Position
 	local inside = math.abs(position.Y - current.floorY - settings.Lift) <= settings.Band
-	for _, emitter in current.emitters do
-		emitter.Enabled = inside
-	end
-	if inside then
-		current.part.CFrame = CFrame.new(position.X, current.floorY + settings.Lift, position.Z)
+	local look = Vector3.new(cameraCFrame.LookVector.X, 0, cameraCFrame.LookVector.Z)
+	look = if look.Magnitude > 1e-3 then look.Unit else Vector3.zero
+	for _, volume in current.volumes do
+		volume.emitter.Enabled = inside
+		if inside then
+			local center = position + look * volume.lead
+			volume.part.CFrame = CFrame.new(center.X, current.floorY + volume.lift, center.Z)
+		end
 	end
 end
 
-local function applySmoke(mapKey: string?, settings: any)
-	clearSmoke()
-	if not settings or not settings.Enabled then
-		return
-	end
+local function smokePart(size: Vector3): Part
 	local part = Instance.new("Part")
 	part.Name = SMOKE_NAME
 	part.Anchored = true
@@ -280,10 +286,19 @@ local function applySmoke(mapKey: string?, settings: any)
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = settings.Area
-	local emitters: { ParticleEmitter } = {}
+	part.Size = size
+	return part
+end
+
+local function applySmoke(mapKey: string?, settings: any)
+	clearSmoke()
+	if not settings or not settings.Enabled then
+		return
+	end
+	local volumes: { SmokeVolume } = {}
 	local longest = 0
 	for _, layer in settings.Layers do
+		local part = smokePart(layer.Area or settings.Area)
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Name = layer.Name
 		emitter.Texture = settings.Texture
@@ -315,13 +330,17 @@ local function applySmoke(mapKey: string?, settings: any)
 		emitter.LockedToPart = false
 		emitter.Enabled = false
 		emitter.Parent = part
-		table.insert(emitters, emitter)
+		part.Parent = Workspace
+		table.insert(volumes, {
+			part = part,
+			emitter = emitter,
+			lift = layer.Lift or settings.Lift,
+			lead = layer.Lead or 0,
+		})
 		longest = math.max(longest, layer.Lifetime[2])
 	end
-	part.Parent = Workspace
 	smoke = {
-		part = part,
-		emitters = emitters,
+		volumes = volumes,
 		settings = settings,
 		floorY = levelFloor(mapKey),
 		lifetime = longest,

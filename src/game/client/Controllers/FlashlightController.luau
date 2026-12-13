@@ -676,12 +676,14 @@ local function updateView(dt: number)
 	current.aim = aim
 	current.stow = if current.stowing then approach(current.stow, 1, settings.StowSeconds, dt) else 0
 
+	local caught = Players.LocalPlayer:GetAttribute(Config.Monsters.CaughtAttribute) == true
+	local itemFade = if caught then 1 else current.stow
 	local lensPosition = anchor
 	local item = current.item
 	if item and item.Parent then
 		item:PivotTo(aim * CFrame.new(toVector(settings.ItemOffset)) * toAngles(settings.ItemRotationDegrees))
 		for _, part in current.itemParts do
-			part.LocalTransparencyModifier = current.stow
+			part.LocalTransparencyModifier = itemFade
 		end
 		local lens = current.lens
 		if lens and lens.Parent then
@@ -711,7 +713,7 @@ local function updateView(dt: number)
 	current.near += (nearTarget - current.near) * (1 - math.exp(-settings.NearDim.Smoothing * dt))
 	local dimTarget = if current.shining then playerDimTarget(source, beamDirection) else 1
 	current.playerDim += (dimTarget - current.playerDim) * (1 - math.exp(-settings.PlayerDim.Smoothing * dt))
-	local power = current.level * flickerScale(current, dt)
+	local power = current.level * flickerScale(current, dt) * (if caught then Config.Monsters.Jumpscare.FlashlightScale else 1)
 	local shown = power > 0.001
 	local reachScale = current.near * current.playerDim
 
@@ -727,7 +729,7 @@ local function updateView(dt: number)
 	local glowTransparency = 1 - current.level * (1 - settings.LensTransparency)
 	for _, part in current.glowParts do
 		part.Transparency = glowTransparency
-		part.LocalTransparencyModifier = current.stow
+		part.LocalTransparencyModifier = itemFade
 	end
 	local hitScale = if hitsPlayer(hit) then settings.PlayerDim.HitLight else 1
 	updateHitLight(current, camera, hit, power * reachScale * hitScale, dt)
@@ -736,7 +738,7 @@ local function updateView(dt: number)
 	local dustPart = current.dustPart
 	if dust and dustPart then
 		dustPart.CFrame = CFrame.lookAt(source, source + beamDirection) * CFrame.new(0, 0, -settings.Dust.Distance)
-		dust.Enabled = current.shining
+		dust.Enabled = current.shining and not caught
 	end
 end
 

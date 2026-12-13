@@ -21,6 +21,7 @@ local MAX_SPRING_STEPS = 12
 local MIN_SCALE = 0.001
 local MIN_DEPTH = 0.1
 local TEXT_SLACK = 4
+local WRAP_SLACK = 1.15
 local LINE_HEIGHT = 1.25
 local FALLBACK_CHAR_WIDTH = 0.52
 local SOUND_LIFETIME = 5
@@ -276,19 +277,21 @@ local function messageItem(state: Chat, incoming: boolean, text: string, bounds:
 	local item = newItem(state, incoming, textWidth + padding[1] * 2, textHeight + padding[2] * 2, color)
 	local label = makeLabel(item.frame, text, look.TextSize, Enum.FontWeight.Bold, look.TextColor)
 	label.Position = UDim2.fromOffset(padding[1], padding[2])
-	label.Size = UDim2.fromOffset(textWidth, textHeight)
+	local wrapWidth = math.min(textWidth * WRAP_SLACK, math.max(maxTextWidth() + padding[1] / 2, textWidth))
+	label.Size = UDim2.fromOffset(wrapWidth, textHeight + math.ceil(look.TextSize * LINE_HEIGHT))
 	label.ZIndex = 2
 	table.insert(item.fades, { instance = label, property = "TextTransparency", base = 0 })
 	return item
 end
 
-local function typingItem(state: Chat): Item
+local function typingItem(state: Chat, incoming: boolean): Item
 	local look = settings()
 	local typing = look.Typing
 	local padding = look.BubblePadding
 	local width = typing.DotSize * 3 + typing.DotGap * 2 + padding[1] * 2
 	local height = math.ceil(look.TextSize * LINE_HEIGHT) + padding[2] * 2
-	local item = newItem(state, true, width, height, look.TypingColor)
+	local color = if incoming then look.TypingColor else look.MyTypingColor
+	local item = newItem(state, incoming, width, height, color)
 	local dots: { Frame } = {}
 	local dotX: { number } = {}
 	for index = 1, 3 do
@@ -322,10 +325,15 @@ local function layout(state: Chat)
 	state.headerTarget = math.max(y + design.Gap - design.HeaderGap - state.headerHeight, design.Padding)
 end
 
-local function setTyping(state: Chat, visible: boolean)
+local function setTyping(state: Chat, visible: boolean, incoming: boolean?)
 	local current = state.typing
+	local side = incoming ~= false
+	if visible and current and current.incoming ~= side then
+		setTyping(state, false)
+		current = nil
+	end
 	if visible and not current then
-		local item = typingItem(state)
+		local item = typingItem(state, side)
 		table.insert(state.items, item)
 		state.typing = item
 		layout(state)
@@ -367,9 +375,9 @@ local function advance(state: Chat, now: number)
 		end
 		local incoming = entry.from == THEM
 		if state.phase == "wait" then
-			local typing = if incoming then entry.typing or 0 else 0
+			local typing = entry.typing or 0
 			if typing > 0 then
-				setTyping(state, true)
+				setTyping(state, true, incoming)
 				state.phase = "typing"
 				state.phaseEndsAt = now + typing
 				continue

@@ -737,6 +737,7 @@ end
 local function render(dt: number)
 	dt = math.min(dt, MAX_STEP)
 	local now = os.clock()
+	local caught = Players.LocalPlayer:GetAttribute(Config.Monsters.CaughtAttribute) == true
 	for character, rig in rigs do
 		local visual = rig.visual
 		if not visual then
@@ -749,7 +750,7 @@ local function render(dt: number)
 		end
 		local grip = SETTINGS.Grip
 		local pivot = frame * CFrame.new(toVector(grip.Position)) * toAngles(grip.RotationDegrees) * visual.grip:Inverse()
-		local transparency = 1 - math.clamp(rig.weight * 2.5, 0, 1)
+		local transparency = if caught and rig.isLocal then 1 else 1 - math.clamp(rig.weight * 2.5, 0, 1)
 		placeVisual(visual, pivot, transparency, now, dt)
 	end
 	local serverNow = Workspace:GetServerTimeNow()
