@@ -155,3 +155,31 @@ event StanceChange {
     Call: SingleAsync,
     Data: u8
 }
+
+event HammerToggle {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: boolean
+}
+
+event HammerSwing {
+    From: Client,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: vector
+}
+
+struct HammerImpactData {
+    userId: f64,
+    position: vector,
+    normal: vector,
+    kind: u8
+}
+
+event HammerImpact {
+    From: Server,
+    Type: Reliable,
+    Call: SingleAsync,
+    Data: HammerImpactData
+}
