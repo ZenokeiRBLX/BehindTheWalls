@@ -1,3 +1,4 @@
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -11,6 +12,7 @@ local LobbyMonstersController = {}
 
 local SETTINGS = Config.Lobby.Monsters
 local GLOW_NAME = "LobbyMonsterGlow"
+local MOON_STEP_NAME = "LobbyMonstersMoon"
 
 type Range = { number }
 
@@ -88,6 +90,7 @@ type Settings = {
 	skin: any,
 	poses: any,
 	look: any,
+	moon: any,
 }
 
 type Monster = {
@@ -96,6 +99,7 @@ type Monster = {
 	rng: Random,
 	phase: number,
 	anchor: CFrame,
+	home: CFrame,
 	pivotOffset: CFrame,
 	reference: Vector3?,
 	parts: { BasePart },
@@ -216,6 +220,7 @@ local function resolveSettings(model: Model): Settings
 		skin = entry.Skin,
 		poses = entry.Poses,
 		look = entry.Look,
+		moon = entry.Moon,
 	}
 end
 
@@ -590,6 +595,7 @@ local function setup(model: Model)
 		rng = rng,
 		phase = rng:NextNumber(0, 2 * math.pi),
 		anchor = anchor,
+		home = anchor,
 		pivotOffset = anchor:ToObjectSpace(pivot),
 		reference = if reference and reference:IsA("BasePart") then reference.Position else nil,
 		parts = {},
@@ -660,7 +666,9 @@ local function setup(model: Model)
 			monster.skinDistance = skin.Distance or 0
 		end
 	end
-	placeLight(monster, primary)
+	if settings.glow.Enabled ~= false then
+		placeLight(monster, primary)
+	end
 	monsters[model] = monster
 end
 
@@ -680,7 +688,7 @@ local function restore(monster: Monster)
 		(monster.lightAttachment :: Attachment):Destroy()
 	end
 	if monster.model.Parent then
-		monster.model:PivotTo(monster.anchor * monster.pivotOffset)
+		monster.model:PivotTo(monster.home * monster.pivotOffset)
 	end
 end
 
@@ -1005,6 +1013,30 @@ local function updateBody(monster: Monster, dt: number, now: number, cameraPosit
 	end
 end
 
+local function moonAnchor(monster: Monster, cameraPosition: Vector3): CFrame
+	local moon = monster.settings.moon
+	local direction = Lighting:GetMoonDirection()
+	local center = cameraPosition + direction * moon.Distance
+	local back = flat(-direction)
+	local facing = if back.Magnitude > 0.01 then back.Unit else Vector3.zAxis
+	return CFrame.lookAt(center, center + facing) * CFrame.new(moon.Offset or Vector3.zero)
+end
+
+local function stepMoon(dt: number)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local cameraPosition = camera.CFrame.Position
+	local now = os.clock()
+	for model, monster in monsters do
+		if monster.settings.moon and model.Parent then
+			monster.anchor = moonAnchor(monster, cameraPosition)
+			updateBody(monster, dt, now, cameraPosition)
+		end
+	end
+end
+
 local function step(dt: number)
 	local camera = Workspace.CurrentCamera
 	if not camera then
@@ -1017,12 +1049,17 @@ local function step(dt: number)
 		if not model.Parent then
 			continue
 		end
-		local distance = (cameraPosition - monster.anchor.Position).Magnitude
-		if distance > SETTINGS.Radius then
-			continue
+		local followsMoon = monster.settings.moon ~= nil
+		if not followsMoon then
+			local distance = (cameraPosition - monster.anchor.Position).Magnitude
+			if distance > SETTINGS.Radius then
+				continue
+			end
 		end
 		updateEvents(monster, now)
-		updateBody(monster, dt, now, cameraPosition)
+		if not followsMoon then
+			updateBody(monster, dt, now, cameraPosition)
+		end
 		monster.accumulator += dt
 		if monster.accumulator >= interval then
 			local elapsed = math.min(monster.accumulator, 0.25)
@@ -1058,6 +1095,7 @@ local function watchFolder(folder: Instance)
 		end
 	end))
 	table.insert(connections, RunService.Heartbeat:Connect(step))
+	RunService:BindToRenderStep(MOON_STEP_NAME, Enum.RenderPriority.Camera.Value + 1, stepMoon)
 end
 
 function LobbyMonstersController.start()
@@ -1086,6 +1124,9 @@ function LobbyMonstersController.stop()
 		connection:Disconnect()
 	end
 	table.clear(connections)
+	if folderRef then
+		RunService:UnbindFromRenderStep(MOON_STEP_NAME)
+	end
 	for model in monsters do
 		teardown(model)
 	end
