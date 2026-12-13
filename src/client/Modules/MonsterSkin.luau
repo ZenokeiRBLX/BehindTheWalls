@@ -106,14 +106,6 @@ function MonsterSkin.attach(mesh: MeshPart, settings: any): Skin?
 	}
 end
 
-function MonsterSkin.strip(instance: Instance)
-	for _, descendant in instance:GetDescendants() do
-		if descendant:IsA("SurfaceAppearance") or descendant:IsA("Decal") then
-			descendant:Destroy()
-		end
-	end
-end
-
 function MonsterSkin.setHidden(skin: Skin, hidden: boolean)
 	if skin.hidden == hidden then
 		return

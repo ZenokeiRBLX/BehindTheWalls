@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Modules = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules")
@@ -19,9 +20,8 @@ local GLITCH = SETTINGS.Glitch
 local MUSIC = SETTINGS.Music
 local ANIMATION_BIND = "MonsterAnimation"
 local JUMPSCARE_BIND = "MonsterJumpscare"
-local EFFECT_FOLDER = "MonsterWarpGhosts"
+local EFFECT_FOLDER = "MonsterWarpEffects"
 local GRADE_NAME = "MonsterGlitchGrade"
-local BODY_GLOW_NAME = "MonsterWarpGlow"
 local HIDDEN = "Hidden"
 local EMERGING = "Emerging"
 local ENTERING = "Entering"
@@ -36,16 +36,13 @@ local CLIMBING = "Climbing"
 local DROPPING = "Dropping"
 local SOUND_LIFETIME = 10
 local TELEPORT_DISTANCE = 6
-local HISTORY_SECONDS = 0.4
 local ANIMATE_RANGE = 260
 local TAP_RANGE = 90
 local TAP_SPACING = 0.05
-local VANISH_SECONDS = 0.55
 local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
-local TEAR_HEIGHT = { 0.006, 0.05 }
-local TEAR_SHIFT = 0.05
-local TEAR_COLORS = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(110, 230, 255), Color3.fromRGB(255, 255, 255) }
+local CALL_SLOT_PRIME = 7919
+local CALL_HASH_MODULUS = 1000003
 local EPSILON = 0.001
 local UP_MESH = Vector3.zAxis
 local FORWARD_MESH = Vector3.yAxis
@@ -111,18 +108,22 @@ type Arm = {
 	stepDuration: number,
 }
 
-type Snapshot = {
-	time: number,
-	cframe: CFrame,
-	transforms: { [string]: CFrame },
+type CallPlan = {
+	at: number,
+	chance: number,
+	pick: number,
+	speed: number,
+	pool: string?,
 }
 
-type Ghost = {
-	model: Model,
-	mesh: MeshPart,
-	bones: { [string]: Bone },
-	lag: number,
-	base: number,
+type Call = {
+	sound: Sound,
+	equalizer: EqualizerSoundEffect,
+	reverb: ReverbSoundEffect,
+	priority: number,
+	blocked: boolean,
+	occlusion: number,
+	nextProbe: number,
 }
 
 type WarpEvent = {
@@ -141,7 +142,6 @@ type Warp = {
 	bits: ParticleEmitter,
 	smoke: ParticleEmitter,
 	glow: PointLight,
-	bodyGlow: PointLight?,
 	started: number,
 	events: { WarpEvent }?,
 	breach: number,
@@ -184,11 +184,15 @@ type View = {
 	path: MonsterPath.Path?,
 	pathPending: boolean,
 	warp: Warp?,
-	history: { Snapshot },
-	ghosts: { Ghost },
 	breath: Sound?,
 	crawl: Sound?,
 	nextVoiceAt: number,
+	call: Call?,
+	callSeed: number,
+	callSlot: number,
+	callPlan: CallPlan?,
+	noticePlan: CallPlan?,
+	lastCall: { [string]: number },
 	hidden: boolean,
 	skin: MonsterSkin.Skin?,
 	connections: { RBXScriptConnection },
@@ -197,15 +201,12 @@ type View = {
 type Glitch = {
 	gui: ScreenGui,
 	static: ImageLabel,
-	red: ImageLabel,
 	vignette: Frame,
-	tears: { ImageLabel },
 	grade: ColorCorrectionEffect?,
 	glitchSound: Sound?,
 	heartbeat: Sound?,
 	intensity: number,
 	nextFrameAt: number,
-	redUntil: number,
 }
 
 type Music = {
@@ -237,6 +238,10 @@ local jumpscareView: View? = nil
 local jumpscareStart = 0
 local rng = Random.new()
 local warnedSounds: { [string]: boolean } = {}
+local occlusionParams = RaycastParams.new()
+occlusionParams.FilterType = Enum.RaycastFilterType.Exclude
+occlusionParams.RespectCanCollide = true
+occlusionParams.IgnoreWater = true
 
 local function lerp(a: number, b: number, alpha: number): number
 	return a + (b - a) * alpha
@@ -342,21 +347,29 @@ local function playAtPoint(name: string, position: Vector3, volumeScale: number?
 	playAt(name, pointAttachment(position), volumeScale, speedRange)
 end
 
-local function playFromFolder(name: string, position: Vector3, volumeScale: number, speedRange: { number })
+local function folderSounds(name: string): { Sound }
+	local sounds: { Sound } = {}
 	local folder = SoundService:FindFirstChild(name)
 	if not folder then
 		if not warnedSounds[name] then
 			warnedSounds[name] = true
 			warn("MonsterController: SoundService." .. name .. " not found")
 		end
-		return
+		return sounds
 	end
-	local sounds = {}
 	for _, child in folder:GetChildren() do
 		if child:IsA("Sound") then
 			table.insert(sounds, child)
 		end
 	end
+	table.sort(sounds, function(a, b)
+		return a.Name < b.Name
+	end)
+	return sounds
+end
+
+local function playFromFolder(name: string, position: Vector3, volumeScale: number, speedRange: { number })
+	local sounds = folderSounds(name)
 	if #sounds > 0 then
 		playSound(sounds[rng:NextInteger(1, #sounds)], pointAttachment(position), volumeScale, speedRange)
 	end
@@ -416,6 +429,182 @@ end
 
 local function warping(view: View): boolean
 	return view.state == EMERGING or view.state == ENTERING
+end
+
+local function callSeed(key: string): number
+	local seed = 0
+	for index = 1, #key do
+		seed = (seed * 31 + string.byte(key, index)) % CALL_HASH_MODULUS
+	end
+	return seed
+end
+
+local function callBlocked(view: View, eye: Vector3): boolean
+	occlusionParams.FilterDescendantsInstances = { view.model, Players.LocalPlayer.Character :: Instance }
+	return Workspace:Raycast(eye, view.mesh.Position - eye, occlusionParams) ~= nil
+end
+
+local function tuneCall(view: View, call: Call, dt: number, now: number)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local calls = view.settings.Calls
+	local eye = camera.CFrame.Position
+	if now >= call.nextProbe then
+		call.nextProbe = now + calls.OcclusionSeconds
+		call.blocked = callBlocked(view, eye)
+	end
+	local blocked = if call.blocked then 1 else 0
+	call.occlusion += (blocked - call.occlusion) * (if dt > 0 then 1 - math.exp(-calls.OcclusionSmoothing * dt) else 1)
+	local range = calls.Distance
+	local far = math.clamp(((view.mesh.Position - eye).Magnitude - range.Near) / math.max(range.Far - range.Near, EPSILON), 0, 1)
+	local inside = if view.hidden then 1 else 0
+	local muffle = calls.Muffle
+	local occluded = calls.Occluded
+	local hidden = calls.Hidden
+	local equalizer = call.equalizer
+	equalizer.HighGain = muffle.High * far + occluded.High * call.occlusion + hidden.High * inside
+	equalizer.MidGain = muffle.Mid * far + occluded.Mid * call.occlusion + hidden.Mid * inside
+	equalizer.LowGain = muffle.Low * far + occluded.Low * call.occlusion + hidden.Low * inside
+	local reverb = calls.Reverb
+	call.reverb.WetLevel = lerp(reverb.NearWet, reverb.FarWet, far)
+	call.reverb.DryLevel = lerp(reverb.NearDry, reverb.FarDry, far)
+end
+
+local function fadeCall(call: Call, seconds: number)
+	local sound = call.sound
+	TweenService:Create(sound, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Volume = 0 }):Play()
+	Debris:AddItem(sound, seconds + 0.1)
+end
+
+local function playCall(view: View, poolName: string, plan: CallPlan)
+	local calls = view.settings.Calls
+	local pool = calls.Pools[poolName]
+	local sounds = folderSounds(pool.Folder)
+	if #sounds == 0 then
+		return
+	end
+	local index = math.min(math.floor(plan.pick * #sounds) + 1, #sounds)
+	if index == view.lastCall[poolName] then
+		index = index % #sounds + 1
+	end
+	view.lastCall[poolName] = index
+	local template = sounds[index]
+	local sound = template:Clone()
+	sound.Looped = false
+	sound.PlaybackSpeed = template.PlaybackSpeed * lerp(pool.SpeedRange[1], pool.SpeedRange[2], plan.speed)
+	local equalizer = Instance.new("EqualizerSoundEffect")
+	equalizer.Priority = 1
+	equalizer.Parent = sound
+	local settings = calls.Reverb
+	local reverb = Instance.new("ReverbSoundEffect")
+	reverb.Priority = 0
+	reverb.DecayTime = settings.DecaySeconds
+	reverb.Density = settings.Density
+	reverb.Diffusion = settings.Diffusion
+	reverb.Parent = sound
+	local call: Call = {
+		sound = sound,
+		equalizer = equalizer,
+		reverb = reverb,
+		priority = pool.Priority,
+		blocked = false,
+		occlusion = 0,
+		nextProbe = 0,
+	}
+	tuneCall(view, call, 0, os.clock())
+	sound.Parent = view.mesh
+	sound:Play()
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	Debris:AddItem(sound, calls.MaxSeconds)
+	view.call = call
+end
+
+local function fireCall(view: View, plan: CallPlan, clock: number)
+	local calls = view.settings.Calls
+	if clock - plan.at > calls.LateSeconds or warping(view) then
+		return
+	end
+	local poolName = plan.pool
+	if not poolName then
+		local entry = calls.States[view.state]
+		if not entry or plan.chance >= entry.Chance then
+			return
+		end
+		poolName = entry.Pool
+	end
+	local current = view.call
+	if current and current.sound.Parent then
+		if calls.Pools[poolName].Priority <= current.priority then
+			return
+		end
+		fadeCall(current, calls.FadeSeconds)
+	end
+	playCall(view, poolName :: string, plan)
+end
+
+local function planNoticeCall(view: View)
+	local calls = view.settings.Calls
+	if not calls then
+		return
+	end
+	local roll = Random.new(math.floor(view.stateTime * 1000))
+	view.noticePlan = {
+		at = view.stateTime + calls.NoticeDelay,
+		chance = 0,
+		pick = roll:NextNumber(),
+		speed = roll:NextNumber(),
+		pool = calls.NoticePool,
+	}
+end
+
+local function updateCalls(view: View, dt: number, now: number)
+	local calls = view.settings.Calls
+	if not calls then
+		return
+	end
+	local current = view.call
+	if current then
+		if current.sound.Parent then
+			tuneCall(view, current, dt, now)
+		else
+			view.call = nil
+		end
+	end
+	local clock = serverNow()
+	local slot = math.floor(clock / calls.SlotSeconds)
+	if slot ~= view.callSlot then
+		view.callSlot = slot
+		local roll = Random.new(slot * CALL_SLOT_PRIME + view.callSeed)
+		view.callPlan = {
+			at = slot * calls.SlotSeconds + roll:NextNumber(0, calls.SlotSeconds * calls.Spread),
+			chance = roll:NextNumber(),
+			pick = roll:NextNumber(),
+			speed = roll:NextNumber(),
+			pool = nil,
+		}
+	end
+	local notice = view.noticePlan
+	if notice and clock >= notice.at then
+		view.noticePlan = nil
+		fireCall(view, notice, clock)
+	end
+	local plan = view.callPlan
+	if plan and clock >= plan.at then
+		view.callPlan = nil
+		fireCall(view, plan, clock)
+	end
+end
+
+local function stopCall(view: View)
+	local call = view.call
+	if call then
+		view.call = nil
+		call.sound:Destroy()
+	end
 end
 
 local function resetBody(view: View)
@@ -742,119 +931,7 @@ local function animate(view: View, dt: number, now: number)
 	end
 end
 
-local function destroyGhosts(view: View)
-	for _, ghost in view.ghosts do
-		ghost.model:Destroy()
-	end
-	table.clear(view.ghosts)
-	table.clear(view.history)
-end
-
-local function makeGhost(view: View, index: number): Ghost
-	local warpSettings = view.settings.Warp
-	local model = Instance.new("Model")
-	model.Name = "Ghost"
-	local mesh = view.mesh:Clone()
-	for _, descendant in mesh:GetDescendants() do
-		if descendant:IsA("Light") or descendant:IsA("Sound") or descendant:IsA("JointInstance") or descendant:IsA("Constraint") or descendant:IsA("WeldConstraint") then
-			descendant:Destroy()
-		end
-	end
-	MonsterSkin.strip(mesh)
-	mesh.Anchored = true
-	mesh.CanCollide = false
-	mesh.CanQuery = false
-	mesh.CanTouch = false
-	mesh.CastShadow = false
-	mesh.LocalTransparencyModifier = 0
-	mesh.TextureID = ""
-	mesh.Material = Enum.Material.Neon
-	mesh.Color = if index == 1 then warpSettings.Color else warpSettings.Outline
-	mesh.Parent = model
-	local bones: { [string]: Bone } = {}
-	for _, descendant in mesh:GetDescendants() do
-		if descendant:IsA("Bone") then
-			bones[descendant.Name] = descendant
-		end
-	end
-	model.Parent = effectFolder()
-	return {
-		model = model,
-		mesh = mesh,
-		bones = bones,
-		lag = index * warpSettings.AfterimageLag,
-		base = 0.45 + index * 0.15,
-	}
-end
-
-local function snapshot(view: View): Snapshot
-	local transforms: { [string]: CFrame } = {}
-	for name, info in view.bones do
-		transforms[name] = info.bone.Transform
-	end
-	return { time = os.clock(), cframe = view.mesh.CFrame, transforms = transforms }
-end
-
-local function showSnapshot(ghost: Ghost, shot: Snapshot)
-	ghost.mesh.CFrame = shot.cframe
-	for name, transform in shot.transforms do
-		local bone = ghost.bones[name]
-		if bone then
-			bone.Transform = transform
-		end
-	end
-end
-
-local function updateGhosts(view: View, now: number)
-	local warp = view.warp
-	if not warp then
-		return
-	end
-	local history = view.history
-	table.insert(history, snapshot(view))
-	while #history > 2 and now - history[1].time > HISTORY_SECONDS do
-		table.remove(history, 1)
-	end
-	if #view.ghosts == 0 then
-		for index = 1, view.settings.Warp.Afterimages do
-			table.insert(view.ghosts, makeGhost(view, index))
-		end
-	end
-	for _, ghost in view.ghosts do
-		local shot = history[1]
-		for index = #history, 1, -1 do
-			if now - history[index].time >= ghost.lag then
-				shot = history[index]
-				break
-			end
-		end
-		showSnapshot(ghost, shot)
-		local flicker = if rng:NextNumber() < 0.2 then 0.35 else 0
-		ghost.mesh.Transparency = math.clamp(ghost.base + flicker + math.noise(now * 6, ghost.lag * 40) * 0.15, 0, 1)
-	end
-end
-
 local function vanish(view: View)
-	local shot = snapshot(view)
-	for index = 1, 2 do
-		local ghost = makeGhost(view, index)
-		showSnapshot(ghost, shot)
-		local start = os.clock()
-		local connection: RBXScriptConnection? = nil
-		connection = RunService.RenderStepped:Connect(function()
-			local alpha = (os.clock() - start) / VANISH_SECONDS
-			if alpha >= 1 or not ghost.model.Parent then
-				if connection then
-					connection:Disconnect()
-				end
-				ghost.model:Destroy()
-				return
-			end
-			local jitter = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-1, 1)) * 0.3 * alpha
-			ghost.mesh.CFrame = shot.cframe + jitter
-			ghost.mesh.Transparency = math.clamp(0.3 + alpha * 0.7 + (if rng:NextNumber() < 0.3 then 0.4 else 0), 0, 1)
-		end)
-	end
 	local audio = view.settings.Audio
 	playAtPoint(audio.Warp, view.mesh.Position, 0.6)
 	playAtPoint(audio.Spark, view.mesh.Position, 0.7)
@@ -890,14 +967,33 @@ local function emitter(parent: Instance, properties: { [string]: any }): Particl
 	return particles
 end
 
-local function shakeNear(position: Vector3, scale: number, warpSettings: any)
-	local root = localCharacterRoot()
-	if not root then
-		return
+local function shakeFalloff(position: Vector3, shake: any): number
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return 0
 	end
-	local falloff = 1 - (root.Position - position).Magnitude / warpSettings.ShakeRange
+	local distance = (camera.CFrame.Position - position).Magnitude
+	local span = math.max(shake.Range - shake.FullRange, EPSILON)
+	return (1 - math.clamp((distance - shake.FullRange) / span, 0, 1)) ^ shake.Falloff
+end
+
+local function shakeNear(position: Vector3, scale: number, warpSettings: any)
+	local shake = warpSettings.Shake
+	local falloff = shakeFalloff(position, shake)
 	if falloff > 0 then
-		FirstPersonCameraController.shake(warpSettings.ShakeDegrees * scale * falloff, warpSettings.ShakeSeconds * (0.5 + 0.5 * scale))
+		FirstPersonCameraController.shake(shake.Degrees * scale * falloff, shake.Seconds * (0.5 + 0.5 * scale))
+	end
+end
+
+local function rumble(warp: Warp, elapsed: number, warpSettings: any)
+	local shake = warpSettings.Shake
+	local toBreach = elapsed - warp.breach
+	local build = if toBreach < 0
+		then lerp(shake.RumbleStart, 1, smoothstep(elapsed / math.max(warp.breach, EPSILON)))
+		else 1 - math.clamp(toBreach / shake.RumbleTail, 0, 1)
+	local degrees = shake.Rumble * build * (if warp.emerging then 1 else shake.EnterScale) * shakeFalloff(warp.glass, shake)
+	if degrees > 0.01 then
+		FirstPersonCameraController.shake(degrees, shake.RumbleSeconds)
 	end
 end
 
@@ -923,10 +1019,6 @@ local function endWarp(view: View)
 	warp.bits.Rate = 0
 	warp.glow.Enabled = false
 	Debris:AddItem(warp.part, 3)
-	if warp.bodyGlow then
-		warp.bodyGlow:Destroy()
-	end
-	destroyGhosts(view)
 end
 
 local function pathTimes(view: View, warp: Warp): (number, number?)
@@ -1083,20 +1175,14 @@ local function startWarp(view: View)
 		Drag = 1,
 		Acceleration = Vector3.new(0, 1.5, 0),
 	})
+	local screenLight = if glassPart then glassPart:FindFirstChildWhichIsA("SurfaceLight") else nil
 	local glow = Instance.new("PointLight")
-	glow.Color = warpSettings.Color
+	glow.Color = if screenLight then screenLight.Color else warpSettings.Color
 	glow.Range = warpSettings.GlowRange
 	glow.Brightness = 0
 	glow.Shadows = false
 	glow.Parent = part
 	part.Parent = effectFolder()
-	local bodyGlow = Instance.new("PointLight")
-	bodyGlow.Name = BODY_GLOW_NAME
-	bodyGlow.Color = warpSettings.Color
-	bodyGlow.Range = warpSettings.GlowRange * 0.5
-	bodyGlow.Brightness = 0
-	bodyGlow.Shadows = false
-	bodyGlow.Parent = view.mesh
 	local warp: Warp = {
 		emerging = view.state == EMERGING,
 		glass = glass,
@@ -1108,7 +1194,6 @@ local function startWarp(view: View)
 		bits = bits,
 		smoke = smoke,
 		glow = glow,
-		bodyGlow = bodyGlow,
 		started = view.stateTime,
 		events = nil,
 		breach = 1.5,
@@ -1146,11 +1231,9 @@ local function updateWarp(view: View, now: number)
 	local warpSettings = view.settings.Warp
 	local toBreach = elapsed - warp.breach
 	local surge = math.clamp(1 - math.abs(toBreach) / 1.6, 0.15, 1)
-	local flicker = 0.55 + 0.45 * rng:NextNumber()
+	local flicker = 1 - warpSettings.GlowFlickerDepth * math.clamp(0.5 + math.noise(now * warpSettings.GlowFlickerSpeed, view.seed), 0, 1)
 	warp.glow.Brightness = warpSettings.GlowBrightness * surge * flicker
-	if warp.bodyGlow then
-		warp.bodyGlow.Brightness = warpSettings.GlowBrightness * 0.6 * surge * flicker
-	end
+	rumble(warp, elapsed, warpSettings)
 	local tv = warp.tv
 	if tv then
 		tv:SetAttribute(Config.SignalMaze.Screens.SurgeAttribute, surge)
@@ -1170,8 +1253,6 @@ local function updateWarp(view: View, now: number)
 			end
 		end
 	end
-	view.mesh.LocalTransparencyModifier = if rng:NextNumber() < warpSettings.FlickerChance * surge then 0.6 else 0
-	updateGhosts(view, now)
 end
 
 local function setLoop(view: View, field: string, name: string, on: boolean): Sound?
@@ -1280,6 +1361,7 @@ local function onStateChanged(view: View)
 		playAt(audio.Notice, view.mesh, 1, { 0.95, 1.05 })
 		view.nextVoiceAt = os.clock() + 2.5
 		stinger(view)
+		planNoticeCall(view)
 	elseif view.state == CHASING and previous ~= NOTICING and previous ~= DROPPING then
 		stinger(view)
 	elseif view.state == DROPPING then
@@ -1433,11 +1515,15 @@ local function addMonster(model: Instance)
 		path = nil,
 		pathPending = false,
 		warp = nil,
-		history = {},
-		ghosts = {},
 		breath = nil,
 		crawl = nil,
 		nextVoiceAt = os.clock() + 3,
+		call = nil,
+		callSeed = callSeed(key :: string),
+		callSlot = -1,
+		callPlan = nil,
+		noticePlan = nil,
+		lastCall = {},
 		hidden = true,
 		skin = MonsterSkin.attach(mesh, settings.Skin),
 		connections = {},
@@ -1464,7 +1550,7 @@ local function removeMonster(model: Instance)
 		connection:Disconnect()
 	end
 	endWarp(view)
-	destroyGhosts(view)
+	stopCall(view)
 	setLoop(view, "breath", "", false)
 	setLoop(view, "crawl", "", false)
 	local skin = view.skin
@@ -1498,19 +1584,6 @@ local function buildGlitch(): Glitch?
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = GLITCH.DisplayOrder
 	gui.Enabled = false
-	local function image(name: string, source: string, rect: number, zIndex: number): ImageLabel
-		local label = Instance.new("ImageLabel")
-		label.Name = name
-		label.Image = source
-		label.ImageRectSize = Vector2.new(rect, rect)
-		label.ScaleType = Enum.ScaleType.Stretch
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.ZIndex = zIndex
-		label.ImageTransparency = 1
-		label.Parent = gui
-		return label
-	end
 	local vignette = Instance.new("Frame")
 	vignette.Name = "Shade"
 	vignette.Size = UDim2.fromScale(1, 1)
@@ -1519,32 +1592,26 @@ local function buildGlitch(): Glitch?
 	vignette.BorderSizePixel = 0
 	vignette.ZIndex = 1
 	vignette.Parent = gui
-	local static = image("Static", GLITCH.StaticImage, GLITCH.StaticFrame, 2)
-	local red = image("Signal", GLITCH.RedImage, GLITCH.RedFrame, 3)
-	red.Visible = false
-	red.ImageTransparency = GLITCH.RedFlashTransparency
-	local tears: { ImageLabel } = {}
-	for index = 1, GLITCH.Tears do
-		local tear = image("Tear" .. index, GLITCH.StaticImage, GLITCH.StaticFrame, 4)
-		tear.AnchorPoint = Vector2.new(0.5, 0)
-		tear.Size = UDim2.fromScale(1.12, 0.02)
-		tear.ImageColor3 = TEAR_COLORS[(index - 1) % #TEAR_COLORS + 1]
-		tear.Visible = false
-		table.insert(tears, tear)
-	end
+	local static = Instance.new("ImageLabel")
+	static.Name = "Static"
+	static.Image = GLITCH.StaticImage
+	static.ImageRectSize = Vector2.new(GLITCH.StaticFrame, GLITCH.StaticFrame)
+	static.ScaleType = Enum.ScaleType.Stretch
+	static.BackgroundTransparency = 1
+	static.Size = UDim2.fromScale(1, 1)
+	static.ZIndex = 2
+	static.ImageTransparency = 1
+	static.Parent = gui
 	gui.Parent = playerGui
 	return {
 		gui = gui,
 		static = static,
-		red = red,
 		vignette = vignette,
-		tears = tears,
 		grade = nil,
 		glitchSound = nil,
 		heartbeat = nil,
 		intensity = 0,
 		nextFrameAt = 0,
-		redUntil = 0,
 	}
 end
 
@@ -1637,7 +1704,6 @@ local function updateGlitch(dt: number, now: number)
 		grade.Saturation = settings.Saturation * intensity
 		grade.Contrast = settings.Contrast * intensity + rng:NextNumber(-1, 1) * settings.Flicker * intensity
 		grade.Brightness = settings.Brightness * intensity + rng:NextNumber(-0.5, 0.5) * settings.Flicker * intensity
-		grade.TintColor = Color3.new(1, 1, 1):Lerp(settings.Tint, intensity)
 	end
 	if not current.glitchSound then
 		current.glitchSound = loopSound(GLITCH.GlitchSound)
@@ -1661,24 +1727,7 @@ local function updateGlitch(dt: number, now: number)
 		current.nextFrameAt = now + 1 / GLITCH.StaticFps
 		local frame = rng:NextInteger(0, GLITCH.StaticGrid * GLITCH.StaticGrid - 1)
 		current.static.ImageRectOffset = Vector2.new(frame % GLITCH.StaticGrid, frame // GLITCH.StaticGrid) * GLITCH.StaticFrame
-		for _, tear in current.tears do
-			local show = rng:NextNumber() < GLITCH.TearChance * intensity
-			tear.Visible = show
-			if show then
-				local tearFrame = rng:NextInteger(0, GLITCH.StaticGrid * GLITCH.StaticGrid - 1)
-				tear.ImageRectOffset = Vector2.new(tearFrame % GLITCH.StaticGrid, tearFrame // GLITCH.StaticGrid) * GLITCH.StaticFrame
-				tear.Position = UDim2.fromScale(0.5 + rng:NextNumber(-TEAR_SHIFT, TEAR_SHIFT) * intensity, rng:NextNumber(0, 1))
-				tear.Size = UDim2.fromScale(1.12, between(TEAR_HEIGHT) * (0.5 + intensity))
-				tear.ImageTransparency = GLITCH.TearTransparency + (1 - intensity) * (1 - GLITCH.TearTransparency)
-			end
-		end
 	end
-	if now >= current.redUntil and rng:NextNumber() < GLITCH.RedFlashChance * intensity * intensity * dt then
-		current.redUntil = now + GLITCH.RedFlashSeconds
-		local frame = rng:NextInteger(0, GLITCH.RedGrid * GLITCH.RedGrid - 1)
-		current.red.ImageRectOffset = Vector2.new(frame % GLITCH.RedGrid, frame // GLITCH.RedGrid) * GLITCH.RedFrame
-	end
-	current.red.Visible = now < current.redUntil
 end
 
 local function driveLoop(sound: Sound?, name: string, level: number): Sound?
@@ -1817,6 +1866,7 @@ local function onRender(dt: number)
 			continue
 		end
 		applyPath(view)
+		updateCalls(view, dt, now)
 		if view.hidden then
 			continue
 		end

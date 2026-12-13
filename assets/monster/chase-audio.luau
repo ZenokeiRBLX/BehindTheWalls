@@ -8,20 +8,21 @@ local EQ_NAME = "ChaseDarken"
 type Spec = {
 	id: string,
 	volume: number,
-	region: NumberRange?,
+	playback: NumberRange?,
+	loop: NumberRange?,
 	equalizer: { low: number, mid: number, high: number }?,
 }
 
 local SOUNDS: { [string]: Spec } = {
 	Monster_ChaseMusic = {
-		id = "rbxassetid://1841092493",
-		volume = 0.9,
-		region = NumberRange.new(0.36, 46.08),
-		equalizer = { low = 3, mid = -2, high = -8 },
+		id = "rbxassetid://72995265072887",
+		volume = 1,
+		playback = NumberRange.new(1.3, 75.2),
+		loop = NumberRange.new(2.72, 75.2),
 	},
 	Monster_ChaseDrone = {
 		id = "rbxassetid://9112795295",
-		volume = 2.5,
+		volume = 3,
 	},
 }
 
@@ -35,7 +36,9 @@ local function describe(sound: Sound?): { [string]: any }
 		volume = sound.Volume,
 		looped = sound.Looped,
 		regions = sound.PlaybackRegionsEnabled,
+		playbackRegion = tostring(sound.PlaybackRegion),
 		loopRegion = tostring(sound.LoopRegion),
+		equalizer = sound:FindFirstChild(EQ_NAME) ~= nil,
 		previous = sound:GetAttribute(PREVIOUS_ATTRIBUTE),
 	}
 end
@@ -62,10 +65,10 @@ local function apply(name: string, spec: Spec): Sound
 	s.Volume = spec.volume
 	s.Looped = true
 	s.PlaybackSpeed = 1
-	if spec.region then
+	if spec.playback then
 		s.PlaybackRegionsEnabled = true
-		s.PlaybackRegion = spec.region
-		s.LoopRegion = spec.region
+		s.PlaybackRegion = spec.playback
+		s.LoopRegion = spec.loop or spec.playback
 	else
 		s.PlaybackRegionsEnabled = false
 	end
