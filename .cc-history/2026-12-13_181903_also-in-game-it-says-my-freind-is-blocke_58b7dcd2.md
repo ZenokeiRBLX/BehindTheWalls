@@ -6,8 +6,8 @@
 | **Session ID** | `58b7dcd2-d154-4f06-b118-d7b7f751ee41` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/13/2026, 6:19:03 PM |
-| **Last Updated** | 12/13/2026, 6:20:11 PM |
-| **Messages** | 30 |
+| **Last Updated** | 12/13/2026, 6:20:23 PM |
+| **Messages** | 32 |
 
 ---
 
@@ -405,6 +405,29 @@ src\game\server\Systems\GameSpawnSystem.luau:83:				humanoid.DisplayDistanceType
 ```
 
 </details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:23 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:23 PM</sup>
+
+I didn't block your friend, and nothing in the game can. A game script can't block a player on someone's account. The most it could do is open Roblox's block prompt, and nothing in the game calls it.
+
+Hiding the names already works the way you describe, with the humanoid properties:
+- **Your own character:** [HudController.luau:1973](src/game/client/Controllers/HudController.luau#L1973) sets your humanoid's `NameDisplayDistance` and `HealthDisplayDistance` to 0, so you see nobody's name or health bar.
+- **Default for every player:** `StarterPlayer.NameDisplayDistance` and `HealthDisplayDistance` are 0 in the game place.
+- **Cutscene rigs:** they use `DisplayDistanceType = None` ([GameSpawnSystem.luau:300](src/game/server/Systems/GameSpawnSystem.luau#L300)).
+
+I also searched every script and every text label in both Studio places for "blocked". The only matches are variable names in the monster and flashlight raycast code. Nothing in them is about players. So the "blocked" message is coming from Roblox itself, not the game.
+
+Where exactly does it say that: next to their name in the player list (the red circle with a slash), as a message in chat, or in the Esc menu? A screenshot would settle it. Two likely causes:
+- **One of you actually has the other blocked.** Check Settings > Privacy > Blocked Users on both accounts. Reserved-server teleports can put blocked players in the same server, and Roblox then marks them as blocked.
+- **Roblox's chat restrictions.** Roblox limits chat between age groups unless you're Trusted Connections, and it shows its own message when you can't chat with someone.
 
 
 ---

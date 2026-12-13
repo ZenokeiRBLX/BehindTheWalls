@@ -6,8 +6,8 @@
 | **Session ID** | `6651f0b7-47c1-497f-afb9-1971518ae79c` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/13/2026, 6:10:37 PM |
-| **Last Updated** | 12/13/2026, 6:20:12 PM |
-| **Messages** | 219 |
+| **Last Updated** | 12/13/2026, 6:21:40 PM |
+| **Messages** | 249 |
 
 ---
 
@@ -3657,6 +3657,463 @@ The playtest was stopped from outside lumen (possibly you pressed Stop). Checkin
 ```
 
 </details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:21 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:22 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__get_logs</code></summary>
+
+```json
+{
+  "instance_id": "instance:um7-o4e",
+  "playtest": 1,
+  "level": "all",
+  "tail": 60,
+  "noise": true,
+  "exclude": [
+    "Failed to load",
+    "asset",
+    "Image"
+  ]
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:20:22 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"playtest":1,"placeId":118916171408858,"startedAt":"2026-12-13T23:16:41.173Z","endedAt":"2026-12-13T23:19:54.695Z","durationS":193.52,"clients":1,"lines":28,"errors":6,"warnings":13,"file":"0.750.0.7502041_20261213T223301Z_Studio_52EE4_last.log","matched":10,"shown":10,"entries":[{"t":0.89,"level":"WARN","message":"SaferoomSystem: no Saferoom model in Workspace or ServerStorage"},{"t":0.89,"level":"OUT","message":"Server bootstrap loaded."},{"t":1.25,"level":"OUT","message":"FootstepsController ready: 21 sounds across [Grass(Folder), Snow(Folder), Sand(Folder), Wood(Folder), Stone(Folder), Water(Folder), Metal(Folder)]"},{"t":1.25,"level":"OUT","message":"Client bootstrap loaded."},{"t":1.63,"level":"OUT","message":"[ReplicaClient]: Initial data received"},{"t":2,"level":"OUT","message":"[Symmetra] v1.0.0 loaded"},{"t":2.46,"level":"OUT","message":"[Symmetra] v1.0.0 loaded"},{"t":3.07,"level":"OUT","message":"[ProfileStore]: Roblox API services available - data will be saved"},{"t":19
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:30 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:30 PM</sup>
+
+No errors from the monster code in the log. But the trick never armed in my staged chase, so let me find out why before rerunning.
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:31 PM</sup>
+
+<details>
+<summary>Tool: <code>Read</code></summary>
+
+```json
+{
+  "file_path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\server\\Systems\\MonsterSystem.luau",
+  "offset": 598,
+  "limit": 30
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:20:31 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+598	local function canSee(monster: Monster, victim: Victim): boolean
+599		local senses = monster.settings.Senses
+600		local eye = eyePosition(monster)
+601		local toTarget = victim.head - eye
+602		local distance = toTarget.Magnitude
+603		if distance > senses.SightRange then
+604			return false
+605		end
+606		if distance > senses.CloseRange and not onWall(monster) then
+607			local forward = flat(monster.root.CFrame.LookVector)
+608			local angle = math.deg(math.acos(math.clamp(forward:Dot(flat(toTarget)), -1, 1)))
+609			if angle > senses.SightAngle / 2 then
+610				return false
+611			end
+612		end
+613		return not blocked(monster, eye, victim.head)
+614	end
+615	
+616	local function nearestVisible(monster: Monster): Victim?
+617		local best: Victim? = nil
+618		local bestDistance = math.huge
+619		for _, victim in victims(monster) do
+620			local distance = (victim.root.Position - monster.root.Position).Magnitude
+621			if distance < bestDistance and canSee(monster, victim) then
+622				best = victim
+6
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:32 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "thinkChase\\(|state == CHASING",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls\\src\\game\\server\\Systems\\MonsterSystem.luau",
+  "output_mode": "content",
+  "-n": true,
+  "-B": 2,
+  "-A": 2
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:20:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+2122-end
+2123-
+2124:local function thinkChase(monster: Monster, now: number)
+2125-	local settings = monster.settings
+2126-	local victim = victimOf(monster, monster.target)
+--
+2296-	elseif state == ROAMING or state == SEARCHING then
+2297-		thinkWander(monster, now)
+2298:	elseif state == CHASING then
+2299:		thinkChase(monster, now)
+2300-	elseif state == ATTACKING then
+2301-		thinkAttack(monster, now)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:46 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:46 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:46 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__solo_playtest</code></summary>
+
+```json
+{
+  "action": "status",
+  "instance_id": "instance:um7-o4e"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:20:46 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"success":true,"action":"status","running":false,"roles":["edit"],"last_playtest":{"ended_at":"2026-12-13T23:19:55.593Z","ended_s_ago":51,"stopped_by":"outside lumen's record (Studio's Play button, Team Test, another tool or an older lumen)","started_by":"this session","ran_s":194,"yours":false},"lease":{"held_by":"BehindTheWalls [22159c]","purpose":"Testing Boiled One trick changes in Flesh World","expires_in_s":348,"yours":true}}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:54 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:54 PM</sup>
+
+You stopped the playtest (or something outside lumen did), so I won't restart it on my own. Releasing the Studio lease, then updating the docs.
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:55 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "release",
+  "instance_id": "instance:um7-o4e"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:20:56 PM</sup>
+
+<details>
+<summary>Tool: <code>Grep</code></summary>
+
+```json
+{
+  "pattern": "a trick then waits out its `Cooldown`, and one that never fires retries after `RetrySeconds`",
+  "path": "c:\\Users\\donte\\Documents\\BehindTheWalls",
+  "glob": "{CLAUDE,AGENTS}.md",
+  "output_mode": "count"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:20:56 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"released":true}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:20:56 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+AGENTS.md:1
+CLAUDE.md:1
+
+Found 2 total occurrences across 2 files.
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:21:07 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:21:16 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls\" && cat > \"C:/Users/donte/AppData/Local/Temp/claude/s/571111538192/scratchpad/trickdoc.py\" <<'EOF'\nimport sys\nold = (\"holds the target's user id), and the moment the target turns to face it (within `TurnDegrees` plus the angle `BodyRadius` covers) it vanishes (`Vanished`) for `VanishSeconds` and reappears `Reappear.Distance` studs behind where the player now looks, on a clear spot out of their view, `Noticing` for `RevealSeconds` before it chases again; a trick then waits out its `Cooldown`, and one that never fires retries after `RetrySeconds`. The target's client hides the body the instant it would come into view (`Trick.Client`: the camera frustum widened by `MarginDegrees`, predicted for up to `PredictSeconds`), silences it, hushes the chase music to `MusicLevel`, and keeps the reappearing body hidden while it is still on screen for up to `RevealGuardSeconds`.\")\nnew = (\"holds the target's user id). While armed it hangs back at `Stalk.Speed` inside `Stalk.Distance` so the target has time to look round, skips flanking, and disarms after `ArmedSeconds` (then waits `ArmedCooldown`). The moment the target turns to face it (within `TurnDegrees` plus the angle `BodyRadius` covers) it vanishes (`Vanished`) for `VanishSeconds`, remembering which way the target was fleeing, and reappears `Reappear.Distance` studs behind where the player now looks, on a clear spot out of their view, preferring the side toward that flight direction (`AheadWeight`), so a player still staring back finds it in front of them when they turn forward again. When the best such spot points back the way it came (its alignment with the flight direction is under `AheadDot`, because the player has already turned forward), it reappears ahead of them around a corner instead: the first cell, up to `Reappear.Corner.Depth` cells along the path `MazeGraph.predict` gives for their heading and `Corner.Distance` studs away, that their eyes can
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:21:16 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+CLAUDE.md updated
+AGENTS.md updated
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:21:19 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "& \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json | Out-Null; if ($?) { \"sourcemap ok\" }; git diff --check -- src/game/server/Systems/MonsterSystem.luau src/game/client/Controllers/MonsterController.luau src/shared/Modules/Config.luau CLAUDE.md AGENTS.md; if ($?) { \"diff-check ok\" }; git status --short",
+  "description": "Validate sourcemap, whitespace, and worktree status"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:21:20 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+sourcemap ok
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+diff-check ok
+ M .cc-history/2026-12-13_181037_Up-the-horror-aspect-we-made-of-the-boil_6651f0b7.md
+ M .cc-history/2026-12-13_181903_also-in-game-it-says-my-freind-is-blocke_58b7dcd2.md
+ M AGENTS.md
+ M CLAUDE.md
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:21:23 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:21:23 PM</sup>
+
+Git status no longer lists my code files, so another session may have committed them. Checking.
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:21:24 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "git log --oneline -5; git branch --show-current; git show --stat HEAD | Select-Object -First 20; git grep -n \"ArmedCooldown\" HEAD -- src",
+  "description": "Check recent commits for the trick changes"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 6:21:25 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+1166f10 MoreAdditions
+bf30f27 Tweaks
+082de1b Updates
+8230e9b Tweaks
+0995da1 twooks
+feature/signal-corridor-prototype
+commit 1166f10fa7db72a4638a246970a7b3ebb5b7e328
+Author: Zenokei <32240375+ZenokeiRBLX@users.noreply.github.com>
+Date:   Sun Dec 13 18:20:17 2026 -0500
+
+    MoreAdditions
+
+ ...e-horror-aspect-we-made-of-the-boil_6651f0b7.md | 3208 +++++++++++++++++++-
+ ...in-game-it-says-my-freind-is-blocke_58b7dcd2.md |  410 +++
+ src/game/client/Controllers/MonsterController.luau |   20 +-
+ src/game/server/Systems/MonsterSystem.luau         |   89 +-
+ src/shared/Modules/Config.luau                     |   28 +-
+ 5 files changed, 3735 insertions(+), 20 deletions(-)
+HEAD:src/game/server/Systems/MonsterSystem.luau:1826:			monster.trickAt = now + (if expired then range(monster.rng, trick.ArmedCooldown) else trick.RetrySeconds)
+HEAD:src/shared/Modules/Config.luau:2266:				ArmedCooldown = { 5, 8 },
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:21:37 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 6:21:40 PM</sup>
+
+He'll now pull the turn-around trick roughly every 15–25 seconds of a chase instead of rarely. When you look back he's gone, and he reappears in front of you. I haven't watched a full trick happen live yet, though.
+
+**Why it was rare before:**
+- **Long cooldown:** 30–55 s after each trick, plus 8 s after any failed try.
+- **Short window:** it only armed if he stayed almost directly behind you for 0.8 s at 12–48 studs. At chase speed he usually closed inside 12 studs before you looked back.
+- **He often ended up behind you:** he stayed gone for 1.5–2.6 s and then came back behind wherever you were looking. By then most players had turned forward again, so he just came back behind them.
+- **Flanking cancelled it:** in his Cunning mood, a flank cancelled the trick.
+
+**What changed** (`Trick` in [Config.luau](src/shared/Modules/Config.luau), logic in [MonsterSystem.luau](src/game/server/Systems/MonsterSystem.luau)):
+- **Fires more often:**
+  - Cooldown is 12–20 s, and a failed try retries after 2.5 s.
+  - Chance is 0.9.
+  - It arms after 0.35 s anywhere roughly behind you, from 12 to 70 studs.
+  - Another player only blocks it within 25 studs, or within 100 studs with a clear view (was 40/160).
+- **He waits for you to look:** once armed he hangs back at about 18 studs, a bit slower than your walk, for up to 6 s, and doesn't flank. If you never look back he goes back to a full chase.
+- **He comes from the front:**
+  - He's gone for only 0.6–1 s.
+  - He remembers which way you were running and picks a spot on that side, so if you're still staring back, he's in front of you when you turn round.
+  - If you've already turned forward, he reappears around the next corner of the maze ahead of you, out of sight, and charges back at you.
+- **Client fix** ([MonsterController.luau](src/game/client/Controllers/MonsterController.luau)): the "stay hidden after reappearing" guard now ignores a body that's behind a wall. Without that, the corner version would pop into view.
+
+**Tradeoff:** while he's hanging back he won't catch a walking player, so chases are a bit less deadly overall. If he feels too soft, raise `Stalk.Speed` or lower `ArmedSeconds`.
+
+**Testing:**
+- The type check, sourcemap and `git diff --check` all pass.
+- A Flesh World playtest ran with no errors from the monster code.
+- **Not seen:** a full arm → vanish → reappear. My first staged chase was set up wrong (I anchored the player on the client, so the server never saw them move). Then the playtest was stopped from outside my tools, and I didn't restart it. It's worth a run where you look back mid-chase, or I can rerun the scripted test.
+
+You've already committed the code as `MoreAdditions`. The only thing left uncommitted is my update to the trick section of `CLAUDE.md` and `AGENTS.md`.
 
 
 ---
