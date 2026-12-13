@@ -807,7 +807,7 @@ local function updateNoise(view: MainView, dt: number)
 		meter.heard = 0
 		return
 	end
-	meter.scale.Scale = math.clamp(view.gui.AbsoluteSize.Y / settings.ReferenceHeight, settings.MinScale, settings.MaxScale)
+	meter.scale.Scale = math.clamp(view.gui.AbsoluteSize.Y / settings.ReferenceHeight, settings.MinScale, settings.MaxScale) * (settings.Size or 1)
 	local heard = root ~= nil and root:IsA("BasePart") and heardByMonster(root.Position, level)
 	meter.heard += ((if heard then 1 else 0) - meter.heard) * (1 - math.exp(-settings.HeardSmoothing * dt))
 	local alarm = meter.heard
@@ -1896,6 +1896,13 @@ local function bindHotbar(gui: ScreenGui)
 	if bar and bar:IsA("GuiObject") then
 		view.bar = bar
 		view.barBase = bar.Position
+		local barScale = bar:FindFirstChild("HudScale")
+		if not (barScale and barScale:IsA("UIScale")) then
+			barScale = Instance.new("UIScale")
+			barScale.Name = "HudScale"
+			barScale.Parent = bar
+		end
+		(barScale :: UIScale).Scale = Config.Hud.Hotbar.Scale or 1
 		addTemplateSlots(bar)
 		for _, child in bar:GetChildren() do
 			if child:IsA("GuiButton") then

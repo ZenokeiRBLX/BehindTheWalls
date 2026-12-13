@@ -10,7 +10,9 @@ local DataConfig = require(Modules:WaitForChild("DataConfig"))
 local ProfileStore = require(Modules:WaitForChild("ProfileStore"))
 local ProfileTemplate = require(Modules:WaitForChild("ProfileTemplate"))
 local Replica = require(ServerScriptService:WaitForChild("ReplicaServer"))
-local SettingsSchema = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("SettingsSchema"))
+local SharedModules = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules")
+local Config = require(SharedModules:WaitForChild("Config"))
+local SettingsSchema = require(SharedModules:WaitForChild("SettingsSchema"))
 
 export type PlayerData = ProfileTemplate.PlayerData
 
@@ -106,10 +108,12 @@ local function createLeaderstats(player: Player, profile: PlayerProfile)
 	wins.Value = profile.Data.Wins
 	wins.Parent = leaderstats
 
-	local donated = Instance.new("IntValue")
-	donated.Name = "Donated"
-	donated.Value = profile.Data.Donated
-	donated.Parent = leaderstats
+	if not Config.isGamePlace() then
+		local donated = Instance.new("IntValue")
+		donated.Name = "Donated"
+		donated.Value = profile.Data.Donated
+		donated.Parent = leaderstats
+	end
 
 	leaderstats.Parent = player
 end
