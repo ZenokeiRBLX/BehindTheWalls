@@ -47,6 +47,19 @@ Config.Cutscene = {
 	PhoneWalkSlots = { 1 },
 	PanDownPushIn = 4,
 	SwayAmount = 0.12,
+	HeadLook = {
+		Joints = {
+			{ Name = "Neck", Weight = 0.7 },
+			{ Name = "Waist", Weight = 0.3 },
+		},
+		TargetDepth = 3,
+		StartDistance = 18,
+		FullDistance = 9,
+		MaxPitchDegrees = 60,
+		MaxYawDegrees = 70,
+		Smoothing = 3,
+		AnimationOverride = 0.6,
+	},
 	Shots = {
 		{ name = "HeroLow", startAt = 0, fov = 62, anchor = "group", from = { 15, 2, 1.1 }, to = { 9, -1.5, 0.9 }, focus = { 0, 0, 2.2 }, smoothing = 3 },
 		{ name = "Profile", startAt = 0.22, fov = 40, anchor = "group", from = { 4, 20, 1.6 }, to = { -3, 17, 1.3 }, focus = { 0, 0, 2 }, smoothing = 2.5 },

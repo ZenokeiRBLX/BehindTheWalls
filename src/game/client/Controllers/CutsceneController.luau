@@ -66,10 +66,27 @@ local EFFECTS_FOLDER_NAME = "CutsceneEffects"
 local DUST_ANCHOR_SIZE = 0.2
 local DUST_LIFETIME_MARGIN = 0.5
 local SHAKE_SEEDS = { 0.37, 7.13, 13.71 }
+local HEAD_FALLBACK_HEIGHT = 1.6
 
 type CameraTarget = {
 	cframe: CFrame,
 	fov: number?,
+}
+
+type LookJoint = {
+	joint: Instance,
+	weight: number,
+	frame: CFrame,
+	base: CFrame,
+	written: CFrame?,
+}
+
+type HeadLook = {
+	rig: Model,
+	joints: { LookJoint },
+	yaw: number,
+	pitch: number,
+	weight: number,
 }
 
 type Walker = {
@@ -91,6 +108,7 @@ type Walker = {
 	dropAt: number,
 	isLocal: boolean,
 	dropped: boolean,
+	look: HeadLook?,
 }
 
 type MusicTrack = {
@@ -145,6 +163,8 @@ local cameraRig: CameraRig? = nil
 local skipLabel: TextLabel? = nil
 local skipState: Blink.CutsceneSkipData? = nil
 local skipDisconnect: (() -> ())? = nil
+local headLookConnection: RBXScriptConnection? = nil
+local headLookTarget: Vector3? = nil
 
 local function setCoreGuiEnabled(enabled: boolean)
 	pcall(function()
@@ -417,6 +437,7 @@ local function collectWalkers(scene: Scene): { Walker }
 			dropAt = 0,
 			isLocal = false,
 			dropped = false,
+			look = nil,
 		})
 	end
 	table.sort(list, function(a, b)
@@ -479,7 +500,135 @@ local function moveWalkers(alpha: number, dt: number)
 	end
 end
 
+local function jointFrame(joint: Instance): CFrame
+	if joint:IsA("Motor6D") then
+		return joint.C0.Rotation
+	end
+	if joint:IsA("AnimationConstraint") and joint.Attachment0 then
+		return joint.Attachment0.CFrame.Rotation
+	end
+	return CFrame.identity
+end
+
+local function buildHeadLook(rig: Model, previous: HeadLook?): HeadLook
+	local joints: { LookJoint } = {}
+	local descendants = rig:GetDescendants()
+	for _, entry in Config.Cutscene.HeadLook.Joints do
+		for _, descendant in descendants do
+			if descendant.Name == entry.Name and (descendant:IsA("AnimationConstraint") or descendant:IsA("Motor6D")) then
+				table.insert(joints, {
+					joint = descendant,
+					weight = entry.Weight,
+					frame = jointFrame(descendant),
+					base = CFrame.identity,
+					written = nil,
+				})
+				break
+			end
+		end
+	end
+	return {
+		rig = rig,
+		joints = joints,
+		yaw = if previous then previous.yaw else 0,
+		pitch = if previous then previous.pitch else 0,
+		weight = if previous then previous.weight else 0,
+	}
+end
+
+local function resetHeadLook(look: HeadLook)
+	for _, info in look.joints do
+		local joint = info.joint :: any
+		if info.written and info.joint.Parent and joint.Transform == info.written then
+			joint.Transform = info.base
+		end
+		info.written = nil
+	end
+end
+
+local function aimHead(walker: Walker, target: Vector3, dt: number)
+	local settings = Config.Cutscene.HeadLook
+	local rig = walker.rig
+	local look = walker.look
+	if not look or look.rig ~= rig then
+		look = buildHeadLook(rig, look)
+		walker.look = look
+	end
+	local root = walker.rootPart
+	if not root or #look.joints == 0 then
+		return
+	end
+	local head = rig:FindFirstChild("Head")
+	local eye = if head and head:IsA("BasePart") then head.Position else root.Position + Vector3.yAxis * HEAD_FALLBACK_HEIGHT
+	local toTarget = target - eye
+	if toTarget.Magnitude < PIVOT_EPSILON then
+		return
+	end
+	local flat = Vector3.new(toTarget.X, 0, toTarget.Z).Magnitude
+	local span = math.max(settings.StartDistance - settings.FullDistance, PIVOT_EPSILON)
+	local weight = smoothstep((settings.StartDistance - flat) / span)
+	local direction = root.CFrame:VectorToObjectSpace(toTarget.Unit)
+	local maxYaw = math.rad(settings.MaxYawDegrees)
+	local maxPitch = math.rad(settings.MaxPitchDegrees)
+	local yaw = math.clamp(math.atan2(-direction.X, -direction.Z), -maxYaw, maxYaw) * weight
+	local pitch = math.clamp(math.asin(math.clamp(direction.Y, -1, 1)), -maxPitch, maxPitch) * weight
+	local blend = 1 - math.exp(-math.max(settings.Smoothing, 0) * dt)
+	look.yaw += (yaw - look.yaw) * blend
+	look.pitch += (pitch - look.pitch) * blend
+	look.weight += (weight - look.weight) * blend
+	local override = math.clamp(settings.AnimationOverride, 0, 1) * look.weight
+	for _, info in look.joints do
+		if not info.joint.Parent then
+			continue
+		end
+		local joint = info.joint :: any
+		local current: CFrame = joint.Transform
+		local base = if info.written and current == info.written then info.base else current
+		info.base = base
+		local rotation = CFrame.Angles(0, look.yaw * info.weight, 0) * CFrame.Angles(look.pitch * info.weight, 0, 0)
+		local pose = info.frame:Inverse() * rotation * info.frame
+		joint.Transform = pose * base:Lerp(CFrame.identity, override)
+		info.written = joint.Transform
+	end
+end
+
+local function startHeadLook(target: Vector3)
+	headLookTarget = target
+	if headLookConnection then
+		return
+	end
+	headLookConnection = RunService.PreSimulation:Connect(function(dt)
+		local goal = headLookTarget
+		if not goal then
+			return
+		end
+		for _, walker in walkers do
+			if not walker.dropped and walker.rig.Parent then
+				aimHead(walker, goal, dt)
+			end
+		end
+	end)
+end
+
+local function stopHeadLook()
+	if headLookConnection then
+		headLookConnection:Disconnect()
+		headLookConnection = nil
+	end
+	headLookTarget = nil
+	for _, walker in walkers do
+		local look = walker.look
+		if look then
+			if not walker.dropped then
+				resetHeadLook(look)
+			end
+			walker.look = nil
+		end
+	end
+end
+
 local function stopWalkers(list: { Walker })
+	stopHeadLook()
 	for _, walker in list do
 		if walker.track then
 			walker.track:Stop(0.2)
@@ -1034,6 +1183,7 @@ local function walkToHole(token: number, scene: Scene): (Vector3?, Vector3?)
 			walker.stepStride = math.max(Config.Cutscene.StepStride / rate, 0.5)
 		end
 	end
+	startHeadLook(hole.Position - Vector3.yAxis * settings.HeadLook.TargetDepth)
 
 	local shots = settings.Shots :: { Shot }
 	cameraRig = {

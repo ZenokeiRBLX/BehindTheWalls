@@ -6,8 +6,8 @@
 | **Session ID** | `e3294400-e984-4864-8c03-c061b578df95` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/10/2026, 1:34:06 PM |
-| **Last Updated** | 12/10/2026, 3:02:22 PM |
-| **Messages** | 821 |
+| **Last Updated** | 12/12/2026, 6:34:07 PM |
+| **Messages** | 827 |
 
 ---
 
@@ -12049,6 +12049,60 @@ The lobby now has its original night look with a blood moon added. The monsters 
 - **Boiled One texture:** the lobby copy already uses exactly the in-game skin, the same `BoiledSkin` maps and skin decals as the game template. Up close in the playtest it rendered correctly, with dark skin, glowing red veins and glowing eyes. If it ever shows plain grey for you, Studio is probably still uploading the skin's texture pack for the lobby place; it fixes itself once that finishes.
 
 The new glow code is in [LobbyMoonController.luau](src/client/Controllers/LobbyMoonController.luau). Settings for the poses, peeking and head-turn are in `Config.Lobby.Monsters`, and the glow is tuned in `Config.Lobby.Moon`. I updated [README.md](assets/lobby-horror/README.md), CLAUDE.md and AGENTS.md (still matching), and the type check passes except for the existing `IntroController` error. Nothing is committed. Data stores were live during these lobby playtests.
+
+
+---
+
+## User <sup>12/12/2026, 6:27:30 PM</sup>
+
+can you make the lobby NPCS / LobbyMonsters put them in server storage for now
+
+
+---
+
+## Assistant <sup>12/12/2026, 6:27:44 PM</sup>
+
+
+---
+
+## Assistant <sup>12/12/2026, 6:27:45 PM</sup>
+
+I'll check the lobby Studio connection and the current state of the monster folder.
+
+
+---
+
+## Assistant <sup>12/12/2026, 6:27:45 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__get_connected_instances</code></summary>
+
+```json
+{}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 6:27:45 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"instances":[{"id":"instance:7b8-bgw","placeId":118916171408858,"placeName":"Behind Every Wall","peers":{"edit":"peer:8et-63j"}},{"id":"instance:yjp-n4q","placeId":115970043416367,"placeName":"Game","peers":{"edit":"peer:at2-zl8"}}],"multiplayerGroups":[]}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/12/2026, 6:34:07 PM</sup>
+
+[Request interrupted by user]
 
 
 ---
