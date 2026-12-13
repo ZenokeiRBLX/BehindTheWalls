@@ -48,6 +48,8 @@ local silhouetteSurface: SurfaceGui? = nil
 local silhouetteView: ViewportFrame? = nil
 local silhouetteCamera: Camera? = nil
 local silhouetteBound = false
+local silhouetteShown = 0
+local glowDim = 0
 local layers: { [Model]: Layer } = {}
 
 local function refreshFilter(character: Model?)
@@ -287,13 +289,15 @@ local function updateSilhouette()
 	local direction = Lighting:GetMoonDirection()
 	if veil >= 1 or direction.Y < SETTINGS.MinElevation then
 		surface.Enabled = false
+		silhouetteShown = 0
 		return
 	end
 	local eye = MONSTERS.Moon.Eye
 	local origin = camera.CFrame.Position
 	viewCamera.CFrame = CFrame.lookAt(eye, eye + direction)
 	part.CFrame = CFrame.lookAt(origin + direction * SILHOUETTE.Distance, origin)
-	view.ImageTransparency = 1 - SILHOUETTE.Opacity * (1 - veil)
+	silhouetteShown = SILHOUETTE.Opacity * (1 - veil)
+	view.ImageTransparency = 1 - silhouetteShown
 	surface.Enabled = true
 end
 
@@ -303,6 +307,8 @@ local function update(dt: number)
 	if not camera or not frame then
 		return
 	end
+	local dimSeconds = math.max(SILHOUETTE.GlowDimSeconds or 0, 1e-3)
+	glowDim += (silhouetteShown - glowDim) * (1 - math.exp(-dt / dimSeconds))
 	local direction = Lighting:GetMoonDirection()
 	local origin = camera.CFrame.Position
 	local point = camera:WorldToViewportPoint(origin + direction * SETTINGS.OcclusionDistance)
@@ -320,7 +326,8 @@ local function update(dt: number)
 	frame.Position = UDim2.fromOffset(point.X, point.Y)
 	frame.Size = UDim2.fromOffset(outer * 2, outer * 2)
 	local pulse = 1 + SETTINGS.PulseAmount * math.sin((os.clock() - startedAt) * 2 * math.pi / SETTINGS.PulseSeconds)
-	local peak = math.clamp(SETTINGS.Opacity * pulse * visibility, 0, 0.99)
+	local dim = 1 - (SILHOUETTE.GlowDim or 0) * glowDim
+	local peak = math.clamp(SETTINGS.Opacity * pulse * visibility * dim, 0, 0.99)
 	local remaining = 1 - peak
 	for index, disc in discs do
 		disc.BackgroundTransparency = remaining ^ shares[index]
@@ -389,6 +396,8 @@ function LobbyMoonController.stop()
 	table.clear(ignored)
 	ignoredCharacter = nil
 	visibility = 0
+	silhouetteShown = 0
+	glowDim = 0
 end
 
 return LobbyMoonController

@@ -85,7 +85,7 @@ For each model in `MOON_MONSTERS`, `moon`:
 
 - Removes everything that is not the skinned mesh and its bones: appearance, decals, lights, particles, sounds, scripts, constraints, values, humanoids, every part with no bone in it, and every clip not listed in `clips`.
 - Makes every part black, `SmoothPlastic`, and fully transparent, so the rig never shows in the world or the editor.
-- Scales it relative to `LobbyBaseScale`, makes the largest part its `PrimaryPart`, and parks it 320 studs from the spawn toward the moon.
+- Scales it relative to `LobbyBaseScale`, makes the largest part its `PrimaryPart`, and parks it 215 studs from the spawn toward the moon.
 
 On the client, `LobbyMonstersController` runs a moon director tuned by `Config.Lobby.Monsters.Moon`:
 
@@ -102,8 +102,9 @@ On the client, `LobbyMonstersController` runs a moon director tuned by `Config.L
 - A `SurfaceGui` of the same name in `PlayerGui`, adorned to that part, holds a black `ViewportFrame` with a `UICorner` that clips it to a circle like the moon. The `SurfaceGui` must live in `PlayerGui`: a `ViewportFrame` in a `SurfaceGui` parented to the part draws nothing.
 - Every frame it copies the rigs' part positions and bone transforms into copies inside the viewport, whose camera sits at `Moon.Eye` looking at the moon, and sets the viewport's transparency from the veil and `Opacity`.
 - Because the disc is a surface in the world, the houses, trees, and rocks in front of the moon hide the monster where they cross it.
+- The red moon glow is a `ScreenGui`, so it draws over the silhouette and would turn the black figure dark red. While a figure shows, the glow's peak eases down by `GlowDim` (smoothed over `GlowDimSeconds`) so the figure reads as a black shadow; set `GlowDim` to 0 to keep the glow steady.
 
-To change a moon monster's size, edit its `scale` in `MOON_MONSTERS`, run `recipe("moon")`, and save the place.
+To change a moon monster's size, edit its `scale` in `MOON_MONSTERS`, run `recipe("moon")`, and save the place. To make it look bigger without the recipe, lower its `Moon.Distance` in the config and scale its stud values (`Offset`, `Sink`, `Span`, `Wander`, `Weave`, `OrbitRadius`, `Glitch.Offset`) by the same ratio, so it keeps its place on the disc.
 
 ## Steam
 

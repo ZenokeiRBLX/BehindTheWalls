@@ -78,10 +78,10 @@ type MoonSpec = {
 }
 
 local MOON_MONSTERS: { [string]: MoonSpec } = {
-	MoonWatcher = { scale = 2.25, distance = 320, offset = Vector3.new(0, -27, 0), turn = 0, clips = {} },
+	MoonWatcher = { scale = 2.25, distance = 215, offset = Vector3.new(0, -18, 0), turn = 0, clips = {} },
 	MoonCrawler = {
 		scale = 0.9,
-		distance = 320,
+		distance = 215,
 		offset = Vector3.new(0, 0, 0),
 		turn = 90,
 		clips = { "SM_FatherFester|3_Moving" },
