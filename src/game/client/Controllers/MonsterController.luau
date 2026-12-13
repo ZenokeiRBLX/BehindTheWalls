@@ -1631,6 +1631,24 @@ local function inView(view: View, trick: any): boolean
 	return sideways < radius and upward < radius
 end
 
+local function occluded(view: View, trick: any): boolean
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return false
+	end
+	local eye = camera.CFrame.Position
+	local center = view.root.Position
+	local side = (center - eye):Cross(Vector3.yAxis)
+	side = if side.Magnitude > 0.001 then side.Unit * trick.BodyRadius * trick.EdgeScale else Vector3.zero
+	occlusionParams.FilterDescendantsInstances = { view.model, Players.LocalPlayer.Character :: Instance }
+	for _, point in { center, center + side, center - side } do
+		if not Workspace:Raycast(eye, point - eye, occlusionParams) then
+			return false
+		end
+	end
+	return true
+end
+
 local function silence(view: View)
 	stopCall(view)
 	for _, child in view.mesh:GetChildren() do
@@ -1759,7 +1777,7 @@ local function onStateChanged(view: View)
 	view.trickBlocked = false
 	view.revealHoldUntil = nil
 	local trick = view.settings.Trick
-	if trick and previous == VANISHED and view.state ~= VANISHED and view.state ~= HIDDEN and inView(view, trick) then
+	if trick and previous == VANISHED and view.state ~= VANISHED and view.state ~= HIDDEN and inView(view, trick) and not occluded(view, trick) then
 		view.revealHoldUntil = os.clock() + trick.Client.RevealGuardSeconds
 	end
 	if warping(view) then

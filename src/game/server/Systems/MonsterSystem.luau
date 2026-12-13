@@ -160,6 +160,8 @@ type Monster = {
 	trickArmed: Player?,
 	trickBehindSince: number?,
 	trickUntil: number,
+	trickArmedAt: number,
+	trickAhead: Vector3?,
 	noticeHold: number?,
 	graph: MazeGraph.Graph?,
 	phase: string,
@@ -267,6 +269,7 @@ end
 local function setTrick(monster: Monster, player: Player?)
 	monster.trickArmed = player
 	monster.trickBehindSince = nil
+	monster.trickArmedAt = os.clock()
 	monster.model:SetAttribute(SETTINGS.TrickAttribute, if player then player.UserId else nil)
 end
 
@@ -1678,14 +1681,16 @@ local function witnessed(monster: Monster, victim: Victim, points: { Vector3 }):
 	return false
 end
 
-local function trickSpot(monster: Monster, victim: Victim): CFrame?
+local function trickSpot(monster: Monster, victim: Victim): (CFrame?, number)
 	local reappear = monster.settings.Trick.Reappear
 	local rng = monster.rng
 	local origin = victim.root.Position
 	local back = -flat(victim.root.CFrame.LookVector)
+	local ahead = monster.trickAhead
 	local clearance = Vector3.new(reappear.Clearance[1], reappear.Clearance[2], reappear.Clearance[3])
 	local best: CFrame? = nil
 	local bestScore = math.huge
+	local bestAlign = -1
 	for _, degrees in reappear.Spread do
 		local turn = degrees + rng:NextNumber(-reappear.Jitter, reappear.Jitter)
 		local direction = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(back)
@@ -1716,13 +1721,63 @@ local function trickSpot(monster: Monster, victim: Victim): CFrame?
 		if witnessed(monster, victim, { position }) then
 			continue
 		end
-		local score = math.abs(turn) * reappear.TurnWeight + (want - reach)
+		local align = if ahead then direction:Dot(ahead) else 1
+		local score = math.abs(turn) * reappear.TurnWeight + (want - reach) + (1 - align) * reappear.AheadWeight
 		if score < bestScore then
 			best = frame(position, flat(origin - position), UP)
 			bestScore = score
+			bestAlign = align
 		end
 	end
-	return best
+	return best, bestAlign
+end
+
+local function hiddenFrom(monster: Monster, eye: Vector3, position: Vector3, radius: number): boolean
+	local side = flat(position - eye):Cross(UP) * radius
+	return blocked(monster, eye, position) and blocked(monster, eye, position + side) and blocked(monster, eye, position - side)
+end
+
+local function cornerSpot(monster: Monster, victim: Victim): CFrame?
+	local trick = monster.settings.Trick
+	local reappear = trick.Reappear
+	local corner = reappear.Corner
+	local graph = monster.graph
+	if not corner or not graph or not monster.collision then
+		return nil
+	end
+	local origin = victim.root.Position
+	local cell = MazeGraph.cellAt(graph, origin)
+	if not cell then
+		return nil
+	end
+	local clearance = Vector3.new(reappear.Clearance[1], reappear.Clearance[2], reappear.Clearance[3])
+	local path = MazeGraph.predict(graph, cell, headingOf(victim), corner.Depth)
+	for index = 2, #path do
+		local center = MazeGraph.center(graph, path[index])
+		local distance = flatDistance(center, origin)
+		if distance > corner.Distance[2] then
+			break
+		end
+		if distance < corner.Distance[1] then
+			continue
+		end
+		local floorY = floorAt(monster, center, origin.Y + 4)
+		if not floorY then
+			continue
+		end
+		local position = Vector3.new(center.X, floorY + monster.rootHeight, center.Z)
+		if not hiddenFrom(monster, victim.head, position, trick.BodyRadius * trick.EdgeScale) then
+			continue
+		end
+		if not clear(monster, Vector3.new(position.X, floorY + 1 + clearance.Y / 2, position.Z), clearance) then
+			continue
+		end
+		if witnessed(monster, victim, { position }) then
+			continue
+		end
+		return frame(position, flat(MazeGraph.center(graph, path[index - 1]) - center), UP)
+	end
+	return nil
 end
 
 local function trickVanish(monster: Monster, victim: Victim, now: number)
@@ -1731,6 +1786,7 @@ local function trickVanish(monster: Monster, victim: Victim, now: number)
 	monster.humanoid.AutoRotate = false
 	monster.root.AssemblyLinearVelocity = Vector3.zero
 	setAnchored(monster, true)
+	monster.trickAhead = flat(victim.root.Position - monster.root.Position)
 	monster.lastSeen = victim.root.Position
 	monster.lastSeenAt = now
 	monster.trickUntil = now + range(monster.rng, trick.VanishSeconds)
@@ -1764,14 +1820,22 @@ local function updateTrick(monster: Monster, victim: Victim, distance: number, v
 			trickVanish(monster, victim, now)
 			return true
 		end
-		if distance < trick.Distance[1] or distance > trick.Distance[2] or witnessed(monster, victim, { position }) then
+		local expired = now - monster.trickArmedAt > trick.ArmedSeconds
+		if expired or distance < trick.Distance[1] or distance > trick.Distance[2] or witnessed(monster, victim, { position }) then
 			setTrick(monster, nil)
-			monster.trickAt = now + trick.RetrySeconds
+			monster.trickAt = now + (if expired then range(monster.rng, trick.ArmedCooldown) else trick.RetrySeconds)
+			monster.humanoid.WalkSpeed = monster.settings.Speeds.Chase
+			return false
+		end
+		local stalk = trick.Stalk
+		if stalk then
+			monster.humanoid.WalkSpeed = if distance <= stalk.Distance then stalk.Speed else monster.settings.Speeds.Chase
 		end
 		return false
 	end
 	if monster.trickArmed then
 		setTrick(monster, nil)
+		monster.humanoid.WalkSpeed = monster.settings.Speeds.Chase
 	end
 	if now < monster.trickAt then
 		return false
@@ -1806,7 +1870,16 @@ local function thinkVanished(monster: Monster, now: number)
 	if now < monster.trickUntil then
 		return
 	end
-	local spot = trickSpot(monster, victim)
+	local reappear = monster.settings.Trick.Reappear
+	local spot, align = trickSpot(monster, victim)
+	if not spot or align < reappear.AheadDot then
+		local corner = cornerSpot(monster, victim)
+		if corner then
+			spot = corner
+		elseif spot and now < monster.trickUntil + reappear.AheadWaitSeconds then
+			return
+		end
+	end
 	if spot then
 		trickReappear(monster, victim, spot, now)
 	elseif now >= monster.trickUntil + monster.settings.Trick.GiveUpSeconds then
@@ -2084,7 +2157,7 @@ local function thinkChase(monster: Monster, now: number)
 		search(monster, huntGoal(monster))
 		return
 	end
-	if tryFlank(monster, victim, visible, distance, now) then
+	if not monster.trickArmed and tryFlank(monster, victim, visible, distance, now) then
 		return
 	end
 	if visible and distance <= settings.Path.DirectChaseDistance then
@@ -2428,6 +2501,8 @@ local function build(key: string, levelKey: string, levelModel: Model): Monster?
 		trickArmed = nil,
 		trickBehindSince = nil,
 		trickUntil = 0,
+		trickArmedAt = 0,
+		trickAhead = nil,
 		noticeHold = nil,
 		graph = MazeGraph.build(levelModel, levelModel:FindFirstChild(COLLISION_NAME)),
 		phase = FERAL,
