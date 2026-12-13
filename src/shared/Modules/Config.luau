@@ -1865,7 +1865,7 @@ Config.Monsters = {
 				NoticeDelay = 1.2,
 				Pools = {
 					Far = { Folder = "Monster_Calls", Priority = 1, SpeedRange = { 0.88, 1.08 } },
-					Hunt = { Folder = "Monster_HuntCalls", Priority = 2, SpeedRange = { 0.9, 1.1 } },
+					Hunt = { Folder = "Monster_HuntCalls", Priority = 2, SpeedRange = { 0.9, 1.1 }, Duck = true },
 				},
 				States = {
 					Hidden = { Pool = "Far", Chance = 0.3 },
@@ -1909,6 +1909,14 @@ Config.Monsters = {
 		HoldSeconds = 3,
 		StingerRange = 90,
 		StingerCooldown = 8,
+		Duck = {
+			Level = 0.3,
+			AttackSeconds = 0.12,
+			ReleaseSeconds = 1.6,
+			Range = 240,
+			MinSeconds = 1.2,
+			MaxSeconds = 6,
+		},
 	},
 	Glitch = {
 		GuiName = "MonsterGlitch",

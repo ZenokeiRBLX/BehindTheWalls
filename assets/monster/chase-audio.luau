@@ -3,28 +3,65 @@ local SoundService = game:GetService("SoundService")
 
 local PREVIOUS_ATTRIBUTE = "PreviousSoundId"
 local PREVIOUS_VOLUME_ATTRIBUTE = "PreviousVolume"
-local EQ_NAME = "ChaseDarken"
+local PREVIOUS_ROLLOFF_ATTRIBUTE = "PreviousRollOff"
+local LEGACY_EQ_NAME = "ChaseDarken"
+local VOLUME_EPSILON = 0.001
+
+type RollOff = {
+	mode: Enum.RollOffMode,
+	min: number,
+	max: number,
+}
 
 type Spec = {
-	id: string,
+	id: string?,
 	volume: number,
 	playback: NumberRange?,
 	loop: NumberRange?,
-	equalizer: { low: number, mid: number, high: number }?,
+	rollOff: RollOff?,
 }
 
 local SOUNDS: { [string]: Spec } = {
 	Monster_ChaseMusic = {
-		id = "rbxassetid://72995265072887",
-		volume = 1,
-		playback = NumberRange.new(1.3, 75.2),
-		loop = NumberRange.new(2.72, 75.2),
+		id = "rbxassetid://9043584891",
+		volume = 0.9,
+		playback = NumberRange.new(37.3, 118),
+		loop = NumberRange.new(37.3, 118),
 	},
 	Monster_ChaseDrone = {
 		id = "rbxassetid://9112795295",
+		volume = 1.6,
+	},
+	Monster_Tension = {
+		id = "rbxassetid://1840021049",
+		volume = 0.75,
+		playback = NumberRange.new(1.2, 57.3),
+		loop = NumberRange.new(1.2, 57.3),
+	},
+	Monster_Stinger = {
+		volume = 0.6,
+	},
+	Monster_Screech = {
+		volume = 3.2,
+		rollOff = { mode = Enum.RollOffMode.Linear, min = 25, max = 280 },
+	},
+	Monster_Notice = {
+		volume = 2.4,
+		rollOff = { mode = Enum.RollOffMode.Linear, min = 25, max = 240 },
+	},
+	Monster_Growl = {
 		volume = 3,
+		rollOff = { mode = Enum.RollOffMode.InverseTapered, min = 14, max = 130 },
+	},
+	Monster_Hiss = {
+		volume = 1.8,
+		rollOff = { mode = Enum.RollOffMode.InverseTapered, min = 8, max = 90 },
 	},
 }
+
+local function rollOffText(sound: Sound): string
+	return string.format("%s %s %s", sound.RollOffMode.Name, tostring(sound.RollOffMinDistance), tostring(sound.RollOffMaxDistance))
+end
 
 local function describe(sound: Sound?): { [string]: any }
 	if not sound then
@@ -35,11 +72,13 @@ local function describe(sound: Sound?): { [string]: any }
 		id = sound.SoundId,
 		volume = sound.Volume,
 		looped = sound.Looped,
+		rollOff = rollOffText(sound),
 		regions = sound.PlaybackRegionsEnabled,
 		playbackRegion = tostring(sound.PlaybackRegion),
 		loopRegion = tostring(sound.LoopRegion),
-		equalizer = sound:FindFirstChild(EQ_NAME) ~= nil,
-		previous = sound:GetAttribute(PREVIOUS_ATTRIBUTE),
+		previousId = sound:GetAttribute(PREVIOUS_ATTRIBUTE),
+		previousVolume = sound:GetAttribute(PREVIOUS_VOLUME_ATTRIBUTE),
+		previousRollOff = sound:GetAttribute(PREVIOUS_ROLLOFF_ATTRIBUTE),
 	}
 end
 
@@ -48,42 +87,94 @@ local function find(name: string): Sound?
 	return if sound and sound:IsA("Sound") then sound else nil
 end
 
-local function apply(name: string, spec: Spec): Sound
+local function remember(sound: Sound, attribute: string, value: any)
+	if sound:GetAttribute(attribute) == nil then
+		sound:SetAttribute(attribute, value)
+	end
+end
+
+local function apply(name: string, spec: Spec)
 	local sound = find(name)
 	if not sound then
+		if not spec.id then
+			return
+		end
 		local created = Instance.new("Sound")
 		created.Name = name
+		created.Volume = spec.volume
 		created.Parent = SoundService
 		sound = created
 	end
 	local s = sound :: Sound
-	if s.SoundId ~= spec.id and s.SoundId ~= "" and s:GetAttribute(PREVIOUS_ATTRIBUTE) == nil then
-		s:SetAttribute(PREVIOUS_ATTRIBUTE, s.SoundId)
-		s:SetAttribute(PREVIOUS_VOLUME_ATTRIBUTE, s.Volume)
+	if spec.id then
+		if s.SoundId ~= spec.id and s.SoundId ~= "" then
+			remember(s, PREVIOUS_ATTRIBUTE, s.SoundId)
+		end
+		s.SoundId = spec.id
+		s.Looped = true
+		s.PlaybackSpeed = 1
+		if spec.playback then
+			s.PlaybackRegionsEnabled = true
+			s.PlaybackRegion = spec.playback
+			s.LoopRegion = spec.loop or spec.playback
+		else
+			s.PlaybackRegionsEnabled = false
+		end
+		local equalizer = s:FindFirstChild(LEGACY_EQ_NAME)
+		if equalizer then
+			equalizer:Destroy()
+		end
 	end
-	s.SoundId = spec.id
-	s.Volume = spec.volume
-	s.Looped = true
-	s.PlaybackSpeed = 1
-	if spec.playback then
-		s.PlaybackRegionsEnabled = true
-		s.PlaybackRegion = spec.playback
-		s.LoopRegion = spec.loop or spec.playback
-	else
-		s.PlaybackRegionsEnabled = false
+	if math.abs(s.Volume - spec.volume) > VOLUME_EPSILON then
+		remember(s, PREVIOUS_VOLUME_ATTRIBUTE, s.Volume)
+		s.Volume = spec.volume
 	end
-	local existing = s:FindFirstChild(EQ_NAME)
-	if spec.equalizer then
-		local eq = if existing and existing:IsA("EqualizerSoundEffect") then existing else Instance.new("EqualizerSoundEffect")
-		eq.Name = EQ_NAME
-		eq.LowGain = spec.equalizer.low
-		eq.MidGain = spec.equalizer.mid
-		eq.HighGain = spec.equalizer.high
-		eq.Parent = s
-	elseif existing then
-		existing:Destroy()
+	local rollOff = spec.rollOff
+	if rollOff then
+		local changed = s.RollOffMode ~= rollOff.mode
+			or math.abs(s.RollOffMinDistance - rollOff.min) > VOLUME_EPSILON
+			or math.abs(s.RollOffMaxDistance - rollOff.max) > VOLUME_EPSILON
+		if changed then
+			remember(s, PREVIOUS_ROLLOFF_ATTRIBUTE, rollOffText(s))
+			s.RollOffMode = rollOff.mode
+			s.RollOffMinDistance = rollOff.min
+			s.RollOffMaxDistance = rollOff.max
+		end
 	end
-	return s
+end
+
+local function revert(name: string)
+	local sound = find(name)
+	if not sound then
+		return
+	end
+	local previousId = sound:GetAttribute(PREVIOUS_ATTRIBUTE)
+	if typeof(previousId) == "string" then
+		sound.SoundId = previousId
+		sound.PlaybackRegionsEnabled = false
+	end
+	local previousVolume = sound:GetAttribute(PREVIOUS_VOLUME_ATTRIBUTE)
+	if typeof(previousVolume) == "number" then
+		sound.Volume = previousVolume
+	end
+	local previousRollOff = sound:GetAttribute(PREVIOUS_ROLLOFF_ATTRIBUTE)
+	if typeof(previousRollOff) == "string" then
+		local mode, min, max = string.match(previousRollOff, "^(%a+) ([%d%.]+) ([%d%.]+)$")
+		local minDistance = tonumber(min)
+		local maxDistance = tonumber(max)
+		if mode and minDistance and maxDistance then
+			for _, item in Enum.RollOffMode:GetEnumItems() do
+				if item.Name == mode then
+					sound.RollOffMode = item
+				end
+			end
+			sound.RollOffMinDistance = minDistance
+			sound.RollOffMaxDistance = maxDistance
+		end
+	end
+	sound:SetAttribute(PREVIOUS_ATTRIBUTE, nil)
+	sound:SetAttribute(PREVIOUS_VOLUME_ATTRIBUTE, nil)
+	sound:SetAttribute(PREVIOUS_ROLLOFF_ATTRIBUTE, nil)
 end
 
 return function(mode: "plan" | "apply" | "revert"): string
@@ -92,22 +183,7 @@ return function(mode: "plan" | "apply" | "revert"): string
 		if mode == "apply" then
 			apply(name, spec)
 		elseif mode == "revert" then
-			local sound = find(name)
-			local previous = sound and sound:GetAttribute(PREVIOUS_ATTRIBUTE)
-			if sound and typeof(previous) == "string" then
-				sound.SoundId = previous
-				local volume = sound:GetAttribute(PREVIOUS_VOLUME_ATTRIBUTE)
-				if typeof(volume) == "number" then
-					sound.Volume = volume
-				end
-				sound.PlaybackRegionsEnabled = false
-				sound:SetAttribute(PREVIOUS_ATTRIBUTE, nil)
-				sound:SetAttribute(PREVIOUS_VOLUME_ATTRIBUTE, nil)
-				local eq = sound:FindFirstChild(EQ_NAME)
-				if eq then
-					eq:Destroy()
-				end
-			end
+			revert(name)
 		end
 		report[name] = describe(find(name))
 	end

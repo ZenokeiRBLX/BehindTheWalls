@@ -218,6 +218,8 @@ type Music = {
 	tensionLevel: number,
 	chaseHoldUntil: number,
 	lastStinger: number,
+	duck: number,
+	duckUntil: number,
 }
 
 local isStarted = false
@@ -233,6 +235,8 @@ local music: Music = {
 	tensionLevel = 0,
 	chaseHoldUntil = 0,
 	lastStinger = -math.huge,
+	duck = 1,
+	duckUntil = 0,
 }
 local jumpscareView: View? = nil
 local jumpscareStart = 0
@@ -313,7 +317,7 @@ local function findSound(name: string): Sound?
 	return nil
 end
 
-local function playSound(template: Sound, parent: Instance, volumeScale: number?, speedRange: { number }?)
+local function playSound(template: Sound, parent: Instance, volumeScale: number?, speedRange: { number }?): Sound
 	local sound = template:Clone()
 	sound.Looped = false
 	sound.Volume = template.Volume * (volumeScale or 1)
@@ -326,13 +330,15 @@ local function playSound(template: Sound, parent: Instance, volumeScale: number?
 		sound:Destroy()
 	end)
 	Debris:AddItem(sound, SOUND_LIFETIME)
+	return sound
 end
 
-local function playAt(name: string, parent: Instance, volumeScale: number?, speedRange: { number }?)
+local function playAt(name: string, parent: Instance, volumeScale: number?, speedRange: { number }?): Sound?
 	local template = findSound(name)
 	if template then
-		playSound(template, parent, volumeScale, speedRange)
+		return playSound(template, parent, volumeScale, speedRange)
 	end
+	return nil
 end
 
 local function pointAttachment(position: Vector3): Attachment
@@ -343,8 +349,18 @@ local function pointAttachment(position: Vector3): Attachment
 	return attachment
 end
 
-local function playAtPoint(name: string, position: Vector3, volumeScale: number?, speedRange: { number }?)
-	playAt(name, pointAttachment(position), volumeScale, speedRange)
+local function playAtPoint(name: string, position: Vector3, volumeScale: number?, speedRange: { number }?): Sound?
+	return playAt(name, pointAttachment(position), volumeScale, speedRange)
+end
+
+local function duckMusic(sound: Sound?, position: Vector3)
+	local camera = Workspace.CurrentCamera
+	local duck = MUSIC.Duck
+	if not sound or not camera or (camera.CFrame.Position - position).Magnitude > duck.Range then
+		return
+	end
+	local seconds = if sound.TimeLength > 0 then sound.TimeLength / math.max(sound.PlaybackSpeed, 0.05) else duck.MinSeconds
+	music.duckUntil = math.max(music.duckUntil, os.clock() + math.clamp(seconds, duck.MinSeconds, duck.MaxSeconds))
 end
 
 local function folderSounds(name: string): { Sound }
@@ -520,6 +536,9 @@ local function playCall(view: View, poolName: string, plan: CallPlan)
 		sound:Destroy()
 	end)
 	Debris:AddItem(sound, calls.MaxSeconds)
+	if pool.Duck then
+		duckMusic(sound, view.mesh.Position)
+	end
 	view.call = call
 end
 
@@ -1064,7 +1083,7 @@ local function buildEvents(view: View, warp: Warp)
 			shakeNear(glass, 0.35, warpSettings)
 		end)
 		add(breach - 0.3, function()
-			playAtPoint(audio.Screech, glass, 1, audio.ScreechSpeedRange)
+			duckMusic(playAtPoint(audio.Screech, glass, 1, audio.ScreechSpeedRange), glass)
 			playAtPoint(audio.WarpWhoosh, glass, 1)
 			playAtPoint(audio.Spark, glass, 1, { 0.8, 1 })
 			burst(warp, 1, warpSettings)
@@ -1091,7 +1110,7 @@ local function buildEvents(view: View, warp: Warp)
 			playAtPoint(audio.Spark, glass, 1)
 			playAtPoint(audio.Warp, glass, 0.9)
 			playAtPoint(audio.WarpWhoosh, glass, 1)
-			playAtPoint(audio.Screech, glass, 0.7, { 0.55, 0.65 })
+			duckMusic(playAtPoint(audio.Screech, glass, 0.7, { 0.55, 0.65 }), glass)
 			burst(warp, 0.9, warpSettings)
 			warp.bits.Rate = 25
 			shakeNear(glass, 0.7, warpSettings)
@@ -1358,14 +1377,14 @@ local function onStateChanged(view: View)
 	view.stateTime = if type(stateTime) == "number" then stateTime else serverNow()
 	local audio = view.settings.Audio
 	if view.state == NOTICING then
-		playAt(audio.Notice, view.mesh, 1, { 0.95, 1.05 })
+		duckMusic(playAt(audio.Notice, view.mesh, 1, { 0.95, 1.05 }), view.mesh.Position)
 		view.nextVoiceAt = os.clock() + 2.5
 		stinger(view)
 		planNoticeCall(view)
 	elseif view.state == CHASING and previous ~= NOTICING and previous ~= DROPPING then
 		stinger(view)
 	elseif view.state == DROPPING then
-		playAt(audio.Screech, view.mesh, 0.8, audio.ScreechSpeedRange)
+		duckMusic(playAt(audio.Screech, view.mesh, 0.8, audio.ScreechSpeedRange), view.mesh.Position)
 	end
 	if view.state == HIDDEN and not wasHidden and previous ~= ENTERING then
 		vanish(view)
@@ -1778,9 +1797,12 @@ local function updateMusic(dt: number, now: number)
 	local closeness = 1 - math.clamp(huntDistance / MUSIC.ChaseLayerRange, 0, 1)
 	local layerGoal = music.chaseLevel * lerp(MUSIC.ChaseLayerMinimum, 1, closeness)
 	music.chaseLayerLevel = approach(music.chaseLayerLevel, layerGoal, dt / MUSIC.ChaseLayerSmoothing)
-	music.chase = driveLoop(music.chase, MUSIC.ChaseName, music.chaseLevel)
-	music.chaseLayer = driveLoop(music.chaseLayer, MUSIC.ChaseLayerName, music.chaseLayerLevel)
-	music.tension = driveLoop(music.tension, MUSIC.TensionName, music.tensionLevel)
+	local duck = MUSIC.Duck
+	local duckGoal = if now < music.duckUntil then duck.Level else 1
+	music.duck = approach(music.duck, duckGoal, dt / (if duckGoal < music.duck then duck.AttackSeconds else duck.ReleaseSeconds))
+	music.chase = driveLoop(music.chase, MUSIC.ChaseName, music.chaseLevel * music.duck)
+	music.chaseLayer = driveLoop(music.chaseLayer, MUSIC.ChaseLayerName, music.chaseLayerLevel * music.duck)
+	music.tension = driveLoop(music.tension, MUSIC.TensionName, music.tensionLevel * music.duck)
 end
 
 local function nearestView(): View?
@@ -1947,6 +1969,8 @@ function MonsterController.stop()
 	music.chaseLevel = 0
 	music.chaseLayerLevel = 0
 	music.tensionLevel = 0
+	music.duck = 1
+	music.duckUntil = 0
 end
 
 return MonsterController
