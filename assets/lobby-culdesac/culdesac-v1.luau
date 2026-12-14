@@ -82,13 +82,16 @@ local SIGN_HEIGHT = 2.3
 
 local HOLE_GLOW = Color3.fromRGB(235, 238, 238)
 local BEAM_COLOR = Color3.fromRGB(244, 247, 247)
-local VOID_COLOR = Color3.fromRGB(226, 230, 230)
+local VOID_COLOR = Color3.fromRGB(150, 153, 153)
 local LINING_COLOR = Color3.fromRGB(110, 92, 84)
 local GROUND_FALLBACK = Color3.fromRGB(231, 231, 236)
 local BEAM_TOP = 13
-local BEAM_DEPTH = 2.5
+local BEAM_DEPTH = SHAFT_DEPTH - 0.3
 local BEAM_SPEED = 0.25
-local MOTE_HEIGHT = 10
+local HOLE_LIGHT_BRIGHTNESS = 2.2
+local HOLE_LIGHT_RANGE = 11
+local SPILL_BRIGHTNESS = 0.6
+local SPILL_RANGE = 11
 local RUST_COLOR = Color3.fromRGB(96, 60, 42)
 local POST_METAL = Color3.fromRGB(99, 95, 98)
 local POST_FOOT_COLOR = Color3.fromRGB(58, 56, 58)
@@ -103,7 +106,6 @@ local TAPE_WIDTH = 0.32
 local TAPE_ASPECT = 15
 local COVER_DECAL = "rbxassetid://92526575"
 local BEAM_TEXTURE = "rbxassetid://11184230637"
-local MOTE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
 type LampSpec = { key: string, found: Vector3, angle: number?, side: number? }
 
@@ -540,8 +542,8 @@ local function buildPad(spec: PadSpec, original: Instance?, kit: PadKit, parent:
 	glow.CastShadow = false
 	local light = Instance.new("PointLight")
 	light.Color = HOLE_GLOW
-	light.Brightness = 5
-	light.Range = 12
+	light.Brightness = HOLE_LIGHT_BRIGHTNESS
+	light.Range = HOLE_LIGHT_RANGE
 	light.Shadows = false
 	light.Parent = glow
 	local spillPoint = Instance.new("Attachment")
@@ -551,8 +553,8 @@ local function buildPad(spec: PadSpec, original: Instance?, kit: PadKit, parent:
 	local spill = Instance.new("PointLight")
 	spill.Name = "Spill"
 	spill.Color = HOLE_GLOW
-	spill.Brightness = 1.6
-	spill.Range = 13
+	spill.Brightness = SPILL_BRIGHTNESS
+	spill.Range = SPILL_RANGE
 	spill.Shadows = false
 	spill.Parent = spillPoint
 	local beamTop = Instance.new("Attachment")
@@ -571,50 +573,18 @@ local function buildPad(spec: PadSpec, original: Instance?, kit: PadKit, parent:
 	beam.TextureMode = Enum.TextureMode.Stretch
 	beam.TextureSpeed = BEAM_SPEED
 	beam.FaceCamera = true
-	beam.Width0 = HOLE_RADIUS * 3.45
-	beam.Width1 = HOLE_RADIUS * 1.6
+	beam.Width0 = HOLE_RADIUS * 3
+	beam.Width1 = HOLE_RADIUS * 1.3
 	beam.LightEmission = 1
 	beam.LightInfluence = 0
 	beam.Segments = 10
 	beam.Color = ColorSequence.new(BEAM_COLOR)
 	beam.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.6, 0.88),
-		NumberSequenceKeypoint.new(1, 0.76),
+		NumberSequenceKeypoint.new(0.5, 0.92),
+		NumberSequenceKeypoint.new(1, 0.84),
 	})
 	beam.Parent = glow
-	local moteSource = newPart(hole, "MoteSource", put(CFrame.new(0, MOTE_HEIGHT, 0)), Vector3.new(HOLE_RADIUS * 1.3, 0.2, HOLE_RADIUS * 1.3), BEAM_COLOR, Enum.Material.SmoothPlastic)
-	moteSource.Transparency = 1
-	moteSource.CastShadow = false
-	local motes = Instance.new("ParticleEmitter")
-	motes.Name = "Motes"
-	motes.Texture = MOTE_TEXTURE
-	motes.Color = ColorSequence.new(BEAM_COLOR)
-	motes.LightEmission = 1
-	motes.LightInfluence = 0
-	motes.Shape = Enum.ParticleEmitterShape.Box
-	motes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	motes.EmissionDirection = Enum.NormalId.Bottom
-	motes.Rate = 5
-	motes.Lifetime = NumberRange.new(5, 6.5)
-	motes.Speed = NumberRange.new(1.6, 2.4)
-	motes.SpreadAngle = Vector2.new(4, 4)
-	motes.Acceleration = Vector3.new(0, -0.6, 0)
-	motes.Drag = 0.2
-	motes.Rotation = NumberRange.new(0, 360)
-	motes.RotSpeed = NumberRange.new(-40, 40)
-	motes.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.08),
-		NumberSequenceKeypoint.new(0.5, 0.16),
-		NumberSequenceKeypoint.new(1, 0.05),
-	})
-	motes.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.15, 0.25),
-		NumberSequenceKeypoint.new(0.7, 0.5),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	motes.Parent = moteSource
 
 	local coverSpin = rng:NextNumber() * math.pi * 2
 	local coverTilt = math.rad(COVER_TILT)
