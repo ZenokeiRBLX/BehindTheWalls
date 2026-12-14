@@ -62,8 +62,8 @@ local BILLBOARD_HEIGHT = 10.5
 
 local POST_COUNT = 8
 local HOLE_RADIUS = 3
-local SHAFT_RADIUS = HOLE_RADIUS + 0.35
-local FRAME_RADIUS = HOLE_RADIUS + 0.7
+local SHAFT_RADIUS = HOLE_RADIUS + 0.2
+local FRAME_RADIUS = HOLE_RADIUS + 0.32
 local SHAFT_DEPTH = 9.5
 local LINING_HEIGHT = SHAFT_DEPTH - 0.15
 local POST_RADIUS = 5.3
@@ -84,13 +84,17 @@ local HOLE_GLOW = Color3.fromRGB(235, 238, 238)
 local BEAM_COLOR = Color3.fromRGB(244, 247, 247)
 local VOID_COLOR = Color3.fromRGB(226, 230, 230)
 local LINING_COLOR = Color3.fromRGB(110, 92, 84)
-local FRAME_COLOR = Color3.fromRGB(52, 48, 44)
+local GROUND_FALLBACK = Color3.fromRGB(231, 231, 236)
+local BEAM_TOP = 13
+local BEAM_DEPTH = 2.5
+local BEAM_SPEED = 0.25
+local MOTE_HEIGHT = 10
 local RUST_COLOR = Color3.fromRGB(96, 60, 42)
-local POST_COLOR = Color3.fromRGB(232, 232, 232)
-local BAND_COLOR = Color3.fromRGB(196, 28, 32)
-local RUBBER_COLOR = Color3.fromRGB(28, 28, 30)
-local CHUNK_COLOR = Color3.fromRGB(168, 166, 170)
-local PEBBLE_COLORS = { Color3.fromRGB(112, 110, 112), Color3.fromRGB(160, 158, 160) }
+local POST_METAL = Color3.fromRGB(99, 95, 98)
+local POST_FOOT_COLOR = Color3.fromRGB(58, 56, 58)
+local ROCK_FALLBACK = Color3.fromRGB(139, 134, 138)
+local ROCK_FOLDER = "Rocks"
+local ROCK_KINDS = 5
 local CRACK_COLOR = Color3.fromRGB(40, 38, 38)
 local BORDER_COLOR = Color3.fromRGB(75, 151, 75)
 
@@ -154,7 +158,8 @@ local ROWS: { Row } = {
 	{ name = "WalkOuter", inner = WALK_MID + HALF_JOINT, outer = WALK_OUTER, bottom = WALK_BOTTOM, top = WALK_TOP, color = WALK_COLOR, collide = false },
 }
 
-type PadKit = { lining: PartOperation, frame: PartOperation }
+type Ground = { material: Enum.Material, variant: string, color: Color3 }
+type PadKit = { lining: PartOperation, frame: PartOperation, rocks: { BasePart }, ground: Ground }
 
 local function along(angle: number): Vector3
 	return Vector3.new(math.sin(angle), 0, -math.cos(angle))
@@ -199,6 +204,31 @@ local function mark(instance: Instance): Instance
 	return instance
 end
 
+local function rockKinds(): { BasePart }
+	local map = Workspace:FindFirstChild("Map")
+	local folder = map and map:FindFirstChild(ROCK_FOLDER)
+	local byShape: { [string]: BasePart } = {}
+	local keys = {}
+	if folder then
+		for _, child in folder:GetChildren() do
+			if child:IsA("BasePart") and child.Size.X > 0 then
+				local key = string.format("%.2f:%.2f", child.Size.Y / child.Size.X, child.Size.Z / child.Size.X)
+				if not byShape[key] then
+					byShape[key] = child
+					table.insert(keys, key)
+				end
+			end
+		end
+	end
+	table.sort(keys)
+	local kinds = {}
+	local count = math.min(ROCK_KINDS, #keys)
+	for index = 1, count do
+		table.insert(kinds, byShape[keys[math.floor((index - 1) * #keys / count) + 1]])
+	end
+	return kinds
+end
+
 local function newPart(parent: Instance?, name: string, cframe: CFrame, size: Vector3, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -221,6 +251,30 @@ end
 
 local function newCylinder(parent: Instance?, name: string, cframe: CFrame, diameter: number, height: number, color: Color3, material: Enum.Material): Part
 	return newPart(parent, name, cframe * ROT_UP, Vector3.new(height, diameter, diameter), color, material, Enum.PartType.Cylinder)
+end
+
+local function newRock(parent: Instance, kinds: { BasePart }, rng: Random, key: string, extent: number, place: (Vector3) -> CFrame): BasePart
+	local source = if #kinds > 0 then kinds[rng:NextInteger(1, #kinds)] else nil
+	if not source then
+		local size = Vector3.new(extent, extent * 0.5, extent * 0.8)
+		return newPart(parent, "Rock", place(size), size, shade(ROCK_FALLBACK, key, 0.12), Enum.Material.Slate)
+	end
+	local size = source.Size * (extent / math.max(source.Size.X, source.Size.Z))
+	local rock = source:Clone()
+	rock:ClearAllChildren()
+	for attribute in rock:GetAttributes() do
+		rock:SetAttribute(attribute, nil)
+	end
+	rock.Name = "Rock"
+	rock.Anchored = true
+	rock.CanCollide = false
+	rock.CanQuery = false
+	rock.CanTouch = false
+	rock.Size = size
+	rock.CFrame = place(size)
+	rock.Color = shade(source.Color, key, 0.12)
+	rock.Parent = parent
+	return rock
 end
 
 local function newModel(parent: Instance, name: string): Model
@@ -456,8 +510,9 @@ local function buildPad(spec: PadSpec, original: Instance?, kit: PadKit, parent:
 	local rim = kit.frame:Clone()
 	rim.Name = "Frame"
 	rim.CFrame = put(CFrame.new(0, -0.01, 0)) * ROT_UP
-	rim.Material = Enum.Material.Metal
-	rim.Color = FRAME_COLOR
+	rim.Material = kit.ground.material
+	rim.MaterialVariant = kit.ground.variant
+	rim.Color = kit.ground.color
 	rim.UsePartColor = true
 	rim.CanCollide = false
 	rim.CanQuery = false
@@ -500,50 +555,52 @@ local function buildPad(spec: PadSpec, original: Instance?, kit: PadKit, parent:
 	spill.Range = 13
 	spill.Shadows = false
 	spill.Parent = spillPoint
-	local beamBase = Instance.new("Attachment")
-	beamBase.Name = "BeamBase"
-	beamBase.Position = Vector3.new(0, 6.95, 0)
-	beamBase.Parent = glow
 	local beamTop = Instance.new("Attachment")
 	beamTop.Name = "BeamTop"
-	beamTop.Position = Vector3.new(0, 6.8 + 13, 0)
+	beamTop.Position = Vector3.new(0, 6.8 + BEAM_TOP, 0)
 	beamTop.Parent = glow
+	local beamBase = Instance.new("Attachment")
+	beamBase.Name = "BeamBase"
+	beamBase.Position = Vector3.new(0, 6.8 - BEAM_DEPTH, 0)
+	beamBase.Parent = glow
 	local beam = Instance.new("Beam")
 	beam.Name = "Column"
-	beam.Attachment0 = beamBase
-	beam.Attachment1 = beamTop
+	beam.Attachment0 = beamTop
+	beam.Attachment1 = beamBase
 	beam.Texture = BEAM_TEXTURE
 	beam.TextureMode = Enum.TextureMode.Stretch
-	beam.TextureSpeed = 0.15
+	beam.TextureSpeed = BEAM_SPEED
 	beam.FaceCamera = true
-	beam.Width0 = HOLE_RADIUS * 1.75
-	beam.Width1 = HOLE_RADIUS * 3.45
+	beam.Width0 = HOLE_RADIUS * 3.45
+	beam.Width1 = HOLE_RADIUS * 1.6
 	beam.LightEmission = 1
 	beam.LightInfluence = 0
 	beam.Segments = 10
 	beam.Color = ColorSequence.new(BEAM_COLOR)
 	beam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.78),
-		NumberSequenceKeypoint.new(0.35, 0.88),
-		NumberSequenceKeypoint.new(1, 1),
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.6, 0.88),
+		NumberSequenceKeypoint.new(1, 0.76),
 	})
 	beam.Parent = glow
-	local moteSource = Instance.new("Attachment")
-	moteSource.Name = "Motes"
-	moteSource.Position = Vector3.new(0, -1.4, 0)
-	moteSource.Parent = glow
+	local moteSource = newPart(hole, "MoteSource", put(CFrame.new(0, MOTE_HEIGHT, 0)), Vector3.new(HOLE_RADIUS * 1.3, 0.2, HOLE_RADIUS * 1.3), BEAM_COLOR, Enum.Material.SmoothPlastic)
+	moteSource.Transparency = 1
+	moteSource.CastShadow = false
 	local motes = Instance.new("ParticleEmitter")
 	motes.Name = "Motes"
 	motes.Texture = MOTE_TEXTURE
 	motes.Color = ColorSequence.new(BEAM_COLOR)
 	motes.LightEmission = 1
 	motes.LightInfluence = 0
-	motes.Rate = 4
-	motes.Lifetime = NumberRange.new(3, 5)
-	motes.Speed = NumberRange.new(2, 3.2)
-	motes.SpreadAngle = Vector2.new(7, 7)
-	motes.Acceleration = Vector3.new(0, 0.4, 0)
-	motes.Drag = 0.3
+	motes.Shape = Enum.ParticleEmitterShape.Box
+	motes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	motes.EmissionDirection = Enum.NormalId.Bottom
+	motes.Rate = 5
+	motes.Lifetime = NumberRange.new(5, 6.5)
+	motes.Speed = NumberRange.new(1.6, 2.4)
+	motes.SpreadAngle = Vector2.new(4, 4)
+	motes.Acceleration = Vector3.new(0, -0.6, 0)
+	motes.Drag = 0.2
 	motes.Rotation = NumberRange.new(0, 360)
 	motes.RotSpeed = NumberRange.new(-40, 40)
 	motes.Size = NumberSequence.new({
@@ -570,30 +627,32 @@ local function buildPad(spec: PadSpec, original: Instance?, kit: PadKit, parent:
 	coverDecal.Texture = COVER_DECAL
 	coverDecal.Face = Enum.NormalId.Right
 	coverDecal.Parent = cover
-	local propSize = Vector3.new(0.9, 2 * math.sin(coverTilt) * COVER_RADIUS + 0.04, 0.7)
-	local prop = newPart(debris, "Chunk", put(coverBase * CFrame.new(0, -math.sin(coverTilt) * COVER_RADIUS - 0.1 + propSize.Y / 2, -(COVER_RADIUS - 0.5)) * CFrame.Angles(0, math.rad(25), 0)), propSize, shade(CHUNK_COLOR, "Prop" .. canonical, 0.12), Enum.Material.Concrete)
-	prop.MaterialVariant = CONCRETE_VARIANT
+	local propTop = 2 * math.sin(coverTilt) * COVER_RADIUS + 0.04
+	newRock(debris, kit.rocks, rng, "Prop" .. canonical, 0.95, function(size: Vector3): CFrame
+		return put(coverBase * CFrame.new(0, -math.sin(coverTilt) * COVER_RADIUS - 0.1 + propTop - size.Y / 2, -(COVER_RADIUS - 0.5)) * CFrame.Angles(0, math.rad(25), 0))
+	end)
 
-	local chunkAngles = { 200, 245, 290, 330, 15, 60, 95 }
-	for index, base in chunkAngles do
+	local rockAngles = { 200, 245, 290, 330, 15, 60, 95 }
+	for index, base in rockAngles do
 		local phi = math.rad(base + (rng:NextNumber() - 0.5) * 20)
-		local radius = FRAME_RADIUS + 0.4 + rng:NextNumber() * 0.35
-		local size = Vector3.new(1 + rng:NextNumber() * 0.6, 0.2, 0.6 + rng:NextNumber() * 0.35)
-		local lift = math.rad(4 + rng:NextNumber() * 6)
-		local yaw = math.rad((rng:NextNumber() - 0.5) * 30)
-		local chunkTangent = Vector3.new(math.cos(phi), 0, math.sin(phi))
-		local cframe = CFrame.fromMatrix(onRing(phi, radius, 0.06 + math.sin(lift) * size.Z / 2), chunkTangent, Vector3.yAxis) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(-lift, 0, 0)
-		local chunk = newPart(debris, "Chunk", put(cframe), size, shade(CHUNK_COLOR, "Chunk" .. canonical .. index, 0.12), Enum.Material.Concrete)
-		chunk.MaterialVariant = CONCRETE_VARIANT
+		local radius = FRAME_RADIUS + 0.55 + rng:NextNumber() * 0.4
+		local extent = 0.7 + rng:NextNumber() * 0.55
+		local yaw = rng:NextNumber() * math.pi * 2
+		local tilt = math.rad((rng:NextNumber() - 0.5) * 24)
+		newRock(debris, kit.rocks, rng, "Rock" .. canonical .. index, extent, function(size: Vector3): CFrame
+			return put(CFrame.new(onRing(phi, radius, size.Y * 0.3)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(tilt, 0, 0))
+		end)
 	end
 
 	for index = 1, 14 do
 		local phi = rng:NextNumber() * math.pi * 2
 		local radius = FRAME_RADIUS + 0.25 + rng:NextNumber() * (POST_RADIUS - FRAME_RADIUS - 0.4)
-		local size = Vector3.new(0.14 + rng:NextNumber() * 0.26, 0.12 + rng:NextNumber() * 0.2, 0.14 + rng:NextNumber() * 0.26)
-		local spin = CFrame.Angles(rng:NextNumber() * math.pi, rng:NextNumber() * math.pi * 2, rng:NextNumber() * math.pi)
-		local color = PEBBLE_COLORS[(index % #PEBBLE_COLORS) + 1]
-		newPart(debris, "Pebble", put(CFrame.new(onRing(phi, radius, size.Y * 0.3)) * spin), size, color, Enum.Material.Slate)
+		local extent = 0.22 + rng:NextNumber() * 0.25
+		local yaw = rng:NextNumber() * math.pi * 2
+		local tilt = math.rad((rng:NextNumber() - 0.5) * 40)
+		newRock(debris, kit.rocks, rng, "Pebble" .. canonical .. index, extent, function(size: Vector3): CFrame
+			return put(CFrame.new(onRing(phi, radius, size.Y * 0.3)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(tilt, 0, 0))
+		end)
 	end
 
 	for _, base in { 250, 300, 20, 75 } do
@@ -621,12 +680,13 @@ local function buildPad(spec: PadSpec, original: Instance?, kit: PadKit, parent:
 	local brokenGap = rng:NextInteger(2, 5)
 	for post = 0, POST_COUNT - 1 do
 		local phi = math.rad(post * 360 / POST_COUNT)
-		newCylinder(barricade, "PostBase", put(CFrame.new(onRing(phi, POST_RADIUS, 0.08))), 0.95, 0.16, RUBBER_COLOR, Enum.Material.Plastic)
-		newCylinder(barricade, "Post", put(CFrame.new(onRing(phi, POST_RADIUS, 1.75))), 0.26, 3.3, POST_COLOR, Enum.Material.SmoothPlastic)
-		for _, height in { 2.55, 3.02 } do
-			newCylinder(barricade, "PostBand", put(CFrame.new(onRing(phi, POST_RADIUS, height))), 0.285, 0.2, BAND_COLOR, Enum.Material.SmoothPlastic)
+		if post ~= entrancePost then
+			newCylinder(barricade, "PostBase", put(CFrame.new(onRing(phi, POST_RADIUS, 0.05))), 0.9, 0.1, POST_FOOT_COLOR, Enum.Material.Metal)
+			newCylinder(barricade, "PostBase", put(CFrame.new(onRing(phi, POST_RADIUS, 0.16))), 0.42, 0.12, POST_FOOT_COLOR, Enum.Material.Metal)
+			newCylinder(barricade, "Post", put(CFrame.new(onRing(phi, POST_RADIUS, 1.75))), 0.2, 3.3, POST_METAL, Enum.Material.Metal)
+			newCylinder(barricade, "PostCollar", put(CFrame.new(onRing(phi, POST_RADIUS, 3.3))), 0.25, 0.12, POST_FOOT_COLOR, Enum.Material.Metal)
+			newPart(barricade, "PostCap", put(CFrame.new(onRing(phi, POST_RADIUS, 3.42))), Vector3.new(0.25, 0.25, 0.25), POST_METAL, Enum.Material.Metal, Enum.PartType.Ball)
 		end
-		newCylinder(barricade, "PostCap", put(CFrame.new(onRing(phi, POST_RADIUS, 3.42))), 0.29, 0.05, RUBBER_COLOR, Enum.Material.Plastic)
 
 		if post == entrancePost or (post + 1) % POST_COUNT == entrancePost then
 			continue
@@ -848,11 +908,21 @@ local function buildSidewalk(report: { [string]: any })
 	report.sidewalk = { arc = arc, straights = straights, near = near }
 end
 
+local function groundLook(backup: Instance): Ground
+	local base = backupChild(backup, "Base", nil)
+	if base and base:IsA("BasePart") then
+		return { material = base.Material, variant = base.MaterialVariant, color = base.Color }
+	end
+	return { material = Enum.Material.Concrete, variant = CONCRETE_VARIANT, color = GROUND_FALLBACK }
+end
+
 local function buildPads(backup: Instance, report: { [string]: any })
 	local originals = backupChild(backup, "Portal", nil)
 	local kit: PadKit = {
 		lining = tube(HOLE_RADIUS, SHAFT_RADIUS, LINING_HEIGHT),
 		frame = tube(HOLE_RADIUS, FRAME_RADIUS, 0.2),
+		rocks = rockKinds(),
+		ground = groundLook(backup),
 	}
 	local folder = Instance.new("Folder")
 	folder.Name = "Portal"

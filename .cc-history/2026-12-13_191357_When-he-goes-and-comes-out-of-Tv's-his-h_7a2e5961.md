@@ -6,8 +6,8 @@
 | **Session ID** | `7a2e5961-32d2-4c5a-95ed-a00ba45d7983` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/13/2026, 7:13:57 PM |
-| **Last Updated** | 12/13/2026, 7:34:29 PM |
-| **Messages** | 241 |
+| **Last Updated** | 12/13/2026, 7:46:05 PM |
+| **Messages** | 275 |
 
 ---
 
@@ -4548,6 +4548,477 @@ Another session is still playtesting there. I'll queue for the Studio rather tha
 ```
 
 </details>
+
+
+---
+
+## User <sup>12/13/2026, 7:39:29 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"since_ms":1121896,"kind":"playtest","mcp":true},"waiting":1,"message":"A playtest an unnamed lumen session started is running, for 19m.","waited_s":300}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:39:33 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:39:33 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__get_logs</code></summary>
+
+```json
+{
+  "instance_id": "instance:um7-o4e",
+  "playtest": 0,
+  "tail": 15
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:39:33 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"instanceId":"instance:um7-o4e","entries":[{"message":"ContentId: rbxassetid://16888522738 failed due to: Asset type does not match requested type","ts":1797207646.972,"level":"WARN","data":[]},{"message":"ContentId: rbxassetid://16888522364 failed due to: Asset type does not match requested type","ts":1797207646.972,"level":"WARN","data":[]},{"message":"ContentId: rbxassetid://16888522657 failed due to: Asset type does not match requested type","ts":1797207646.972,"level":"WARN","data":[]},{"message":"ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type","ts":1797207647.443,"level":"WARN","data":[]},{"message":"ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type","ts":1797207647.443,"level":"WARN","data":[]},{"message":"ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type","ts":1797207647.449,"level":"WARN","data":[]},{"message":"ContentId: rbxassetid://203785492 failed due
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:39:43 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:39:43 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:39:52 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:um7-o4e",
+  "code": "local MonsterPath = require(game.ReplicatedStorage.Shared.Modules.MonsterPath)\nlocal UP = Vector3.yAxis\nlocal function frame(p, look, up) return CFrame.lookAt(p, p + look, up) end\nlocal r, depth, speed, turn, ease, hold = 3.2, 15, 8, 2.4, 1.5, 0.6\nlocal glass, normal = Vector3.new(0, 6.5, 0), Vector3.new(0, 0, 1)\nlocal floorTop = 0 + r\nlocal function at(o, y) return Vector3.new(glass.X, y, glass.Z) + normal * o end\nlocal function route(lowTv)\n\tlocal poses = { frame(at(-depth, glass.Y), normal, UP), frame(at(r * 0.6, glass.Y), normal, UP) }\n\tif not lowTv then\n\t\tlocal inset = 1.6\n\t\tlocal clearOffset = r + 0.3\n\t\tlocal wall = clearOffset\n\t\tlocal down = (normal - UP).Unit\n\t\tlocal tilt = (normal + UP).Unit\n\t\ttable.insert(poses, frame(at(clearOffset * 0.8, glass.Y - 0.5), down, tilt))\n\t\ttable.insert(poses, frame(at(clearOffset, glass.Y - 1.8), -UP, normal))\n\t\ttable.insert(poses, frame(at(wall, floorTop + inset), -UP, normal))\n\t\ttable.insert(poses, frame(at(wall + inset * 0.7, floorTop + inset * 0.3), down, tilt))\n\tend\n\ttable.insert(poses, frame(Vector3.new(glass.X, floorTop, glass.Z) + normal * 8, normal, UP))\n\treturn poses\nend\nlocal function keysFor(poses)\n\tlocal keys = { { cframe = poses[1], time = 0 }, { cframe = poses[1], time = hold } }\n\tlocal t = hold\n\tfor i = 2, #poses do\n\t\tlocal d = (poses[i].Position - poses[i - 1].Position).Magnitude\n\t\tlocal _, a = (poses[i - 1].Rotation:Inverse() * poses[i].Rotation):ToAxisAngle()\n\t\tlocal span = math.max(d / speed, math.abs(a) / turn, 0.05)\n\t\tif i == #poses or i == 2 then span *= ease end\n\t\tt += span\n\t\ttable.insert(keys, { cframe = poses[i], time = t })\n\tend\n\treturn keys\nend\nlocal out = {}\nfor _, lowTv in { true, false } do\n\tglass = if lowTv then Vector3.new(0, 5, 0) else Vector3.new(0, 12, 0)\n\tlocal keys = keysFor(route(lowTv))\n\tlocal dur = MonsterPath.duration(keys)\n\ttable.insert(out, (if lowTv
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:39:52 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"LOW duration 4.96\n0.0:v0.0/face-0.2 0.1:v0.0/face-0.2 0.2:v0.0/face-0.2 0.3:v0.0/face-0.2 0.4:v0.0/face-0.2 0.5:v0.0/face-0.2 0.6:v0.0/face-0.2 0.7:v0.3/face-0.2 0.8:v1.0/face-0.2 0.9:v1.6/face-0.2 1.0:v2.2/face-0.1 1.1:v2.7/face-0.1 1.2:v3.2/face-0.1 1.3:v3.7/face-0.0 1.4:v4.2/face0.1 1.5:v4.6/face0.1 1.6:v5.0/face0.3 1.7:v5.3/face0.4 1.8:v5.7/face0.6 1.9:v5.9/face0.8 2.0:v6.2/face1.2 2.1:v6.4/face1.6 2.2:v6.6/face2.1 2.3:v6.8/face2.7 2.4:v6.9/face3.4 2.5:v7.0/face4.1 2.6:v7.1/face4.8 2.7:v7.1/face5.5 2.8:v7.1/face6.2 2.9:v7.1/face6.9 3.0:v7.0/face7.6 3.1:v6.9/face8.3 3.2:v6.8/face9.0 3.3:v6.6/face9.7 3.4:v6.4/face10.3 3.5:v6.2/face10.9 3.6:v6.0/face11.5 3.7:v5.7/face12.1 3.8:v5.4/face12.6 3.9:v5.9/face13.2 4.0:v6.5/face13.8 4.1:v6.9/face14.5 4.2:v7.1/face15.2 4.3:v7.0/face15.9 4.4:v6.8/face16.5 4.5:v6.3/face17.1 4.6:v5.5/face17.6 4.7:v4.5/face18.0 4.8:v3.3/face18.4 4.9:v1.9/face18.5\nHIGH duration 6.07\n0.0:v0.0/face-0.2 0.1:v0.0/face-0.2 0.2:v0.0/face-0.2 0.3:v0.0/f
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:40:00 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:40:00 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:40:07 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:um7-o4e",
+  "code": "local MonsterPath = require(game.ReplicatedStorage.Shared.Modules.MonsterPath)\nlocal UP = Vector3.yAxis\nlocal function frame(p, look, up) return CFrame.lookAt(p, p + look, up) end\nlocal r, depth, speed, turn, ease, leadIn = 3.2, 24, 11, 2.4, 1.5, 0.25\nlocal glass, normal = Vector3.new(0, 5, 0), Vector3.new(0, 0, 1)\nlocal floorTop = r\nlocal function at(o, y) return Vector3.new(glass.X, y, glass.Z) + normal * o end\nlocal stand = frame(Vector3.new(0, floorTop, 0) + normal * 8, -normal, UP)\nlocal push = frame(at(r * 0.6, glass.Y), -normal, UP)\nlocal inside = frame(at(-depth, glass.Y), -normal, UP)\nlocal out = {}\nfor _, case in { { name = \"head-on\", from = Vector3.new(0, floorTop, 13), vel = Vector3.new(0, 0, -15) }, { name = \"side\", from = Vector3.new(5, floorTop, 11), vel = Vector3.new(-12, 0, -9) } } do\n\tlocal current = CFrame.lookAt(case.from, case.from + case.vel)\n\tlocal poses = { current, stand, push, inside }\n\tlocal keys = { { cframe = current - case.vel * leadIn, time = 0 }, { cframe = current, time = leadIn } }\n\tlocal t = leadIn\n\tfor i = 2, #poses do\n\t\tlocal d = (poses[i].Position - poses[i - 1].Position).Magnitude\n\t\tlocal _, a = (poses[i - 1].Rotation:Inverse() * poses[i].Rotation):ToAxisAngle()\n\t\tlocal span = math.max(d / speed, math.abs(a) / turn, 0.05)\n\t\tif i == #poses then span *= ease end\n\t\tt += span\n\t\ttable.insert(keys, { cframe = poses[i], time = t })\n\tend\n\tlocal dur = MonsterPath.duration(keys)\n\tlocal line = { case.name .. string.format(\" dur %.2f\", dur - leadIn) }\n\tlocal last = MonsterPath.evaluate(keys, leadIn - 0.1).Position\n\tlocal tt = leadIn\n\twhile tt <= dur + 0.001 do\n\t\tlocal cf = MonsterPath.evaluate(keys, tt)\n\t\tlocal v = (cf.Position - last).Magnitude / 0.1\n\t\tlast = cf.Position\n\t\tlocal head = (cf.Position + cf.LookVector * 8.06 - glass):Dot(normal)\n\t\tlocal pelvis = (cf.Position - cf.LookVector * 15.7 - glass):Dot(normal)\n\t\
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:40:07 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"head-on dur 4.57 0.0:v17.7/h4.9/p28.7 0.1:v11.9/h3.7/p27.5 0.2:v11.1/h2.6/p26.4 0.3:v10.7/h1.6/p25.3 0.4:v10.5/h0.5/p24.3 0.5:v10.9/h-0.6/p23.2 0.6:v11.7/h-1.7/p22.1 0.7:v12.1/h-2.8/p20.9 0.8:v11.9/h-3.9/p19.8 0.9:v10.9/h-5.0/p18.8 1.0:v9.3/h-5.9/p17.9 1.1:v8.0/h-6.7/p17.1 1.2:v8.2/h-7.5/p16.3 1.3:v8.5/h-8.4/p15.4 1.4:v8.8/h-9.2/p14.5 1.5:v9.0/h-10.1/p13.6 1.6:v9.2/h-11.1/p12.7 1.7:v9.4/h-12.0/p11.8 1.8:v9.5/h-13.0/p10.8 1.9:v9.7/h-13.9/p9.8 2.0:v9.7/h-14.9/p8.9 2.1:v9.8/h-15.9/p7.9 2.2:v9.8/h-16.8/p6.9 2.3:v9.8/h-17.8/p5.9 2.4:v9.7/h-18.8/p5.0 2.5:v9.6/h-19.8/p4.0 2.6:v9.5/h-20.7/p3.1 2.7:v9.3/h-21.6/p2.1 2.8:v9.2/h-22.6/p1.2 2.9:v8.9/h-23.4/p0.3 3.0:v8.7/h-24.3/p-0.6 3.1:v8.4/h-25.2/p-1.4 3.2:v8.1/h-26.0/p-2.2 3.3:v7.7/h-26.7/p-3.0 3.4:v7.3/h-27.5/p-3.7 3.5:v6.9/h-28.2/p-4.4 3.6:v6.5/h-28.8/p-5.0 3.7:v6.0/h-29.4/p-5.6 3.8:v5.5/h-30.0/p-6.2 3.9:v4.9/h-30.4/p-6.7 4.0:v4.3/h-30.9/p-7.1 4.1:v3.7/h-31.2/p-7.5 4.2:v3.1/h-31.5/p-7.8 4.3:v2.4/h-31.8/p-8.0 4.4:v1.7/h-32.0/p-8.
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:40:14 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:40:14 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:40:14 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "wait",
+  "instance_id": "instance:um7-o4e",
+  "purpose": "Monster TV emerge/enter motion playtest",
+  "ttl_s": 600,
+  "wait_s": 180
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:43:15 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"since_ms":1347402,"kind":"playtest","mcp":true},"waiting":1,"message":"A playtest an unnamed lumen session started is running, for 22m.","waited_s":180}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:43:18 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:43:18 PM</sup>
+
+While that playtest sits idle, I'll update the project docs (CLAUDE.md and AGENTS.md) to describe the new TV motion.
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:43:20 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\nimport io,re\nfor p in [\"CLAUDE.md\",\"AGENTS.md\"]:\n    s = io.open(p, encoding=\"utf-8\", newline=\"\").read()\n    for pat in [r\"The way out is paced \\(`routeOut`\\).*?going back in runs the same poses in reverse\\.\", r\"During `Emerging`/`Entering` \\(and while `Lurking` or catching at a TV\\) the bones behind the glass are squeezed onto it, and while the shoulders are near the glass the hands reach for the edges of the screen's frame and hold them \\(`Warp.Grip`\\) instead of the floor; the breach effects are timed to the moment the head, not the chest, crosses the glass\\.\"]:\n        m = re.search(pat, s, re.S)\n        print(p, bool(m), (m.group(0)[:200] if m else \"\"))\nEOF",
+  "description": "Locate monster TV motion sentences in docs"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:43:21 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+CLAUDE.md True The way out is paced (`routeOut`): from `Tv.Depth` behind the glass it comes up to `Tv.ReachDepth` at `Speeds.EmergeReach`, where its hands are through and hold the screen's frame for `Tv.ReachHold`, 
+CLAUDE.md True During `Emerging`/`Entering` (and while `Lurking` or catching at a TV) the bones behind the glass are squeezed onto it, and while the shoulders are near the glass the hands reach for the edges of the 
+AGENTS.md True The way out is paced (`routeOut`): from `Tv.Depth` behind the glass it comes up to `Tv.ReachDepth` at `Speeds.EmergeReach`, where its hands are through and hold the screen's frame for `Tv.ReachHold`, 
+AGENTS.md True During `Emerging`/`Entering` (and while `Lurking` or catching at a TV) the bones behind the glass are squeezed onto it, and while the shoulders are near the glass the hands reach for the edges of the
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:43:31 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "python - <<'EOF'\nimport io,re\nnew1 = (\"The way through the screen is one continuous move (`routeOut`, timed by `flowKeys`): it comes head first from `Tv.Depth` behind the glass, through it, and over the lip of a raised screen at a steady `Speeds.Emerge`, with no holds, turning no faster than `Speeds.WarpTurn` and easing in and out over the first and last legs (`Tv.Ease`). \"\n        \"Going back in runs the same poses in reverse, head first, at `Speeds.Enter` down to `Tv.EnterDepth` (deep enough that the tail is inside before it hides); when it was walking, the path starts `Tv.LeadIn` seconds early from a point behind it along its velocity, so it keeps its speed into the dive instead of stopping at the screen.\")\nnew2 = (\"During `Emerging`/`Entering` (and while `Lurking` or catching at a TV) the bones behind the glass sink into the wall instead of showing: each is pushed back to `Warp.SinkDepth * (1 - e^(depth / SinkDepth))` behind the glass (it moves at full speed as it crosses and never goes deeper than `SinkDepth`, so nothing comes out the back of the 8-stud walls) and drawn toward the screen's centre over `CollapseDepth`, so the head visibly goes in or comes out first and the body follows. \"\n        \"While the shoulders are near the glass the hands reach for the edges of the screen's frame and hold them (`Warp.Grip`) instead of the floor; for emerging and entering that starts only once the shoulders are within `FlowReach` of the glass, after the head is through. \"\n        \"The breach effects are timed to the moment a point `Warp.BreachLead` ahead of the head bone crosses the glass, which is when the face breaks through.\")\nfor p in [\"CLAUDE.md\",\"AGENTS.md\"]:\n    s = io.open(p, encoding=\"utf-8\", newline=\"\").read()\n    s, n1 = re.subn(r\"The way out is paced \\(`routeOut`\\).*?going back in runs the same poses in reverse\\.\", lambda m: new1, s, flags=re.S)\n    s, n2 = re.subn(r\"During `Emerging`/`Entering` \\(and while `Lu
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:43:32 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+CLAUDE.md 1 1
+AGENTS.md 1 1
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+ AGENTS.md | 4 ++--
+ CLAUDE.md | 4 ++--
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:43:35 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "wait",
+  "instance_id": "instance:um7-o4e",
+  "purpose": "Monster TV emerge/enter motion playtest",
+  "ttl_s": 600,
+  "wait_s": 120
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:45:35 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"acquired":false,"busy":{"since_ms":1488162,"kind":"playtest","mcp":true},"waiting":1,"message":"A playtest an unnamed lumen session started is running, for 25m.","waited_s":120}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:45:38 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:45:40 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "& \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json --output sourcemap.json; git diff --check -- src/game/server/Systems/MonsterSystem.luau src/game/client/Controllers/MonsterController.luau src/shared/Modules/Config.luau CLAUDE.md AGENTS.md; git status --short",
+  "description": "Regenerate sourcemap, check whitespace, show status"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:45:41 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__verify_sync</code></summary>
+
+```json
+{
+  "instance_id": "instance:um7-o4e",
+  "paths": [
+    "src/game/server/Systems/MonsterSystem.luau",
+    "src/game/client/Controllers/MonsterController.luau",
+    "src/shared/Modules/Config.luau"
+  ],
+  "peers": "edit"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:45:42 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+Created sourcemap at sourcemap.json
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+ M .cc-history/2026-12-13_183313_You-know-the-sidewalk-in-the-intro-place_4f4a76d1.md
+ M .cc-history/2026-12-13_191357_When-he-goes-and-comes-out-of-Tv's-his-h_7a2e5961.md
+ M AGENTS.md
+ M CLAUDE.md
+ M assets/lobby-culdesac/README.md
+ M assets/lobby-culdesac/culdesac-v1.luau
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:45:42 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"all_in_sync":true,"next_playtest":"current","sourcemap":{"origin":"file","path":"c:\\Users\\donte\\Documents\\BehindTheWalls\\sourcemap.json","age_s":0,"scripts":84},"checked":3,"peers":{"edit":{"in_sync":3,"stale":0,"missing_in_studio":0}},"staging":{"rojo":"connected","project":"BehindTheWalls","refreshed_s":748,"loader":"ok","overlay":{"replace":4,"remove":0,"add":0},"staged_changes":4,"deployed":0,"staged":3,"missing":0,"deleted":0},"hint":"3 scripts are staged, so the next playtest runs them through Rojo Team Create's loader without a Deploy, while edit Source keeps the deployed code."}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:45:45 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:45:45 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git log --oneline -5 && git branch --show-current && git show --stat HEAD | head -30",
+  "description": "See recent commits and what they include"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 7:45:46 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+4778e1a fIXES
+d43700a Fixes
+b13ff58 Finalized
+1166f10 MoreAdditions
+bf30f27 Tweaks
+feature/signal-corridor-prototype
+commit 4778e1a0e73668cd1f83f05215871ab3d4317446
+Author: Zenokei <32240375+ZenokeiRBLX@users.noreply.github.com>
+Date:   Sun Dec 13 19:36:32 2026 -0500
+
+    fIXES
+
+ ...now-the-sidewalk-in-the-intro-place_4f4a76d1.md | 9157 +++++++++++++++++++-
+ ...he-goes-and-comes-out-of-Tv's-his-h_7a2e5961.md | 4553 ++++++++++
+ AGENTS.md                                          |    1 +
+ CLAUDE.md                                          |    1 +
+ assets/lobby-culdesac/README.md                    |   41 +
+ assets/lobby-culdesac/culdesac-v1.luau             | 1173 +++
+ src/game/client/Controllers/MonsterController.luau |   15 +-
+ src/game/server/Systems/MonsterSystem.luau         |   84 +-
+ src/server/Systems/PartySystem.luau                |    8 +-
+ src/shared/Modules/Config.luau                     |   20 +-
+ 10 files changed, 15005 insertions(+), 48 deletions(-)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:46:02 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 7:46:05 PM</sup>
+
+I've rewritten how the monster goes through TVs, but I haven't watched the new version in a playtest yet. The lobby change is done in Studio.
+
+**Monster: what was wrong**
+- **Choppy:** I measured a real exit from a TV. It sat still for 0.6 s, crept forward, stopped dead for 0.35 s, burst out at 25 studs/s, slowed to a 4 studs/s crawl, sped up to 14, then stopped. That's what you were seeing.
+- **Head not first:** any part of the body behind the screen was pressed flat onto the glass. So the whole body showed as a lump stuck to the screen. Going in, the head got squashed against the glass while the body piled up behind it, instead of disappearing into the TV.
+
+**What changed**
+- **One smooth move:** coming out and going in are each one continuous motion at a steady speed, with an eased start and stop and no pauses or bursts. If it was walking up to the TV, it keeps that speed into the dive.
+- **Head first:** parts behind the screen now sink into the wall and vanish. So the head goes in first and the body follows it. Coming out, the face pushes through first and comes out over about a second, then the body slides out after it.
+- **Hands:** they now grab the TV frame only after the head is through.
+
+I checked the motion numerically with the same path maths the game uses:
+- **Coming out:** speed builds smoothly from 0 to about 7 studs/s. On a raised screen it slows to about 3 going over the edge, but never stops.
+- **Going in:** it carries its walking speed into the screen (about 15 easing to 10 studs/s), and the tail ends up fully inside.
+
+The settings to tweak are in `Config.Monsters.Types.BoiledOne`: `Speeds.Emerge` (8) and `Speeds.Enter` (11) for speed, and `Warp.SinkDepth` (3) for how far parts sink into the wall. Your "fIXES" commit already includes these code changes. My updates to CLAUDE.md and AGENTS.md describing the new motion aren't committed yet.
+
+**Why it isn't tested live:** another session started a playtest in the game Studio about 25 minutes ago and has left it idle. It started before my edits, so it's running the old code. I've been waiting for it to finish instead of stopping someone else's test.
+
+**Lobby pads**
+- I removed the tape on both spans next to the front post, so the front is open to walk in. Walking into the invisible edge already puts players inside the pad.
+- The glow inside each hole is now white: the floor, both lights, the light beam and the floating particles.
+- I made the same changes in the `assets/lobby-culdesac/culdesac-v1.luau` recipe so a rebuild keeps them. The other session working on the lobby has since built on that and moved the "DO NOT GO NEAR" sign to a side post, so the opening is clear.
+- Save or publish the lobby place for the change to stick.
+
+Want me to stop that other session's idle playtest in the game Studio, so I can start a fresh one and watch the monster go in and out of a TV?
 
 
 ---
