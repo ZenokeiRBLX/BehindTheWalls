@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mo
 local HammerSystem = require(script.Parent:WaitForChild("HammerSystem"))
 local MapSystem = require(script.Parent:WaitForChild("MapSystem"))
 local MatchSystem = require(script.Parent:WaitForChild("MatchSystem"))
+local PlayerCollisionSystem = require(script.Parent.Parent:WaitForChild("PlayerCollisionSystem"))
 
 local QuestSystem = {}
 
@@ -535,6 +536,7 @@ local function registerGroup()
 	end
 	PhysicsService:CollisionGroupSetCollidable(name, DEFAULT_GROUP, false)
 	PhysicsService:CollisionGroupSetCollidable(name, name, false)
+	PhysicsService:CollisionGroupSetCollidable(name, PlayerCollisionSystem.register(), false)
 end
 
 local function claim(exit: Exit, instance: Instance)
@@ -542,7 +544,7 @@ local function claim(exit: Exit, instance: Instance)
 		return
 	end
 	local group = Config.IntroHole.CollisionGroup
-	exit.groups[instance] = if instance.CollisionGroup == group then DEFAULT_GROUP else instance.CollisionGroup
+	exit.groups[instance] = if instance.CollisionGroup == group or instance.CollisionGroup == DEFAULT_GROUP then Config.Collision.PlayerGroup else instance.CollisionGroup
 	instance.CollisionGroup = group
 end
 

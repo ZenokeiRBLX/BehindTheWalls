@@ -19,9 +19,7 @@ local MAP_NAME = "SignalMaze"
 local TV_FOLDER = "EmbeddedTVs"
 local ROOM_TAG = "Saferoom"
 local SCREEN_TAG = "SaferoomScreen"
-local DOOR_TAG = "SaferoomDoor"
 local EXIT_TAG = "SaferoomExit"
-local MONSTER_TV_TAG = "MonsterTV"
 local FLESH_TAG = "SignalMazeFlesh"
 local MESH_IDS = { Couch = "111795435085743", LampBase = "106104575677279", LampShade = "126731074013055" }
 local FLESH_VARIANT = "Flesh_WetFolds_V9"
@@ -101,18 +99,6 @@ local ROOM_LIGHT = {
 	Range = 45,
 	Color = Color3.fromRGB(255, 196, 182),
 	Drop = 3.5,
-}
-
-local DOORS = {
-	Count = 2,
-	MaxGlassBottom = 3.2,
-	StandOff = 3.5,
-	Probe = 6,
-	ProbeHeight = 2.5,
-	Clearance = 1.3,
-	MinEntryDistance = 70,
-	MinStoveDistance = 50,
-	Jitter = 18,
 }
 
 type BoneSpec = { name: string, position: Vector3, sigma: number }
@@ -1600,146 +1586,6 @@ local function mapModel(): Model?
 	return if map and map:IsA("Model") then map else nil
 end
 
-local function collisionBoxes(map: Model): { BasePart }
-	local list = {}
-	local collision = map:FindFirstChild("Collision")
-	if collision then
-		for _, part in collision:GetDescendants() do
-			if part:IsA("BasePart") then
-				table.insert(list, part)
-			end
-		end
-	end
-	return list
-end
-
-local function blocked(boxes: { BasePart }, point: Vector3, margin: number): boolean
-	for _, part in boxes do
-		local p = part.CFrame:PointToObjectSpace(point)
-		local half = part.Size / 2
-		if math.abs(p.X) <= half.X + margin and math.abs(p.Y) <= half.Y + margin and math.abs(p.Z) <= half.Z + margin then
-			return true
-		end
-	end
-	return false
-end
-
-local function chooseDoors(map: Model): { Model }
-	local folder = map:FindFirstChild(TV_FOLDER)
-	assert(folder, "the map has no " .. TV_FOLDER)
-	local floorTop = 0
-	local floorModel = map:FindFirstChild("Floor")
-	if floorModel then
-		for _, part in floorModel:GetDescendants() do
-			if part:IsA("BasePart") then
-				floorTop = math.max(floorTop, part.Position.Y + part.Size.Y / 2)
-			end
-		end
-	end
-	local entry = map:FindFirstChild("LevelEntry", true)
-	local entryPosition = if entry and entry:IsA("BasePart") then entry.Position else map:GetPivot().Position
-	local pot = map:FindFirstChild("Pot_For_Flesh_World")
-	local potPosition = if pot and pot:IsA("Model") then pot:GetPivot().Position else nil
-	local boxes = collisionBoxes(map)
-	local candidates = {}
-	for _, tv in folder:GetChildren() do
-		if not tv:IsA("Model") or not CollectionService:HasTag(tv, MONSTER_TV_TAG) then
-			continue
-		end
-		local glass = tv:FindFirstChild("BroadcastGlass")
-		if not glass or not glass:IsA("BasePart") or math.abs(glass.CFrame.LookVector.Y) > 0.3 then
-			continue
-		end
-		if glass.Position.Y - glass.Size.Y / 2 - floorTop > DOORS.MaxGlassBottom then
-			continue
-		end
-		local look = flat(glass.CFrame.LookVector)
-		local standXZ = glass.Position + look * DOORS.StandOff
-		local stand = Vector3.new(standXZ.X, floorTop + DOORS.ProbeHeight, standXZ.Z)
-		local probe = Vector3.new(glass.Position.X, floorTop + DOORS.ProbeHeight, glass.Position.Z) + look * DOORS.Probe
-		if blocked(boxes, stand, DOORS.Clearance) or blocked(boxes, probe, DOORS.Clearance) then
-			continue
-		end
-		if (stand - entryPosition).Magnitude < DOORS.MinEntryDistance then
-			continue
-		end
-		if potPosition and (stand - potPosition).Magnitude < DOORS.MinStoveDistance then
-			continue
-		end
-		table.insert(candidates, { tv = tv, position = stand })
-	end
-	table.sort(candidates, function(a, b)
-		return a.tv.Name < b.tv.Name
-	end)
-	local rng = Random.new(SEED + 6)
-	local anchors = { entryPosition }
-	local chosen = {}
-	for _ = 1, DOORS.Count do
-		local best, bestScore = nil, -math.huge
-		for _, candidate in candidates do
-			if table.find(chosen, candidate.tv) then
-				continue
-			end
-			local nearest = math.huge
-			for _, anchor in anchors do
-				nearest = math.min(nearest, (candidate.position - anchor).Magnitude)
-			end
-			local score = nearest + rng:NextNumber(0, DOORS.Jitter)
-			if score > bestScore then
-				best, bestScore = candidate, score
-			end
-		end
-		if not best then
-			break
-		end
-		table.insert(chosen, best.tv)
-		table.insert(anchors, best.position)
-	end
-	return chosen
-end
-
-local function convertDoors(map: Model): { string }
-	local existing = map:FindFirstChild(DOORS_NAME)
-	if existing then
-		local names = {}
-		for _, tv in existing:GetChildren() do
-			table.insert(names, tv.Name)
-		end
-		return names
-	end
-	local doors = chooseDoors(map)
-	local backup = ServerStorage:FindFirstChild(DOOR_BACKUP_NAME)
-	if not backup then
-		backup = Instance.new("Folder")
-		backup.Name = DOOR_BACKUP_NAME
-		backup.Parent = ServerStorage
-	end
-	local folder = Instance.new("Model")
-	folder.Name = DOORS_NAME
-	folder.Parent = map
-	local names = {}
-	for index, tv in doors do
-		local copy = tv:Clone()
-		copy.Parent = backup
-		CollectionService:RemoveTag(tv, MONSTER_TV_TAG)
-		CollectionService:AddTag(tv, DOOR_TAG)
-		CollectionService:AddTag(tv, SCREEN_TAG)
-		tv:SetAttribute("SaferoomDoor", index)
-		local glass = tv:FindFirstChild("BroadcastGlass") :: BasePart
-		whiteScreen(glass)
-		local spawn = glass:FindFirstChild("MonsterSpawn")
-		if spawn then
-			spawn:Destroy()
-		end
-		local audio = Instance.new("Attachment")
-		audio.Name = "ScreenAudio"
-		audio.Parent = glass
-		tv.Parent = folder
-		table.insert(names, tv.Name)
-	end
-	return names
-end
-
 local function revertDoors(): number
 	local map = mapModel()
 	local backup = ServerStorage:FindFirstChild(DOOR_BACKUP_NAME)
@@ -1846,15 +1692,6 @@ return function(mode: "plan" | "preview" | "upload" | "apply" | "revert", option
 			local room = measure(model, fleshSurface())
 			report.room = { floorY = room.floorY, ceilingY = room.ceilingY, right = room.right, left = room.left, back = room.back, front = room.front }
 		end
-		local map = mapModel()
-		if map then
-			local names = {}
-			for _, tv in chooseDoors(map) do
-				local glass = tv:FindFirstChild("BroadcastGlass") :: BasePart
-				table.insert(names, ("%s at %s"):format(tv.Name, tostring(glass.Position)))
-			end
-			report.doors = names
-		end
 		return HttpService:JSONEncode(report)
 	end
 	if mode == "revert" then
@@ -1910,11 +1747,6 @@ return function(mode: "plan" | "preview" | "upload" | "apply" | "revert", option
 		backup.Parent = ServerStorage
 	end
 	furnish(source, report)
-	local map = mapModel()
-	if map then
-		report.doors = convertDoors(map)
-	else
-		report.doors = "ServerStorage.Maps.SignalMaze not found"
-	end
+	report.doors = revertDoors()
 	return HttpService:JSONEncode(report)
 end

@@ -12,6 +12,7 @@ local function lobbySystems(): { System }
 	return {
 		DataSystem,
 		require(Systems:WaitForChild("SettingsSystem")),
+		require(Systems:WaitForChild("PlayerCollisionSystem")),
 		require(Systems:WaitForChild("SpawnSystem")),
 		require(Systems:WaitForChild("PartySystem")),
 	}
@@ -22,17 +23,18 @@ local function gameSystems(): { System }
 	return {
 		DataSystem,
 		require(Systems:WaitForChild("SettingsSystem")),
+		require(Systems:WaitForChild("PlayerCollisionSystem")),
 		require(Game:WaitForChild("MatchSystem")),
 		require(Game:WaitForChild("LivesSystem")),
 		require(Game:WaitForChild("GameSpawnSystem")),
 		require(Game:WaitForChild("FlashlightSystem")),
 		require(Game:WaitForChild("StanceSystem")),
 		require(Game:WaitForChild("MapSystem")),
+		require(Game:WaitForChild("SaferoomSystem")),
 		require(Game:WaitForChild("IntroHoleSystem")),
 		require(Game:WaitForChild("MonsterSystem")),
 		require(Game:WaitForChild("HammerSystem")),
 		require(Game:WaitForChild("QuestSystem")),
-		require(Game:WaitForChild("SaferoomSystem")),
 		require(Game:WaitForChild("DiscoverySystem")),
 	}
 end

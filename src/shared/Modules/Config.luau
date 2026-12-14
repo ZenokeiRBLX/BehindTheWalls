@@ -10,6 +10,11 @@ Config.Gravity = 196.2
 
 Config.Places = PlaceIds
 
+Config.Collision = {
+	PlayerGroup = "Players",
+	PlayersCollide = false,
+}
+
 function Config.isGamePlace(): boolean
 	return game.PlaceId == PlaceIds.Game
 end
@@ -1679,6 +1684,41 @@ Config.Saferoom = {
 		StreamWait = 2.5,
 		OutSeconds = 1.1,
 		ConfirmSeconds = 5,
+	},
+	Doors = {
+		Count = 2,
+		TvFolder = "EmbeddedTVs",
+		ModelName = "SaferoomDoors",
+		FloorName = "Floor",
+		CollisionName = "Collision",
+		IndexAttribute = "SaferoomDoor",
+		SpawnName = "MonsterSpawn",
+		AudioName = "ScreenAudio",
+		SilhouetteName = "RedSilhouette",
+		MaxTilt = 0.3,
+		MaxGlassBottom = 3.2,
+		StandOff = 3.5,
+		Probe = 6,
+		ProbeHeight = 2.5,
+		Clearance = 1.3,
+		MinEntryDistance = 70,
+		MinStoveDistance = 50,
+		MinExitDistance = 30,
+		MinSpacing = 90,
+		Look = {
+			Background = Color3.fromRGB(238, 241, 248),
+			StaticImage = "rbxassetid://79102717337929",
+			StaticColor = Color3.fromRGB(255, 255, 255),
+			StaticTransparency = 0.35,
+			Brightness = 3,
+			PixelsPerStud = 60,
+			RollColor = Color3.fromRGB(255, 255, 255),
+			RollTransparency = 0.6,
+			LightColor = Color3.fromRGB(222, 232, 255),
+			LightBrightness = 1.4,
+			LightRange = 22,
+			LightAngle = 110,
+		},
 	},
 	Overlay = {
 		GuiName = "SaferoomStatic",

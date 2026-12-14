@@ -499,7 +499,7 @@ local function trackBodyPart(fall: Fall, instance: Instance, groupReady: boolean
 		return
 	end
 	local group = Config.IntroHole.CollisionGroup
-	fall.groups[instance] = if instance.CollisionGroup == group then DEFAULT_GROUP else instance.CollisionGroup
+	fall.groups[instance] = if instance.CollisionGroup == group or instance.CollisionGroup == DEFAULT_GROUP then Config.Collision.PlayerGroup else instance.CollisionGroup
 	instance.CollisionGroup = group
 end
 

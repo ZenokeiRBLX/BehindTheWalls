@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Config"))
 local MapSystem = require(script.Parent:WaitForChild("MapSystem"))
+local PlayerCollisionSystem = require(script.Parent.Parent:WaitForChild("PlayerCollisionSystem"))
 
 local IntroHoleSystem = {}
 
@@ -91,6 +92,7 @@ local function registerGroup()
 	end
 	PhysicsService:CollisionGroupSetCollidable(name, DEFAULT_GROUP, false)
 	PhysicsService:CollisionGroupSetCollidable(name, name, false)
+	PhysicsService:CollisionGroupSetCollidable(name, PlayerCollisionSystem.register(), false)
 end
 
 local function findDestination(): Instance?
@@ -160,7 +162,7 @@ local function moveToFallGroup(fall: Fall, instance: Instance)
 		return
 	end
 	local group = Config.IntroHole.CollisionGroup
-	fall.groups[instance] = if instance.CollisionGroup == group then DEFAULT_GROUP else instance.CollisionGroup
+	fall.groups[instance] = if instance.CollisionGroup == group or instance.CollisionGroup == DEFAULT_GROUP then Config.Collision.PlayerGroup else instance.CollisionGroup
 	instance.CollisionGroup = group
 end
 
