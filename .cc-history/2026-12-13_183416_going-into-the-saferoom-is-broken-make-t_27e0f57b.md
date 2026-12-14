@@ -6,8 +6,8 @@
 | **Session ID** | `27e0f57b-8447-40dc-a076-648187608fa5` |
 | **Working Dir** | `c:\Users\donte\Documents\BehindTheWalls` |
 | **Started** | 12/13/2026, 6:34:16 PM |
-| **Last Updated** | 12/13/2026, 8:10:05 PM |
-| **Messages** | 281 |
+| **Last Updated** | 12/13/2026, 8:11:33 PM |
+| **Messages** | 307 |
 
 ---
 
@@ -4184,6 +4184,342 @@ No saferoom warnings or errors in the playtest logs. Checking the player's curre
 ```
 
 </details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:19 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:19 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:28 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:um7-o4e",
+  "code": "local CS = game:GetService(\"CollectionService\")\nlocal Config = require(game.ReplicatedStorage.Shared.Modules.Config)\nlocal D = Config.Saferoom.Doors\nlocal map = game.ServerStorage.Maps.SignalMaze\nlocal floorTop = -math.huge\nfor _, p in map.Floor:GetDescendants() do if p:IsA(\"BasePart\") then floorTop = math.max(floorTop, p.Position.Y + p.Size.Y / 2) end end\nlocal boxes = {}\nfor _, p in map.Collision:GetDescendants() do if p:IsA(\"BasePart\") then table.insert(boxes, p) end end\nlocal entry = map:FindFirstChild(\"LevelEntry\", true).Position\nlocal stoves, exits = {}, {}\nfor _, t in CS:GetTagged(\"FleshPot\") do if t:IsDescendantOf(map) then table.insert(stoves, t:GetPivot().Position) end end\nfor _, t in CS:GetTagged(\"ExitHole\") do if t:IsDescendantOf(map) then table.insert(exits, t:GetPivot().Position) end end\nlocal function inside(pt)\n  for _, part in boxes do\n    local p = part.CFrame:PointToObjectSpace(pt); local h = part.Size / 2\n    if math.abs(p.X) <= h.X + D.Clearance and math.abs(p.Y) <= h.Y + D.Clearance and math.abs(p.Z) <= h.Z + D.Clearance then return true end\n  end\n  return false\nend\nlocal function near(list, pos, dist)\n  for _, q in list do if (Vector3.new(q.X, pos.Y, q.Z) - pos).Magnitude < dist then return true end end\n  return false\nend\nlocal cands = {}\nfor _, tv in map.EmbeddedTVs:GetChildren() do\n  if tv:IsA(\"Model\") and CS:HasTag(tv, \"MonsterTV\") then\n    local g = tv:FindFirstChild(\"BroadcastGlass\")\n    if g and math.abs(g.CFrame.LookVector.Y) <= D.MaxTilt and g.Position.Y - g.Size.Y / 2 - floorTop <= D.MaxGlassBottom then\n      local look = Vector3.new(g.CFrame.LookVector.X, 0, g.CFrame.LookVector.Z).Unit\n      local sx = g.Position + look * D.StandOff\n      local stand = Vector3.new(sx.X, floorTop + D.ProbeHeight, sx.Z)\n      local probe = Vector3.new(g.Position.X, floorTop + D.ProbeHeight, g.Position.Z) + look * D.Probe\n      if not inside(stand) and no
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 8:10:28 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"error":"user_code:28: attempt to index nil with 'MaxTilt'"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:33 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:33 PM</sup>
+
+Edit mode still holds the previously deployed `Config` (my changes are only staged for playtests), so I'm passing the same values in directly:
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:42 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__execute_luau</code></summary>
+
+```json
+{
+  "instance_id": "instance:um7-o4e",
+  "code": "local CS = game:GetService(\"CollectionService\")\nlocal D = { Count = 2, MaxTilt = 0.3, MaxGlassBottom = 3.2, StandOff = 3.5, Probe = 6, ProbeHeight = 2.5, Clearance = 1.3, MinEntryDistance = 70, MinStoveDistance = 50, MinExitDistance = 30, MinSpacing = 90 }\nlocal map = game.ServerStorage.Maps.SignalMaze\nlocal floorTop = -math.huge\nfor _, p in map.Floor:GetDescendants() do if p:IsA(\"BasePart\") then floorTop = math.max(floorTop, p.Position.Y + p.Size.Y / 2) end end\nlocal boxes = {}\nfor _, p in map.Collision:GetDescendants() do if p:IsA(\"BasePart\") then table.insert(boxes, p) end end\nlocal entry = map:FindFirstChild(\"LevelEntry\", true).Position\nlocal stoves, exits = {}, {}\nfor _, t in CS:GetTagged(\"FleshPot\") do if t:IsDescendantOf(map) then table.insert(stoves, t:GetPivot().Position) end end\nfor _, t in CS:GetTagged(\"ExitHole\") do if t:IsDescendantOf(map) then table.insert(exits, t:GetPivot().Position) end end\nlocal function inside(pt)\n  for _, part in boxes do\n    local p = part.CFrame:PointToObjectSpace(pt); local h = part.Size / 2\n    if math.abs(p.X) <= h.X + D.Clearance and math.abs(p.Y) <= h.Y + D.Clearance and math.abs(p.Z) <= h.Z + D.Clearance then return true end\n  end\n  return false\nend\nlocal function near(list, pos, dist)\n  for _, q in list do if (Vector3.new(q.X, pos.Y, q.Z) - pos).Magnitude < dist then return true end end\n  return false\nend\nlocal cands = {}\nfor _, tv in map.EmbeddedTVs:GetChildren() do\n  if tv:IsA(\"Model\") and CS:HasTag(tv, \"MonsterTV\") then\n    local g = tv:FindFirstChild(\"BroadcastGlass\")\n    if g and math.abs(g.CFrame.LookVector.Y) <= D.MaxTilt and g.Position.Y - g.Size.Y / 2 - floorTop <= D.MaxGlassBottom then\n      local look = Vector3.new(g.CFrame.LookVector.X, 0, g.CFrame.LookVector.Z).Unit\n      local sx = g.Position + look * D.StandOff\n      local stand = Vector3.new(sx.X, floorTop + D.ProbeHeight, sx.Z)\n      local probe = Vector3.ne
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 8:10:42 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"returnValue":"candidates 193 stoves 1 exits 1\nG336_V11_10 + G052_H3_6\nG147_H13_1 + G055_H4_0\nG049_H3_3 + G351_V13_5\nG301_V9_3 + G306_V9_8\nG353_V13_6 + G045_H3_1\nG236_V5_3 + G025_H1_10"}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:49 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:49 PM</sup>
+
+193 maze TVs qualify, and six simulated matches each picked a different pair. Releasing the Studio reservation; I'll leave the playtest running since you're in it:
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:49 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__studio_lease</code></summary>
+
+```json
+{
+  "action": "release",
+  "instance_id": "instance:um7-o4e"
+}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:50 PM</sup>
+
+<details>
+<summary>Tool: <code>mcp__lumen__load_modules</code></summary>
+
+```json
+{
+  "action": "clear",
+  "instance_id": "instance:um7-o4e",
+  "label": "SaferoomRebuild"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 8:10:50 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"released":true}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 8:10:50 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+{"peer":"edit","removed":true}
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:10:52 PM</sup>
+
+Now the docs. Updating CLAUDE.md, AGENTS.md, and the saferoom README to describe random doors:
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:11:08 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls\" && python - <<'EOF'\nimport io\npairs = [\n(\"`MapSystem` must start before `IntroHoleSystem`, `MonsterSystem`, `QuestSystem`, and `SaferoomSystem`, and `HammerSystem` before `QuestSystem`)\",\n \"`MapSystem` must start before `IntroHoleSystem`, `MonsterSystem`, `QuestSystem`, and `SaferoomSystem`, `SaferoomSystem` (started right after `MapSystem`) before `MonsterSystem`, `HammerSystem`, and `QuestSystem` so its doors never count as maze TVs, and `HammerSystem` before `QuestSystem`)\"),\n(\"The recipe tags the room `Saferoom` and its walls `SignalMazeFlesh`. It also turns two `EmbeddedTVs` of `ServerStorage.Maps.SignalMaze` into doors: they lose the `MonsterTV` tag (so the monster, quests, hammer, and flies ignore them), get the `SaferoomDoor` and `SaferoomScreen` tags and a white screen, and move into a `SaferoomDoors` model (the originals are kept in `ServerStorage.Saferoom_DoorBackup`).\",\n \"The recipe tags the room `Saferoom` and its walls `SignalMazeFlesh`. The doors are not stored in the map: every server, `SaferoomSystem` picks `Config.Saferoom.Doors.Count` random `MonsterTV` screens from the level's `EmbeddedTVs` (upright glass whose bottom is within `MaxGlassBottom` of the floor, a clear stand point `StandOff` out and probe point `Probe` out against the `Collision` boxes, at least `MinEntryDistance` from the entry, `MinStoveDistance` from the `FleshPot`, and `MinExitDistance` from the `ExitHole`, and `MinSpacing` apart when possible), and turns each into a door: it loses the `MonsterTV` tag (so the monster, quests, hammer, and flies ignore it), gets the `SaferoomDoor` and `SaferoomScreen` tags, the `SaferoomDoor` index attribute, a white screen (`Doors.Look`), and a `ScreenAudio` attachment, and moves into a `SaferoomDoors` model (out of `EmbeddedTVs`, so the hammer cannot hit it). The recipe's `apply` and `revert` put back any fixed doors an older version left in the map (from `ServerStorage.
+...(truncated)
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 8:11:08 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'CLAUDE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'assets/saferoom/README.md', LF will be replaced by CRLF the next time Git touches it
+ AGENTS.md                 |  4 ++--
+ CLAUDE.md                 |  4 ++--
+ assets/saferoom/README.md | 18 +++++++-----------
+ 3 files changed, 11 insertions(+), 15 deletions(-)
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:11:12 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:11:12 PM</sup>
+
+Final checks: the Rojo sourcemap, whitespace, the docs mirror, and the worktree:
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:11:15 PM</sup>
+
+<details>
+<summary>Tool: <code>PowerShell</code></summary>
+
+```json
+{
+  "command": "& \"$env:USERPROFILE\\.rokit\\tool-storage\\rojo-rbx\\rojo\\7.7.0\\rojo.exe\" sourcemap default.project.json | Out-Null; \"sourcemap exit $LASTEXITCODE\"; git diff --check -- src/game/server/Systems/SaferoomSystem.luau src/server/Systems/SystemRegistry.luau src/shared/Modules/Config.luau assets/saferoom CLAUDE.md AGENTS.md 2>$null; \"diff-check exit $LASTEXITCODE\"; $a = Get-Content CLAUDE.md | Select-Object -Skip 1; $b = Get-Content AGENTS.md | Select-Object -Skip 1; \"mirror identical: $((Compare-Object $a $b | Measure-Object).Count -eq 0)\"; git status --short",
+  "description": "Validate the tree, whitespace, doc mirror, and status"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 8:11:16 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+sourcemap exit 0
+diff-check exit 0
+mirror identical: True
+ M .cc-history/2026-12-13_183416_going-into-the-saferoom-is-broken-make-t_27e0f57b.md
+ M AGENTS.md
+ M CLAUDE.md
+ M assets/saferoom/README.md
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:11:18 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:11:20 PM</sup>
+
+<details>
+<summary>Tool: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"c:/Users/donte/Documents/BehindTheWalls\" && git log --oneline -3 && git log -1 --stat --format=\"%h %s %an\" | head -30 && git show HEAD:src/server/Systems/SystemRegistry.luau | grep -n \"SaferoomSystem\\|MapSystem\" && git show HEAD:src/game/server/Systems/SaferoomSystem.luau | grep -c \"convertDoors\"",
+  "description": "Check whether another session committed these changes"
+}
+```
+
+</details>
+
+
+---
+
+## User <sup>12/13/2026, 8:11:20 PM</sup>
+
+<details>
+<summary>Tool Result</summary>
+
+```
+5374ab0 Tweaks
+4cdb4f6 Done
+65049cf Tweaks
+5374ab0 Tweaks Zenokei
+
+ ...-into-the-saferoom-is-broken-make-t_27e0f57b.md | 2725 +++++++++++++++++++-
+ ...ou-make-it-so-players-cant-collide-_904bf1f3.md | 1412 ++++++++++
+ AGENTS.md                                          |    2 +-
+ CLAUDE.md                                          |    2 +-
+ assets/saferoom/saferoom-v1.luau                   |  170 +-
+ .../client/Controllers/IntroHoleController.luau    |    2 +-
+ src/game/server/Systems/IntroHoleSystem.luau       |    4 +-
+ src/game/server/Systems/QuestSystem.luau           |    4 +-
+ src/game/server/Systems/SaferoomSystem.luau        |  227 +-
+ src/server/Systems/PlayerCollisionSystem.luau      |   89 +
+ src/server/Systems/SystemRegistry.luau             |    4 +-
+ src/shared/Modules/Config.luau                     |   40 +
+ 12 files changed, 4498 insertions(+), 183 deletions(-)
+32:		require(Game:WaitForChild("MapSystem")),
+33:		require(Game:WaitForChild("SaferoomSystem")),
+2
+```
+
+</details>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:11:33 PM</sup>
+
+
+---
+
+## Assistant <sup>12/13/2026, 8:11:33 PM</sup>
+
+The saferoom works again in a playtest, and the doors are now picked at random each game.
+
+**Why it was still broken:** the furnished saferoom room had been deleted from the game place; only the bare backup in `ServerStorage` was left. With no room, the server never created the door prompts at all, so lowering the prompt couldn't fix it. I rebuilt the room in Studio with the saferoom recipe and re-ran the eyelids recipe, so the couch, lamp, exit TV, arrival spot and all 27 eyes with the new lids are back. These Studio edits are already in the shared Team Create place.
+
+**Random doors:** the two door TVs used to be fixed in the map. Now `SaferoomSystem` picks 2 at random from the maze TVs every server.
+- About 193 TVs qualify: low enough to use, with clear floor in front, and far from the entry, the stove and the exit hole. The two picks are kept far apart when possible. Six simulated games each got a different pair.
+- The chosen TVs turn white and are removed from what the monster, quests, hammer and flies can use.
+- The two old fixed door TVs are back to normal maze TVs, and the recipe no longer creates fixed doors.
+- Settings are in `Config.Saferoom.Doors`.
+
+**Playtest results:**
+- The server picked `G206_V3_4` and `G016_H0_10`, and both prompts sit low on the screen, as on the exit TV.
+- Holding "Enter" put the player in the room, standing on the floor at the arrival spot, and the static faded out.
+- I did not confirm "Go back" myself. My scripted try failed because the character had already walked out of the prompt's range; it looks like someone (probably you) was playing the playtest. The player did end up back in the maze with the in-saferoom flag cleared, which only "Go back" or a respawn would cause. Your "Go back" there looked like it worked.
+
+I left the playtest running since you seemed to be in it.
+
+Your "Tweaks" commit already includes my code changes. The updated docs (CLAUDE.md, AGENTS.md and the saferoom README) are not committed. Playtests run the new code through the Rojo Team Create loader, but live servers won't have the rebuilt room or the random doors until you Deploy and publish the game place.
 
 
 ---

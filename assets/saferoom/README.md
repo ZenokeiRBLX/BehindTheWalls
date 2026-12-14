@@ -1,6 +1,6 @@
 # Saferoom (version 1)
 
-`saferoom-v1.luau` is an edit-mode recipe for the game place (`115970043416367`). It furnishes the Studio-owned `Workspace.Saferoom` flesh room for the Flesh World level, and it turns two maze TVs into the doors that lead to it.
+`saferoom-v1.luau` is an edit-mode recipe for the game place (`115970043416367`). It furnishes the Studio-owned `Workspace.Saferoom` flesh room for the Flesh World level. The doors that lead to it are picked at random by `SaferoomSystem` each server, not by the recipe.
 
 ## What it builds
 
@@ -22,20 +22,15 @@ The recipe also does the following:
 - Sets the room's streaming mode to Atomic.
 - Sets the `BuildVersion` and `FloorHeight` attributes.
 
-In `ServerStorage.Maps.SignalMaze`, the recipe picks two `EmbeddedTVs` (far from the entry and the stove) and turns each one into a door:
-
-1. It takes the `MonsterTV` tag off, so the monster, quests, hammer, and flies all ignore it.
-2. It tags the TV `SaferoomDoor` and `SaferoomScreen`.
-3. It whitens the screen.
-4. It moves the TV into a `SaferoomDoors` model.
+Earlier versions of the recipe turned two fixed `EmbeddedTVs` of `ServerStorage.Maps.SignalMaze` into doors and kept the originals in `ServerStorage.Saferoom_DoorBackup`. Both `apply` and `revert` now put those TVs back, so every maze TV stays an ordinary `MonsterTV` in the stored map.
 
 ## Modes
 
-- `plan`: changes nothing. It reports the room measurements and mesh sizes, and which doors it would pick.
+- `plan`: changes nothing. It reports the room measurements and mesh sizes.
 - `preview`: builds a furnished copy in `Workspace.LumenPreview.Saferoom_Preview`, 5200 studs up. It uses meshes that are not uploaded yet.
 - `upload`: uploads the `Couch`, `LampBase`, and `LampShade` meshes and returns their asset ids. Put them in `MESH_IDS` at the top of the recipe.
-- `apply`: keeps the untouched room as `ServerStorage.Saferoom_Original` and the untouched door TVs in `ServerStorage.Saferoom_DoorBackup`, then furnishes the room and converts the doors. It refuses to run while `MESH_IDS` is empty.
-- `revert`: restores the room and the door TVs from those backups.
+- `apply`: keeps the untouched room as `ServerStorage.Saferoom_Original`, furnishes the room, and puts back any fixed door TVs from `ServerStorage.Saferoom_DoorBackup`. It refuses to run while `MESH_IDS` is empty.
+- `revert`: restores the room from `Saferoom_Original` (into `Workspace`, even when the furnished room is missing) and any fixed door TVs from their backup.
 
 To run a mode, load the recipe with lumen `load_modules`, then call `require(workspace.LumenPreview.<label>["saferoom-v1"])("<mode>")` in edit mode.
 
@@ -69,7 +64,8 @@ Modes:
 - `SaferoomSystem` (server):
   - When the server starts, it moves `Workspace.Saferoom` to `ServerStorage`, so the room never floats over the neighborhood.
   - It places a copy at the active Flesh World level's `Origin` plus `Config.Saferoom.Offset`, in `Workspace.Maps`.
-  - It puts `Enter` prompts on the door TVs and a `Go back` prompt on the exit TV.
+  - It picks `Config.Saferoom.Doors.Count` random maze TVs as doors each server (usable screens far from the entry, the stove, and the exit hole, spaced apart), takes the `MonsterTV` tag off them, whitens their screens, and moves them into a `SaferoomDoors` model.
+  - It puts `Enter` prompts on the door TVs and a `Go back` prompt on the exit TV, low on each screen (`Prompt.Height` above the floor, drawn `Prompt.Lift` above that).
 - `SaferoomController` (client) does the following:
   - Animates the couch, the lamp, the eyes, the broken TV, and every `SaferoomScreen`. For eyes with a rigged `Lids` mesh, it drives the lid bones: blinks that close fast and open slowly, some that stop short, lids that follow the gaze up and down, a resting droop that differs per eye, and a slight widening when the player comes close.
   - Plays the white-static transition when a player goes through a TV.
