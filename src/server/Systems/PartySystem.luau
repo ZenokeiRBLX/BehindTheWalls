@@ -19,7 +19,7 @@ local LEAVE_TOUCH_GRACE = 2.5
 local JOIN_MAX_DISTANCE = 30
 local SWEEP_INTERVAL = 2
 local TELEPORT_HEIGHT = 3
-local MEMBER_RING_RADIUS = 1.4
+local MEMBER_RING_RADIUS = 4
 local EXIT_DISTANCE = 4.5
 local EXIT_SPACING = 2.5
 local EXIT_RAY_HEIGHT = 10
@@ -187,9 +187,9 @@ end
 
 local function teleportIn(portal: Portal, player: Player, index: number)
 	local angle = (index - 1) / math.max(portal.maxSize, 1) * math.pi * 2
-	local ringOffset = Vector3.new(math.cos(angle) * MEMBER_RING_RADIUS, 0, math.sin(angle) * MEMBER_RING_RADIUS)
-	local base = portal.teleportPart.CFrame
-	placeCharacter(player, CFrame.new(base.Position + Vector3.new(0, TELEPORT_HEIGHT, 0) + ringOffset) * base.Rotation)
+	local center = portal.teleportPart.Position
+	local spot = center + Vector3.new(math.cos(angle) * MEMBER_RING_RADIUS, TELEPORT_HEIGHT, math.sin(angle) * MEMBER_RING_RADIUS)
+	placeCharacter(player, CFrame.lookAt(spot, Vector3.new(center.X, spot.Y, center.Z)))
 end
 
 local function findExitBorder(portal: Portal): BasePart?

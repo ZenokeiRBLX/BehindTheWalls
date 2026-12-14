@@ -848,9 +848,12 @@ end
 local function warpGrip(view: View, warp: Warp, arm: Arm, meshCFrame: CFrame, shoulder: Vector3): (number, Vector3)
 	local grip = view.settings.Warp.Grip
 	local depth = (meshCFrame * shoulder - warp.glass):Dot(warp.normal)
+	local flow = warp.mode == EMERGE_MODE or warp.mode == ENTER_MODE
+	local full = if flow then grip.FlowFull else grip.Full
+	local reach = if flow then grip.FlowReach else grip.Reach
 	local weight: number
 	if depth < 0 then
-		weight = 1 - smoothstep((-depth - grip.Full) / math.max(grip.Reach - grip.Full, EPSILON))
+		weight = 1 - smoothstep((-depth - full) / math.max(reach - full, EPSILON))
 	else
 		weight = 1 - smoothstep((depth - grip.Hold) / math.max(grip.Release - grip.Hold, EPSILON))
 	end
@@ -1007,7 +1010,9 @@ local function collapse(view: View, meshCFrame: CFrame)
 	local act = view.act
 	local glass = if act and act.funnel then act.funnel else warp.glass
 	local normal = warp.normal
-	local depth = view.settings.Warp.CollapseDepth
+	local warpSettings = view.settings.Warp
+	local depth = warpSettings.CollapseDepth
+	local sink = warpSettings.SinkDepth
 	local frames = view.frames
 	for _, info in view.order do
 		local current = frames[info.name]
@@ -1017,7 +1022,8 @@ local function collapse(view: View, meshCFrame: CFrame)
 		if behind < 0 then
 			local lateral = offset - normal * behind
 			local keep = smoothstep(1 + behind / depth)
-			local collapsed = glass + lateral * keep + normal * math.max(behind, -0.35)
+			local sunk = sink * (1 - math.exp(behind / sink))
+			local collapsed = glass + lateral * keep - normal * sunk
 			frames[info.name] = CFrame.new(meshCFrame:PointToObjectSpace(collapsed)) * current.Rotation
 		end
 	end
@@ -1271,10 +1277,11 @@ local function pathTimes(view: View, warp: Warp): (number, number?, number)
 	local duration = MonsterPath.duration(keys)
 	local breach: number? = nil
 	local wasAhead: boolean? = nil
+	local lead = view.headLead + view.settings.Warp.BreachLead
 	local t = 0
 	while t <= duration do
 		local cframe = MonsterPath.evaluate(keys, t)
-		local ahead = (cframe.Position + cframe.LookVector * view.headLead - glass):Dot(normal) > 0
+		local ahead = (cframe.Position + cframe.LookVector * lead - glass):Dot(normal) > 0
 		if wasAhead ~= nil and ahead ~= wasAhead then
 			breach = t
 			break

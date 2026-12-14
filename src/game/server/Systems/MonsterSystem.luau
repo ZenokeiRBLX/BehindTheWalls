@@ -42,6 +42,7 @@ local FLOOR_PROBE = 40
 local FACE_RATE = 8
 local SEARCH_WANDER = 15
 local NEAR_ENTER_DISTANCE = 14
+local LEAD_MIN_SPEED = 1
 local WALL_NORMAL_LIMIT = 0.3
 local PLANE_TOLERANCE = 1.5
 local MIN_CLIMB_HEIGHT = 4
@@ -330,18 +331,19 @@ local function stop(monster: Monster)
 	end
 end
 
-local function runPath(monster: Monster, keys: { MonsterPath.Key }, holding: boolean?)
+local function runPath(monster: Monster, keys: { MonsterPath.Key }, holding: boolean?, skip: number?)
 	clearPath(monster)
 	setAnchored(monster, true)
 	monster.pathId += 1
-	local start = serverNow() + SETTINGS.Path.Lead
+	local now = serverNow()
+	local start = if skip then now - skip else now + SETTINGS.Path.Lead
 	monster.kinematic = {
 		keys = keys,
 		start = start,
 		finish = start + MonsterPath.duration(keys),
 		holding = holding == true,
 	}
-	monster.root.CFrame = keys[1].cframe
+	monster.root.CFrame = MonsterPath.evaluate(keys, now - start)
 	MonsterPath.publish(monster.model, monster.pathId, start, keys)
 end
 
@@ -394,6 +396,39 @@ local function timeKeys(monster: Monster, poses: { Pose }, speeds: { [string]: n
 		end
 	end
 	return keys
+end
+
+local function flowKeys(monster: Monster, poses: { Pose }, speed: number, hold: number?, lead: Vector3?): ({ MonsterPath.Key }, number?)
+	local tv = monster.settings.Tv
+	local turnRate = monster.settings.Speeds.WarpTurn
+	local first = poses[1].cframe
+	local keys: { MonsterPath.Key } = {}
+	local time = 0
+	local skip: number? = nil
+	if lead then
+		skip = tv.LeadIn
+		table.insert(keys, { cframe = first - lead * tv.LeadIn, time = 0 })
+		time = tv.LeadIn
+	end
+	table.insert(keys, { cframe = first, time = time })
+	if hold and hold > 0 then
+		time += hold
+		table.insert(keys, { cframe = first, time = time })
+	end
+	local count = #poses
+	for index = 2, count do
+		local previous = poses[index - 1].cframe
+		local cframe = poses[index].cframe
+		local distance = (cframe.Position - previous.Position).Magnitude
+		local _, angle = (previous.Rotation:Inverse() * cframe.Rotation):ToAxisAngle()
+		local span = math.max(distance / speed, math.abs(angle) / turnRate, 0.05)
+		if index == count or (index == 2 and not lead) then
+			span *= tv.Ease
+		end
+		time += span
+		table.insert(keys, { cframe = cframe, time = time })
+	end
+	return keys, skip
 end
 
 local function requestPath(monster: Monster, goal: Vector3)
@@ -768,7 +803,7 @@ local function collectSpots(monster: Monster)
 	end
 end
 
-local function routeOut(monster: Monster, spot: Spot): { Pose }
+local function routeOut(monster: Monster, spot: Spot, depth: number): { Pose }
 	local settings = monster.settings
 	local tv = settings.Tv
 	local r = settings.RootHeight
@@ -782,9 +817,7 @@ local function routeOut(monster: Monster, spot: Spot): { Pose }
 		return Vector3.new(glass.X, y, glass.Z) + normal * offset
 	end
 	local poses: { Pose } = {
-		{ cframe = frame(at(-tv.Depth, glass.Y), normal, UP), kind = "inside" },
-		{ cframe = frame(at(-tv.ReachDepth, glass.Y), normal, UP), kind = "reach", hold = tv.ReachHold },
-		{ cframe = frame(at(-tv.BurstDepth, glass.Y), normal, UP), kind = "burst" },
+		{ cframe = frame(at(-depth, glass.Y), normal, UP), kind = "inside" },
 		{ cframe = frame(at(r * 0.6, glass.Y), normal, UP), kind = "push" },
 	}
 	if glass.Y - floorTop >= tv.LowHeight then
@@ -1066,21 +1099,13 @@ end
 
 local function emergeAt(monster: Monster, spot: Spot, target: Victim?, chase: boolean, lurking: boolean)
 	local settings = monster.settings
-	local speeds = {
-		inside = settings.Speeds.Dive * 0.9,
-		reach = settings.Speeds.EmergeReach,
-		burst = settings.Speeds.EmergeBurst,
-		push = settings.Speeds.EmergeOut,
-		lip = settings.Speeds.EmergeLip,
-		climb = settings.Speeds.Climb,
-	}
-	local route = routeOut(monster, spot)
+	local route = routeOut(monster, spot, settings.Tv.Depth)
 	if lurking then
-		table.remove(route, 2)
 		route[1] = { cframe = monster.root.CFrame, kind = "inside" }
 	end
 	setTv(monster, spot)
-	runPath(monster, timeKeys(monster, route, speeds, if lurking then nil else settings.Timing.EmergeHold))
+	local keys = flowKeys(monster, route, settings.Speeds.Emerge, if lurking then nil else settings.Timing.EmergeHold)
+	runPath(monster, keys)
 	monster.chaseAfterEmerge = chase and target ~= nil
 	if target then
 		monster.lastSeen = target.root.Position
@@ -1100,23 +1125,24 @@ end
 
 local function enter(monster: Monster, spot: Spot)
 	local settings = monster.settings
-	local route = routeOut(monster, spot)
-	local poses: { Pose } = { { cframe = monster.root.CFrame, kind = "climb" } }
+	local root = monster.root
+	local lead: Vector3? = nil
+	if not root.Anchored then
+		local velocity = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+		if velocity.Magnitude > LEAD_MIN_SPEED then
+			lead = velocity.Unit * math.min(velocity.Magnitude, settings.Speeds.Retreat)
+		end
+	end
+	local route = routeOut(monster, spot, settings.Tv.EnterDepth)
+	local poses: { Pose } = { { cframe = root.CFrame, kind = "climb" } }
 	for index = #route, 1, -1 do
 		local pose = route[index]
 		local cframe = pose.cframe
 		table.insert(poses, { cframe = frame(cframe.Position, -cframe.LookVector, cframe.UpVector), kind = pose.kind })
 	end
-	local speeds = {
-		inside = settings.Speeds.Dive,
-		reach = settings.Speeds.Dive,
-		burst = settings.Speeds.Dive,
-		push = settings.Speeds.Climb,
-		lip = settings.Speeds.EmergeLip * 2,
-		climb = settings.Speeds.Climb,
-	}
 	setTv(monster, spot)
-	runPath(monster, timeKeys(monster, poses, speeds, nil))
+	local keys, skip = flowKeys(monster, poses, settings.Speeds.Enter, nil, lead)
+	runPath(monster, keys, nil, skip)
 	setState(monster, ENTERING, monster.target)
 end
 
